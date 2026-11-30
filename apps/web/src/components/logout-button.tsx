@@ -10,11 +10,11 @@ import { forgetPushOnThisDevice } from "@/components/messages/push-toggle";
  */
 export function LogoutButton({
   action,
-  compact = false,
+  block = false,
 }: {
   action: () => Promise<void>;
-  /** Solo el ícono (encabezado del celular). */
-  compact?: boolean;
+  /** A lo ancho (al fondo de la barra lateral). */
+  block?: boolean;
 }) {
   const ready = useRef(false);
   return (
@@ -31,22 +31,13 @@ export function LogoutButton({
         setTimeout(() => form.requestSubmit(), 0);
       }}
     >
-      {compact ? (
-        <button
-          type="submit"
-          aria-label="Cerrar sesión"
-          title="Cerrar sesión"
-          className="flex flex-col items-center rounded-lg px-2 py-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-        >
-          <Icon name="logout" className="size-5" />
-          <span className="text-[10px] font-medium leading-tight">Salir</span>
-        </button>
-      ) : (
-        <button type="submit" className="btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5">
-          <Icon name="logout" className="size-4" />
-          Cerrar sesión
-        </button>
-      )}
+      <button
+        type="submit"
+        className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 ${block ? "w-full justify-center" : ""}`}
+      >
+        <Icon name="logout" className="size-4" />
+        Cerrar sesión
+      </button>
     </form>
   );
 }

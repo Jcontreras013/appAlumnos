@@ -154,7 +154,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   return (
     <div
       id="panel-raiz"
-      data-barra={sidebarHidden ? "oculta" : "visible"}
+      data-barra={sidebarHidden && !gated ? "oculta" : "visible"}
       className="group/panel min-h-dvh md:grid md:grid-cols-[15rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
     >
       <OfflineAgent owner={current.id} />
@@ -169,14 +169,22 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       <NativeAppBridge messaging={messaging} />
       {/* En el celular la barra va escondida (botón ☰ del encabezado); en la computadora se ve, y el botón
           del encabezado la esconde o la muestra. */}
-      <aside className="hidden border-r border-slate-200 bg-white px-4 py-6 md:block md:min-h-dvh md:group-data-[barra=oculta]/panel:hidden print:hidden">
-        <div className="mb-4 flex items-center gap-2 px-1 font-semibold md:mb-8">
+      <aside className="hidden border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:group-data-[barra=oculta]/panel:hidden print:hidden">
+        <div className="mx-4 mb-4 mt-6 flex items-center gap-2 px-1 font-semibold md:mb-8">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm text-white">
             {APP_MARK}
           </span>
           <span className="truncate">{APP_NAME}</span>
         </div>
-        <Nav items={gated ? [] : items} upcoming={gated ? [] : upcoming} unreadMessages={unreadMessages} />
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+          <Nav items={gated ? [] : items} upcoming={gated ? [] : upcoming} unreadMessages={unreadMessages} />
+        </div>
+        {/* Al fondo de la barra, siempre a la vista aunque el menú sea largo. */}
+        <div className="border-t border-slate-200 px-4 py-4">
+          <p className="truncate px-1 text-sm font-medium text-slate-900">{user.name}</p>
+          <p className="mb-3 truncate px-1 text-xs text-slate-500">{ROLE_LABELS[user.role]}</p>
+          <LogoutButton action={logoutAction} block />
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-col">
@@ -269,13 +277,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             >
               Mi cuenta
             </Link>
-            {/* Siempre a la vista: en la computadora con texto; en el celular solo el ícono (también está en ☰). */}
-            <div className={gated ? "" : "hidden md:block"}>
-              <LogoutButton action={logoutAction} />
-            </div>
-            {!gated && (
+            {/* «Cerrar sesión» vive al fondo de la barra lateral (y del menú ☰ en el celular). Aquí solo en el
+                celular antes de poder usar el panel, cuando todavía no hay menú ☰. */}
+            {gated && (
               <div className="md:hidden">
-                <LogoutButton action={logoutAction} compact />
+                <LogoutButton action={logoutAction} />
               </div>
             )}
           </div>
