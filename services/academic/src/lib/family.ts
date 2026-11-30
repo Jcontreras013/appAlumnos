@@ -5,6 +5,7 @@ import {
   attendanceRate,
   attendanceRiskRules,
   currentPeriod,
+  DEFAULT_CLASS_DAYS,
   type FamilyChildDto,
   type FamilyChildSummaryDto,
   type FamilyHomeworkDto,
@@ -254,6 +255,11 @@ export async function familyChild(
         .filter((r) => r.status !== "presente" && r.date >= addDays(today, -60))
         .sort((a, b) => b.date.localeCompare(a.date))
         .map((r) => ({ date: r.date, status: r.status as AttendanceStatus })),
+      days: records
+        .filter((r) => r.date >= addDays(mondayOf(today), -35) && r.date <= today)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .map((r) => ({ date: r.date, status: r.status as AttendanceStatus })),
+      classDays: section?.classDays?.length ? section.classDays : [...DEFAULT_CLASS_DAYS],
     },
     homework,
     generalAverage: general === null ? null : oneDecimal(general),

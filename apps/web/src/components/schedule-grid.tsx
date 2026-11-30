@@ -1,4 +1,6 @@
 import { DEFAULT_CLASS_DAYS, type ScheduleDto, WEEKDAY_LABELS, weekdayOf } from "@escolar/shared";
+import { Icon } from "@/components/icons";
+import { subjectStyle } from "@/lib/subject-style";
 
 /**
  * Horario semanal en una tabla: una fila por hora de clase y una columna por día de clase (los de la
@@ -60,9 +62,14 @@ function Grid({
                 return (
                   <td key={d} className="px-2 py-2">
                     {slot ? (
-                      <div className="rounded-md bg-brand-50 px-2 py-1">
-                        <p className="font-medium text-brand-900">{slot.subjectName}</p>
-                        <p className="text-xs text-brand-700">
+                      <div
+                        className={`rounded-md border-l-4 px-2 py-1 ${subjectStyle(slot.subjectName).soft} ${subjectStyle(slot.subjectName).bar}`}
+                      >
+                        <p className="flex items-center gap-1.5 font-medium">
+                          <Icon name={subjectStyle(slot.subjectName).icon} className="size-4 opacity-80" />
+                          {slot.subjectName}
+                        </p>
+                        <p className="text-xs opacity-75">
                           {show === "teacher" ? slot.teacherName : slot.sectionLabel}
                         </p>
                       </div>

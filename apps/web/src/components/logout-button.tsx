@@ -1,13 +1,21 @@
 "use client";
 
 import { useRef } from "react";
+import { Icon } from "@/components/icons";
 import { forgetPushOnThisDevice } from "@/components/messages/push-toggle";
 
 /**
  * Cerrar sesión. Antes, este teléfono deja de recibir avisos de mensajes: si es un teléfono compartido,
  * la siguiente persona no recibe los avisos de quien salió. Si eso tarda, se cierra sesión igual.
  */
-export function LogoutButton({ action }: { action: () => Promise<void> }) {
+export function LogoutButton({
+  action,
+  block = false,
+}: {
+  action: () => Promise<void>;
+  /** A lo ancho (al fondo de la barra lateral). */
+  block?: boolean;
+}) {
   const ready = useRef(false);
   return (
     <form
@@ -23,7 +31,11 @@ export function LogoutButton({ action }: { action: () => Promise<void> }) {
         setTimeout(() => form.requestSubmit(), 0);
       }}
     >
-      <button type="submit" className="btn-secondary px-3 py-1.5">
+      <button
+        type="submit"
+        className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 ${block ? "w-full justify-center" : ""}`}
+      >
+        <Icon name="logout" className="size-4" />
         Cerrar sesión
       </button>
     </form>

@@ -113,6 +113,10 @@ export interface FamilyChildDto {
     yearRate: number | null;
     /** Días de los últimos 60 en que no estuvo presente (ausente, tarde o justificada). */
     recent: Array<{ date: string; status: AttendanceStatus }>;
+    /** Cada día con lista pasada en las últimas 6 semanas (también los presentes), del más antiguo al más reciente: el calendario de colores. */
+    days: Array<{ date: string; status: AttendanceStatus }>;
+    /** Días de clase de su sección (1 = lunes … 7 = domingo), para dibujar solo esas columnas. */
+    classDays: number[];
   };
   /** Tareas y temas de esta semana y la próxima (de la planificación de cada maestro). */
   homework: FamilyHomeworkDto[];

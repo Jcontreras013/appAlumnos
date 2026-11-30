@@ -10,6 +10,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Linkify } from "@/components/linkify";
+import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
@@ -57,10 +58,15 @@ export default async function ClassPage({ params }: PageProps<"/panel/aula/[id]"
         <Link href="/panel/aula" className="text-sm text-slate-500 hover:text-slate-900">
           ← {room.viewer === "alumno" ? "Mis clases" : "Aula virtual"}
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">{room.subjectName}</h1>
-        <p className="text-sm text-slate-500">
-          {room.sectionLabel} · {room.teacherName}
-        </p>
+        <div className="mt-2 flex items-center gap-3">
+          <SubjectIcon name={room.subjectName} size="lg" />
+          <div>
+            <h1 className="text-2xl font-semibold text-slate-900">{room.subjectName}</h1>
+            <p className="text-sm text-slate-500">
+              {room.sectionLabel} · {room.teacherName}
+            </p>
+          </div>
+        </div>
       </div>
 
       <OnlineClass room={room} />

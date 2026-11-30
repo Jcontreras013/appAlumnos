@@ -1,5 +1,4 @@
 import {
-  ATTENDANCE_LABELS,
   DAY_OFF_LABELS,
   type FamilyChildDto,
   formatDay,
@@ -11,17 +10,13 @@ import {
 } from "@escolar/shared";
 import type { ReactNode } from "react";
 import { ConductRecordList } from "@/components/conduct-incident";
+import { AttendanceCalendar, GradesTrend } from "@/components/family-charts";
 import { Kpi } from "@/components/kpi";
 import { ScheduleGrid } from "@/components/schedule-grid";
+import { SubjectIcon } from "@/components/subject-icon";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const pct = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
-const STATUS_STYLES = {
-  presente: "bg-brand-50 text-brand-700",
-  ausente: "bg-red-100 text-red-800",
-  tarde: "bg-amber-50 text-amber-900",
-  justificada: "bg-sky-50 text-sky-800",
-} as const;
 
 /**
  * Notas, asistencia, tareas de la semana, conducta y horario de un alumno: lo que ve su familia
@@ -97,8 +92,11 @@ export function ChildOverview({
           <ul className="divide-y divide-slate-100">
             {homework.map((h) => (
               <li key={`${h.subjectName}-${h.weekStart}`} className="px-4 py-3 text-sm">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{h.subjectName}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-semibold text-slate-900">
+                    <SubjectIcon name={h.subjectName} size="sm" />
+                    {h.subjectName}
+                  </span>
                   <span className="text-xs text-slate-500">
                     {h.weekStart === week ? "Esta semana" : "Próxima semana"} · {formatWeekRange(h.weekStart)}
                   </span>
@@ -126,9 +124,12 @@ export function ChildOverview({
                 <li key={s.assignmentId} className="px-4 py-3">
                   <details>
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-                      <span className="min-w-0">
-                        <span className="font-medium text-slate-900">{s.subjectName}</span>
-                        <span className="block text-xs text-slate-500">{s.teacherName}</span>
+                      <span className="flex min-w-0 items-center gap-3">
+                        <SubjectIcon name={s.subjectName} />
+                        <span className="min-w-0">
+                          <span className="block font-medium text-slate-900">{s.subjectName}</span>
+                          <span className="block text-xs text-slate-500">{s.teacherName}</span>
+                        </span>
                       </span>
                       <span className="shrink-0 text-right text-sm tabular-nums">
                         {g?.grade !== null && g?.grade !== undefined ? (
@@ -179,6 +180,8 @@ export function ChildOverview({
         )}
       </Card>
 
+      <GradesTrend child={child} />
+
       {child.conduct.length > 0 && (
         <Card title="Conducta">
           <p className="px-4 pt-3 text-xs text-slate-500">
@@ -190,26 +193,7 @@ export function ChildOverview({
         </Card>
       )}
 
-      <Card title="Asistencia del último mes">
-        {attendance.recent.length === 0 ? (
-          <Empty>
-            {attendance.recordedDays30d > 0
-              ? "Asistió todos los días registrados."
-              : "Todavía no hay asistencia registrada."}
-          </Empty>
-        ) : (
-          <ul className="flex flex-wrap gap-2 p-4">
-            {attendance.recent.map((r) => (
-              <li
-                key={r.date}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${STATUS_STYLES[r.status]}`}
-              >
-                {formatDay(r.date)} · {ATTENDANCE_LABELS[r.status]}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <AttendanceCalendar child={child} self={self} />
 
       {child.upcomingDaysOff.length > 0 && (
         <Card title="Próximos días sin clases">
