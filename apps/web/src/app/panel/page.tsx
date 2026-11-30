@@ -11,6 +11,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icons";
+import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { getSession } from "@/lib/dal";
 import { identity } from "@/lib/identity";
@@ -240,7 +241,8 @@ function TeacherToday({ today }: { today: TeacherTodayDto }) {
                   {c.endsAt}
                 </div>
               )}
-              <div className="min-w-0 flex-1 basis-48">
+              <SubjectIcon name={c.subjectName} />
+              <div className="min-w-0 flex-1 basis-40">
                 <p className="truncate font-medium text-slate-900">{c.subjectName}</p>
                 <p className="truncate text-sm text-slate-500">
                   {c.sectionLabel}

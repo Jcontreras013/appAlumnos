@@ -11,6 +11,7 @@ import { MobileMenu } from "@/components/mobile-menu";
 import { NativeAppBridge } from "@/components/native-app-bridge";
 import { Nav, type NavItem } from "@/components/nav";
 import { OfflineAgent } from "@/components/offline";
+import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
 import { academic } from "@/lib/academic";
 import { APP_MARK, APP_NAME } from "@/lib/brand";
@@ -149,6 +150,12 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       <OfflineAgent owner={current.id} />
       {/* Todos manejan datos de alumnos: la sesión se cierra si queda sin usar (también lo cuida el proxy). */}
       <IdleLogout minutes={idleMinutes()} />
+      {/* La próxima pantalla de inicio de sesión saluda con el nombre y el escudo del colegio. */}
+      {school && (
+        <RememberSchool
+          school={{ id: school.id, name: school.name, logoVersion: school.logoVersion ?? null }}
+        />
+      )}
       <NativeAppBridge messaging={messaging} />
       {/* En el celular la barra va escondida (botón ☰ del encabezado); en la computadora, siempre a la vista. */}
       <aside className="hidden border-r border-slate-200 bg-white px-4 py-6 md:block md:min-h-dvh print:hidden">

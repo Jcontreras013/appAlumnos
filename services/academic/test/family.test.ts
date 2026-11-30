@@ -179,6 +179,12 @@ describe("acceso al portal", () => {
       ]);
       expect(res.body.attendance).toMatchObject({ absences30d: 1, tardies30d: 1, recordedDays30d: 3 });
       expect(res.body.attendance.recent.map((r) => r.status)).toEqual(["tarde", "ausente"]);
+      // El calendario de colores: cada día con lista (también los presentes), del más antiguo al más reciente.
+      expect(res.body.attendance.days).toHaveLength(3);
+      expect(res.body.attendance.days.map((d) => d.status).sort()).toEqual(["ausente", "presente", "tarde"]);
+      const fechas = res.body.attendance.days.map((d) => d.date);
+      expect(fechas).toEqual([...fechas].sort());
+      expect(res.body.attendance.classDays).toEqual([1, 2, 3, 4, 5]);
       expect(res.body.homework).toEqual([
         {
           subjectName: "Matemáticas",

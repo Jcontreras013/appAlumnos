@@ -1,8 +1,10 @@
 import type { ClassSummaryDto } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
+import { subjectStyle } from "@/lib/subject-style";
 
 export const metadata: Metadata = { title: "Aula virtual" };
 
@@ -88,17 +90,25 @@ function ClassGrid({ classes, showSection = false }: { classes: ClassSummaryDto[
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {classes.map((c) => (
-        <li key={c.assignmentId} className="card flex flex-col p-4">
-          <Link href={`/panel/aula/${c.assignmentId}`} className="group flex-1">
-            <p className="font-semibold text-slate-900 group-hover:underline">{c.subjectName}</p>
-            <p className="text-sm text-slate-500">
-              {showSection ? `${c.sectionLabel} · ` : ""}
-              {c.teacherName}
-              {c.substituting && " · sustitución"}
-            </p>
-            <p className="mt-2 text-xs text-slate-500">
-              {c.topics === 0 ? "Sin temas todavía" : `${c.topics} ${c.topics === 1 ? "tema" : "temas"}`}
-            </p>
+        <li
+          key={c.assignmentId}
+          className={`card flex flex-col border-l-4 p-4 ${subjectStyle(c.subjectName).bar}`}
+        >
+          <Link href={`/panel/aula/${c.assignmentId}`} className="group flex flex-1 gap-3">
+            <SubjectIcon name={c.subjectName} size="lg" />
+            <span className="min-w-0">
+              <span className="block font-semibold text-slate-900 group-hover:underline">
+                {c.subjectName}
+              </span>
+              <span className="block text-sm text-slate-500">
+                {showSection ? `${c.sectionLabel} · ` : ""}
+                {c.teacherName}
+                {c.substituting && " · sustitución"}
+              </span>
+              <span className="mt-2 block text-xs text-slate-500">
+                {c.topics === 0 ? "Sin temas todavía" : `${c.topics} ${c.topics === 1 ? "tema" : "temas"}`}
+              </span>
+            </span>
           </Link>
           {c.meetingUrl && (
             <a
