@@ -1,4 +1,5 @@
 import { isRegionalRole, MESSAGING_ROLES, ROLE_LABELS, type Role } from "@escolar/shared";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BiometricOffer } from "@/components/biometric-offer";
@@ -13,6 +14,7 @@ import { Nav, type NavItem } from "@/components/nav";
 import { OfflineAgent } from "@/components/offline";
 import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
+import { SidebarToggle } from "@/components/sidebar-toggle";
 import { academic } from "@/lib/academic";
 import { APP_MARK, APP_NAME } from "@/lib/brand";
 import { getSession } from "@/lib/dal";
@@ -20,13 +22,17 @@ import { identity } from "@/lib/identity";
 import { currentLicense } from "@/lib/license";
 import { MODULES } from "@/lib/modules";
 import { idleMinutes } from "@/lib/session-cookies";
+import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { logoutAction, switchMembershipAction } from "./actions";
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
-  const [{ user, school, current, memberships, mfa, accessToken }, license] = await Promise.all([
+  const [{ user, school, current, memberships, mfa, accessToken }, license, jar] = await Promise.all([
     getSession(),
     currentLicense(),
+    cookies(),
   ]);
+  // En la computadora la barra lateral se puede esconder (se recuerda en el navegador).
+  const sidebarHidden = jar.get(SIDEBAR_COOKIE)?.value === "oculta";
   // Una copia vendida sin licencia válida no muestra el panel.
   const unlicensed = license.state === "invalida";
   // Antes de usar el panel: cambiar la contraseña temporal y, en los cargos que lo exigen, activar
@@ -146,7 +152,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const others = memberships.filter((m) => m.id !== current.id);
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr] print:block">
+    <div
+      id="panel-raiz"
+      data-barra={sidebarHidden ? "oculta" : "visible"}
+      className="group/panel min-h-dvh md:grid md:grid-cols-[15rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
+    >
       <OfflineAgent owner={current.id} />
       {/* Todos manejan datos de alumnos: la sesión se cierra si queda sin usar (también lo cuida el proxy). */}
       <IdleLogout minutes={idleMinutes()} />
@@ -157,8 +167,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         />
       )}
       <NativeAppBridge messaging={messaging} />
-      {/* En el celular la barra va escondida (botón ☰ del encabezado); en la computadora, siempre a la vista. */}
-      <aside className="hidden border-r border-slate-200 bg-white px-4 py-6 md:block md:min-h-dvh print:hidden">
+      {/* En el celular la barra va escondida (botón ☰ del encabezado); en la computadora se ve, y el botón
+          del encabezado la esconde o la muestra. */}
+      <aside className="hidden border-r border-slate-200 bg-white px-4 py-6 md:block md:min-h-dvh md:group-data-[barra=oculta]/panel:hidden print:hidden">
         <div className="mb-4 flex items-center gap-2 px-1 font-semibold md:mb-8">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm text-white">
             {APP_MARK}
@@ -171,6 +182,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-8 md:static print:hidden">
           <div className="flex min-w-0 items-center gap-3">
+            {!gated && <SidebarToggle hidden={sidebarHidden} />}
             {!gated && (
               <MobileMenu
                 items={items}
@@ -257,10 +269,15 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             >
               Mi cuenta
             </Link>
-            {/* En el celular «Cerrar sesión» está en el menú (☰), salvo antes de poder usar el panel. */}
+            {/* Siempre a la vista: en la computadora con texto; en el celular solo el ícono (también está en ☰). */}
             <div className={gated ? "" : "hidden md:block"}>
               <LogoutButton action={logoutAction} />
             </div>
+            {!gated && (
+              <div className="md:hidden">
+                <LogoutButton action={logoutAction} compact />
+              </div>
+            )}
           </div>
         </header>
         <main
