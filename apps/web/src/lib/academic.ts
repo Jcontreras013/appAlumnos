@@ -61,6 +61,7 @@ import type {
   LibraryLinkInput,
   MeasureInput,
   OfficePaymentInput,
+  OnlinePaymentStartDto,
   PaymentDto,
   PaymentSettingsDto,
   PaymentSettingsInput,
@@ -128,6 +129,13 @@ import { academicUrl } from "./config";
 
 const call = <T>(path: string, init?: Parameters<typeof serviceCall>[2]) =>
   serviceCall<T>(academicUrl(), path, init);
+
+/** El regreso desde Tilopay: la orden y el código que puso en la dirección (1 = aprobado). */
+export interface OnlineReturnInput {
+  orderId: string;
+  code?: string;
+  cancelled?: boolean;
+}
 
 export interface StudentFilters {
   q?: string;
@@ -492,7 +500,7 @@ export const academic = {
   /** El alumno que responde por sí mismo: sus cobros (404 si sus pagos los ve su familia). */
   myAccount: (token: string) => call<StudentAccountDto>("/student/me/account", { token }),
   payMine: (token: string, input: { chargeIds: string[]; email: string; returnBase: string }) =>
-    call<{ action: string; fields: Record<string, string>; orderId: string }>("/student/me/pay", {
+    call<OnlinePaymentStartDto>("/student/me/pay", {
       method: "POST",
       token,
       body: input,
@@ -502,32 +510,23 @@ export const academic = {
     studentId: string,
     input: { chargeIds: string[]; email: string; returnBase: string },
   ) =>
-    call<{ action: string; fields: Record<string, string>; orderId: string }>(
-      `/family/children/${studentId}/pay`,
-      {
-        method: "POST",
-        token,
-        body: input,
-      },
-    ),
-  completeOnline: (token: string, input: { orderId: string; paymentHash?: string; cancelled?: boolean }) =>
+    call<OnlinePaymentStartDto>(`/family/children/${studentId}/pay`, { method: "POST", token, body: input }),
+  completeOnline: (token: string, input: OnlineReturnInput) =>
     call<{ status: string; paymentId: string; studentId: string }>("/payments/online/complete", {
       method: "POST",
       token,
       body: input,
     }),
-  /** Regreso desde PixelPay a la página pública: sin sesión, se confirma con el paymentHash. */
-  returnOnline: (schoolId: string, input: { orderId: string; paymentHash?: string; cancelled?: boolean }) =>
+  /** Regreso desde Tilopay a la página pública: sin sesión; academic le pregunta a Tilopay cómo terminó. */
+  returnOnline: (schoolId: string, input: OnlineReturnInput) =>
     call<{
       status: "confirmado" | "cancelado" | "pendiente";
       paymentId: string;
       receiptNumber: number | null;
       amountCents: number;
       duplicate: boolean;
+      test: boolean;
     }>(`/payments/online/return/${schoolId}`, { method: "POST", body: input }),
-  /** Aviso de PixelPay: llega sin sesión; lo valida academic con el hash de la llave secreta. */
-  pixelpayCallback: (schoolId: string, body: unknown) =>
-    call<{ ok: boolean }>(`/payments/pixelpay/callback/${schoolId}`, { method: "POST", body }),
   paymentSettings: (token: string) => call<PaymentSettingsDto>("/payment-settings", { token }),
   savePaymentSettings: (token: string, input: PaymentSettingsInput) =>
     call<PaymentSettingsDto>("/payment-settings", { method: "PUT", token, body: input }),

@@ -211,11 +211,11 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
-        title: "Pago con tarjeta (PixelPay)",
+        title: "Pago con tarjeta (Tilopay)",
         steps: [
-          "En «Pagos» → «Pago con tarjeta (PixelPay)», escribe el dominio, el Key ID y la Secret Key de la cuenta PixelPay del centro (Preferencias → Opciones del API). El dinero llega directo al centro.",
-          "Empieza en modo «Prueba» para ver cómo funciona sin cobros reales; cuando todo esté bien, cambia a «Producción».",
-          "Solo la dirección anula un pago mal registrado (los cobros vuelven a quedar pendientes). Si fue con tarjeta, la devolución del dinero se hace en PixelPay.",
+          "En «Pagos» → «Pago con tarjeta (Tilopay)», escribe el API Key, el API User y el API Password de la cuenta Tilopay del centro (admin.tilopay.com → Integraciones de plataforma). El dinero llega directo al centro.",
+          "Mientras la cuenta de Tilopay esté en modo de prueba, elige «En modo de prueba»: se paga con tarjetas de prueba y el recibo dice «PAGO DE PRUEBA». Cuando Tilopay active los cobros reales, cambia a «En producción».",
+          "Solo la dirección anula un pago mal registrado (los cobros vuelven a quedar pendientes). Si fue con tarjeta, la devolución del dinero se hace en Tilopay.",
         ],
       },
       {
@@ -558,7 +558,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Pagos",
         steps: [
           "En «Pagos» ves lo que debe cada hijo (mensualidades, matrícula…) y cuándo vence.",
-          "Si el centro recibe tarjeta: marca lo que quieres pagar y toca «Pagar con tarjeta». Pagas en la página segura de PixelPay; CONECTA no ve los datos de tu tarjeta.",
+          "Si el centro recibe tarjeta: marca lo que quieres pagar y toca «Pagar con tarjeta». Pagas en la página segura de Tilopay; CONECTA no ve los datos de tu tarjeta.",
           "Al terminar vuelves a CONECTA con tu recibo. También quedan todos tus recibos en «Pagos».",
         ],
       },

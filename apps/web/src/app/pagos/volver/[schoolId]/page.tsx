@@ -10,10 +10,10 @@ import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/session-cookies";
 export const metadata: Metadata = { title: "Pago con tarjeta" };
 
 /**
- * Regreso desde PixelPay (`_complete` y `_cancel`). Es pública a propósito: en la app de Android el pago
- * se hace en el navegador del teléfono, donde la persona no tiene la sesión de CONECTA. El pago se
- * confirma con el `paymentHash` que agrega PixelPay (solo se arma con la llave secreta del centro).
- * Quien sí tiene sesión en este navegador pasa directo a su recibo.
+ * Regreso desde Tilopay (agrega `?code=…&order=…`). Es pública a propósito: en la app de Android el pago
+ * se hace en el navegador del teléfono, donde la persona no tiene la sesión de CONECTA. Lo que trae la
+ * dirección no confirma nada: el servicio académico le pregunta a Tilopay, con las credenciales del
+ * centro, cómo terminó la orden. Quien sí tiene sesión en este navegador pasa directo a su recibo.
  */
 export default async function PaymentBackPage({
   params,
@@ -25,13 +25,12 @@ export default async function PaymentBackPage({
   const { schoolId } = await params;
   const q = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-  const orderId = one(q.orden);
-  const paymentHash = one(q.paymentHash);
-  const cancelled = one(q.cancelado) === "1";
-  if (!/^[0-9a-f-]{36}$/i.test(schoolId) || !orderId) redirect("/");
+  const orderId = one(q.order);
+  const code = one(q.code).slice(0, 10);
+  if (!/^[0-9a-f-]{36}$/i.test(schoolId) || !/^[A-Za-z0-9]{4,40}$/.test(orderId)) redirect("/");
 
   const result = await academic
-    .returnOnline(schoolId, { orderId, paymentHash: paymentHash || undefined, cancelled })
+    .returnOnline(schoolId, { orderId, code: code || undefined })
     .catch(() => null);
   const jar = await cookies();
   const signedIn = Boolean(jar.get(ACCESS_COOKIE) || jar.get(REFRESH_COOKIE));
@@ -50,9 +49,14 @@ export default async function PaymentBackPage({
             <h1 className="text-xl font-semibold text-slate-900">¡Pago recibido!</h1>
             <p className="text-sm text-slate-600">
               Se pagaron <strong>{formatLempiras(result.amountCents)}</strong>
-              {result.receiptNumber ? ` · Recibo N.º ${result.receiptNumber}` : ""}. PixelPay también te envió
+              {result.receiptNumber ? ` · Recibo N.º ${result.receiptNumber}` : ""}. Tilopay también te envía
               el comprobante por correo.
             </p>
+            {result.test && (
+              <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+                Fue un pago de prueba: no se cobró dinero de verdad.
+              </p>
+            )}
             {result.duplicate && (
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 Ese cobro ya estaba pagado: el centro revisará la devolución de este pago.
@@ -63,16 +67,25 @@ export default async function PaymentBackPage({
           <>
             <h1 className="text-xl font-semibold text-slate-900">No se hizo el cobro</h1>
             <p className="text-sm text-slate-600">
-              Cancelaste el pago. Puedes intentarlo de nuevo cuando quieras.
+              {one(q.description)
+                ? `Tilopay respondió: «${one(q.description).slice(0, 160)}». `
+                : "Cancelaste el pago o el banco no lo aprobó. "}
+              Puedes intentarlo de nuevo cuando quieras.
             </p>
           </>
         ) : (
           <>
             <h1 className="text-xl font-semibold text-slate-900">No pudimos confirmar el pago todavía</h1>
             <p className="text-sm text-slate-600">
-              Si PixelPay te mostró el pago como aprobado, se confirmará solo en unos minutos (te llegará el
-              comprobante al correo). Si no, no se hizo ningún cobro.
+              Si Tilopay te mostró el pago como aprobado, espera un momento y toca «Revisar otra vez». Si no,
+              no se hizo ningún cobro.
             </p>
+            <a
+              href={`/pagos/volver/${schoolId}?${new URLSearchParams({ order: orderId, code })}`}
+              className="btn-secondary inline-flex justify-center"
+            >
+              Revisar otra vez
+            </a>
           </>
         )}
         <p className="text-sm text-slate-500">

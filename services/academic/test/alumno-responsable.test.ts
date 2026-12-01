@@ -7,10 +7,11 @@ import type {
   StudentDetailDto,
 } from "@escolar/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PIXELPAY_SANDBOX, paymentHash } from "../src/lib/pixelpay";
+import { fakeTilopay, TEST_TILOPAY } from "./fake-tilopay";
 import { type AcademicTestContext, guardian, setupAcademic, type TestUser } from "./helpers";
 
 let ctx: AcademicTestContext;
+const tilopay = fakeTilopay();
 let director: TestUser;
 let secretary: TestUser;
 let adult: StudentDetailDto;
@@ -26,7 +27,10 @@ beforeAll(async () => {
   secretary = await ctx.user("secretaria", schoolId, "Sofía Secretaria");
   structure = await ctx.seedStructure(director);
 });
-afterAll(() => ctx.close());
+afterAll(async () => {
+  tilopay.restore();
+  await ctx.close();
+});
 
 describe("alumno que responde por sí mismo", () => {
   it("sin responsables solo se puede matricular si responde por sí mismo", async () => {
@@ -92,9 +96,7 @@ describe("alumno que responde por sí mismo", () => {
     await ctx.call(director, "PUT", "/payment-settings", {
       enabled: true,
       mode: "sandbox",
-      endpoint: "pixelpay.app",
-      keyId: PIXELPAY_SANDBOX.keyId,
-      secretKey: PIXELPAY_SANDBOX.secretKey,
+      ...TEST_TILOPAY,
     });
 
     expect((await ctx.call(kidUser, "GET", "/student/me/account")).status).toBe(404);
@@ -102,25 +104,21 @@ describe("alumno que responde por sí mismo", () => {
     expect(mine.status).toBe(200);
     expect(mine.body).toMatchObject({ studentId: adult.id, pendingCents: 95_000, onlinePayments: true });
 
-    const start = await ctx.call<{ orderId: string; fields: Record<string, string> }>(
-      adultUser,
-      "POST",
-      "/student/me/pay",
-      {
-        chargeIds: mine.body.charges.map((c) => c.id),
-        email: "carlos@correo.hn",
-        returnBase: "https://conecta.test",
-      },
-    );
+    const start = await ctx.call<{ orderId: string; url: string }>(adultUser, "POST", "/student/me/pay", {
+      chargeIds: mine.body.charges.map((c) => c.id),
+      email: "carlos@correo.hn",
+      returnBase: "https://conecta.test",
+    });
     expect(start.status).toBe(200);
-    expect(start.body.fields).toMatchObject({ _amount: "950.00", _first_name: "Carlos" });
+    expect(tilopay.orders.get(start.body.orderId)).toMatchObject({ amount: "950.00", firstName: "Carlos" });
+    tilopay.pay(start.body.orderId);
     expect((await ctx.call(kidUser, "POST", "/student/me/pay", {})).status).toBe(404);
 
     const done = await ctx.call<{ status: string; paymentId: string }>(
       adultUser,
       "POST",
       "/payments/online/complete",
-      { orderId: start.body.orderId, paymentHash: paymentHash(PIXELPAY_SANDBOX, start.body.orderId) },
+      { orderId: start.body.orderId, code: "1" },
     );
     expect(done.body.status).toBe("confirmado");
     const receipt = await ctx.call<PaymentDto>(adultUser, "GET", `/payments/${done.body.paymentId}`);

@@ -9,10 +9,12 @@ import type {
   StudentDetailDto,
 } from "@escolar/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clientSignature, openSecret, PIXELPAY_SANDBOX, paymentHash, sealSecret } from "../src/lib/pixelpay";
+import { openSecret, sealSecret } from "../src/lib/secret-box";
+import { fakeTilopay, TEST_TILOPAY } from "./fake-tilopay";
 import { type AcademicTestContext, guardian, setupAcademic, type TestUser } from "./helpers";
 
 let ctx: AcademicTestContext;
+const tilopay = fakeTilopay();
 let director: TestUser;
 let secretary: TestUser;
 let teacher: TestUser;
@@ -49,7 +51,10 @@ beforeAll(async () => {
   ).body;
   mother = await ctx.user("padre", schoolId, "María López", access.userId);
 });
-afterAll(() => ctx.close());
+afterAll(async () => {
+  tilopay.restore();
+  await ctx.close();
+});
 
 const account = (who: TestUser, studentId: string) =>
   ctx.call<StudentAccountDto>(who, "GET", `/students/${studentId}/account`);
@@ -205,37 +210,52 @@ describe("configuración de la pasarela", () => {
     expect(res.status).toBe(409);
   });
 
-  it("la dirección la activa en modo de prueba; la llave secreta nunca se devuelve", async () => {
+  it("la dirección la activa en modo de prueba; la contraseña nunca se devuelve", async () => {
     expect((await ctx.call(secretary, "GET", "/payment-settings")).status).toBe(403);
+    const sinClave = await ctx.call(director, "PUT", "/payment-settings", {
+      enabled: true,
+      mode: "sandbox",
+      apiKey: TEST_TILOPAY.apiKey,
+      apiUser: TEST_TILOPAY.apiUser,
+    });
+    expect(sinClave.status).toBe(400);
     const res = await ctx.call<PaymentSettingsDto>(director, "PUT", "/payment-settings", {
       enabled: true,
       mode: "sandbox",
-      endpoint: "https://pixelpay.app/",
-      keyId: PIXELPAY_SANDBOX.keyId,
-      secretKey: PIXELPAY_SANDBOX.secretKey,
+      ...TEST_TILOPAY,
     });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       enabled: true,
       mode: "sandbox",
-      endpoint: "pixelpay.app",
-      keyId: PIXELPAY_SANDBOX.keyId,
-      hasSecret: true,
+      apiKey: TEST_TILOPAY.apiKey,
+      apiUser: TEST_TILOPAY.apiUser,
+      hasPassword: true,
       canStoreSecrets: true,
     });
-    expect(JSON.stringify(res.body)).not.toContain(PIXELPAY_SANDBOX.secretKey);
+    expect(JSON.stringify(res.body)).not.toContain(TEST_TILOPAY.apiPassword);
+    // Guardar otra vez sin escribir la contraseña conserva la que ya estaba.
+    const again = await ctx.call<PaymentSettingsDto>(director, "PUT", "/payment-settings", {
+      enabled: true,
+      mode: "sandbox",
+      apiKey: TEST_TILOPAY.apiKey,
+      apiUser: TEST_TILOPAY.apiUser,
+      apiPassword: "",
+    });
+    expect(again.body.hasPassword).toBe(true);
   });
 });
 
-describe("pago con tarjeta (PixelPay)", () => {
+describe("pago con tarjeta (Tilopay)", () => {
   let orderId: string;
-  const sandbox = { keyId: PIXELPAY_SANDBOX.keyId, secretKey: PIXELPAY_SANDBOX.secretKey };
+  const back = (id: string, body: Record<string, unknown>) =>
+    ctx.call<{ status: string }>(mother, "POST", "/payments/online/complete", { orderId: id, ...body });
 
-  it("la familia pide pagar: se crea la orden y el formulario firmado para PixelPay", async () => {
+  it("la familia pide pagar: se crea la orden y Tilopay da el enlace de su página de pago", async () => {
     const mine = await ctx.call<StudentAccountDto>(mother, "GET", `/family/children/${luis.id}/account`);
     expect(mine.body.onlinePayments).toBe(true);
     const ids = mine.body.charges.filter((c) => c.status === "pendiente").map((c) => c.id);
-    const res = await ctx.call<{ action: string; fields: Record<string, string>; orderId: string }>(
+    const res = await ctx.call<{ url: string; orderId: string }>(
       mother,
       "POST",
       `/family/children/${luis.id}/pay`,
@@ -243,72 +263,49 @@ describe("pago con tarjeta (PixelPay)", () => {
     );
     expect(res.status).toBe(200);
     orderId = res.body.orderId;
-    expect(res.body.action).toBe("https://pixelpay.app/api/v2/transaction/hosted/sandbox");
-    expect(res.body.fields).toMatchObject({
-      _key: PIXELPAY_SANDBOX.keyId,
-      _order_id: orderId,
-      _amount: "2300.00",
-      _currency: "HNL",
-      _email: "maria@correo.hn",
-      _first_name: "María",
-      _last_name: "López",
-      _complete: `https://conecta.test/pagos/volver/${schoolId}?orden=${orderId}`,
-      _callback: `https://conecta.test/api/pagos/pixelpay/${schoolId}`,
-      _client_signature: clientSignature(PIXELPAY_SANDBOX, orderId),
+    expect(orderId).toMatch(/^[A-Z0-9]+$/);
+    expect(res.body.url).toBe(`https://secure.tilopay.com/htmls/${orderId}_prueba.html`);
+    expect(tilopay.orders.get(orderId)).toEqual({
+      amount: "2300.00",
+      currency: "HNL",
+      redirect: `https://conecta.test/pagos/volver/${schoolId}`,
+      email: "maria@correo.hn",
+      firstName: "María",
+      lastName: "López",
     });
-    expect(JSON.stringify(res.body)).not.toContain(PIXELPAY_SANDBOX.secretKey);
+    expect(JSON.stringify(res.body)).not.toContain(TEST_TILOPAY.apiPassword);
     // Mientras no se confirme, sigue debiendo.
     expect((await account(secretary, luis.id)).body.pendingCents).toBe(230000);
   });
 
-  it("un regreso con un hash falso no confirma nada", async () => {
-    const res = await ctx.call(mother, "POST", "/payments/online/complete", {
-      orderId,
-      paymentHash: "abc123",
-    });
-    expect(res.status).toBe(403);
+  it("volver diciendo «aprobado» sin que Tilopay lo haya cobrado no confirma nada", async () => {
+    const res = await back(orderId, { code: "1" });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("pendiente");
+    expect((await account(secretary, luis.id)).body.pendingCents).toBe(230000);
   });
 
-  it("el aviso de PixelPay con el hash correcto confirma el pago, y repetirlo no lo duplica", async () => {
-    const body = {
-      order: orderId,
-      payment_hash: paymentHash(sandbox, orderId),
-      status: "paid",
-      amount: 2300,
-      currency: "HNL",
-      uuid: "P-prueba-123",
-    };
-    const url = `/payments/pixelpay/callback/${schoolId}`;
-    const first = await ctx.app.inject({ method: "POST", url, payload: body });
-    expect(first.statusCode).toBe(200);
-    expect((await ctx.app.inject({ method: "POST", url, payload: body })).statusCode).toBe(200);
+  it("cuando Tilopay lo aprueba, el pago se confirma (marcado como prueba), y repetirlo no lo duplica", async () => {
+    tilopay.pay(orderId);
+    expect((await back(orderId, { code: "1" })).body.status).toBe("confirmado");
+    expect((await back(orderId, { code: "1" })).body.status).toBe("confirmado");
     const after = await account(secretary, luis.id);
     expect(after.body.pendingCents).toBe(0);
-    const card = after.body.payments.find((p) => p.method === "tarjeta");
-    expect(card).toMatchObject({ status: "confirmado", receiptNumber: 2, amountCents: 230000 });
-    // El regreso de la familia llega después: ya estaba confirmado.
-    const back = await ctx.call<{ status: string }>(mother, "POST", "/payments/online/complete", {
-      orderId,
-      paymentHash: paymentHash(sandbox, orderId),
-    });
-    expect(back.body.status).toBe("confirmado");
+    const cards = after.body.payments.filter((p) => p.method === "tarjeta");
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({ status: "confirmado", receiptNumber: 2, amountCents: 230000 });
+    expect(cards[0]?.reference).toMatch(/PAGO DE PRUEBA/);
   });
 
-  it("un aviso con hash falso, monto distinto u otro centro se rechaza", async () => {
-    const url = `/payments/pixelpay/callback/${schoolId}`;
-    expect(
-      (await ctx.app.inject({ method: "POST", url, payload: { order: orderId, payment_hash: "falso" } }))
-        .statusCode,
-    ).toBe(403);
-    expect(
-      (
-        await ctx.app.inject({
-          method: "POST",
-          url: `/payments/pixelpay/callback/${randomUUID()}`,
-          payload: { order: orderId, payment_hash: paymentHash(sandbox, orderId) },
-        })
-      ).statusCode,
-    ).toBe(403);
+  it("otra familia u otro centro no pueden tocar la orden", async () => {
+    const other = await ctx.user("padre", schoolId, "Otro Papá");
+    expect((await ctx.call(other, "POST", "/payments/online/complete", { orderId })).status).toBe(404);
+    const elsewhere = await ctx.app.inject({
+      method: "POST",
+      url: `/payments/online/return/${randomUUID()}`,
+      payload: { orderId, code: "1" },
+    });
+    expect(elsewhere.statusCode).toBe(404);
   });
 
   it("si la familia cancela, el pago queda fallido y lo debido sigue pendiente", async () => {
@@ -326,10 +323,7 @@ describe("pago con tarjeta (PixelPay)", () => {
       email: "maria@correo.hn",
       returnBase: "https://conecta.test",
     });
-    const res = await ctx.call<{ status: string }>(mother, "POST", "/payments/online/complete", {
-      orderId: start.body.orderId,
-      cancelled: true,
-    });
+    const res = await back(start.body.orderId, { cancelled: true });
     expect(res.body.status).toBe("cancelado");
     expect((await account(secretary, luis.id)).body.pendingCents).toBe(35000);
   });
@@ -354,18 +348,21 @@ describe("pago con tarjeta: sin cobrar dos veces y sin sesión al volver", () =>
       url: `/payments/online/return/${schoolId}`,
       payload: { orderId, ...body },
     });
-  const sandbox = { keyId: PIXELPAY_SANDBOX.keyId, secretKey: PIXELPAY_SANDBOX.secretKey };
-
-  it("mientras la familia paga con tarjeta, la oficina no puede cobrar lo mismo", async () => {
+  const newFee = async (name: string, amount: string) => {
     await ctx.call(secretary, "POST", "/fees", {
-      name: "Excursión",
-      amount: "500",
+      name,
+      amount,
       dueOn: "2026-12-12",
       scope: "alumno",
       targetId: luis.id,
     });
-    const excursion = (await pending()).find((c) => c.name === "Excursión");
-    if (!excursion) throw new Error("falta el cobro");
+    const charge = (await pending()).find((c) => c.name === name);
+    if (!charge) throw new Error("falta el cobro");
+    return charge;
+  };
+
+  it("mientras la familia paga con tarjeta, la oficina no puede cobrar lo mismo", async () => {
+    const excursion = await newFee("Excursión", "500");
     const orderId = await start([excursion.id]);
     const office = await ctx.call(secretary, "POST", "/payments", {
       studentId: luis.id,
@@ -373,84 +370,115 @@ describe("pago con tarjeta: sin cobrar dos veces y sin sesión al volver", () =>
       method: "efectivo",
     });
     expect(office.status).toBe(409);
-    // Vuelve sin sesión (en la app, el pago se hace en el navegador del teléfono): se confirma con el hash.
-    const res = await back(orderId, { paymentHash: paymentHash(sandbox, orderId) });
+    // Vuelve sin sesión (en la app, el pago se hace en el navegador del teléfono): se confirma con la consulta.
+    tilopay.pay(orderId);
+    const res = await back(orderId, { code: "1" });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ status: "confirmado", duplicate: false });
+    expect(res.json()).toMatchObject({ status: "confirmado", duplicate: false, test: true });
     expect(res.json().receiptNumber).toBeGreaterThan(0);
-    expect((await back(orderId, { paymentHash: "falso" })).statusCode).toBe(403);
+  });
+
+  it("un pago rechazado por el banco o por otro monto no se confirma", async () => {
+    const libro = await newFee("Cuaderno", "120");
+    const declined = await start([libro.id]);
+    tilopay.pay(declined, { code: "0" });
+    expect((await back(declined, { code: "0" })).json().status).toBe("cancelado");
+    const wrong = await start([libro.id]);
+    tilopay.pay(wrong, { amount: "1.00" });
+    expect((await back(wrong, { code: "1" })).json().status).toBe("pendiente");
+    expect((await pending()).some((c) => c.id === libro.id)).toBe(true);
   });
 
   it("un segundo intento cierra el anterior; si los dos se pagan, el último queda marcado como pago doble", async () => {
-    await ctx.call(secretary, "POST", "/fees", {
-      name: "Libro de inglés",
-      amount: "420",
-      dueOn: "2026-12-15",
-      scope: "alumno",
-      targetId: luis.id,
-    });
-    const libro = (await pending()).find((c) => c.name === "Libro de inglés");
-    if (!libro) throw new Error("falta el cobro");
+    const libro = await newFee("Libro de inglés", "420");
     const first = await start([libro.id]);
     const second = await start([libro.id]);
     expect(first).not.toBe(second);
-    // Paga el segundo: el cobro queda pagado.
-    await ctx.app.inject({
-      method: "POST",
-      url: `/payments/pixelpay/callback/${schoolId}`,
-      payload: {
-        order: second,
-        payment_hash: paymentHash(sandbox, second),
-        status: "paid",
-        amount: 420,
-        currency: "HNL",
-      },
-    });
-    // PixelPay avisa tarde que el primero también se pagó: se registra (el banco cobró) y se marca.
-    const late = await back(first, { paymentHash: paymentHash(sandbox, first) });
+    tilopay.pay(second);
+    expect((await back(second, { code: "1" })).json().status).toBe("confirmado");
+    // El primero también se pagó (dos pestañas): se registra (el banco cobró) y se marca.
+    tilopay.pay(first);
+    const late = await back(first, { code: "1" });
     expect(late.json()).toMatchObject({ status: "confirmado", duplicate: true });
     const receipt = await ctx.call<PaymentDto>(secretary, "GET", `/payments/${late.json().paymentId}`);
     expect(receipt.body.reference).toMatch(/PAGO DOBLE/);
   });
 
   it("cancelar sin sesión deja el intento como cancelado; lo debido sigue pendiente", async () => {
-    await ctx.call(secretary, "POST", "/fees", {
-      name: "Graduación",
-      amount: "800",
-      dueOn: "2026-12-20",
-      scope: "alumno",
-      targetId: luis.id,
-    });
-    const grad = (await pending()).find((c) => c.name === "Graduación");
-    if (!grad) throw new Error("falta el cobro");
+    const grad = await newFee("Graduación", "800");
     const orderId = await start([grad.id]);
     const res = await back(orderId, { cancelled: true });
     expect(res.json().status).toBe("cancelado");
     expect((await pending()).some((c) => c.id === grad.id)).toBe(true);
   });
 
-  it("en producción sin llave secreta no se ofrece la tarjeta", async () => {
-    await ctx.app.inject({ method: "GET", url: "/health" });
+  it("si Tilopay vence el token, CONECTA vuelve a entrar sola", async () => {
+    const before = tilopay.logins;
+    tilopay.expireToken();
+    const bus = await newFee("Transporte", "300");
+    const orderId = await start([bus.id]);
+    expect(orderId).toBeTruthy();
+    expect(tilopay.logins).toBe(before + 1);
+  });
+
+  it("en producción, un pago hecho en modo de prueba no se acepta", async () => {
+    await ctx.call(director, "PUT", "/payment-settings", {
+      enabled: true,
+      mode: "produccion",
+      apiKey: TEST_TILOPAY.apiKey,
+      apiUser: TEST_TILOPAY.apiUser,
+    });
+    const tour = await newFee("Gira", "250");
+    const orderId = await start([tour.id]);
+    tilopay.pay(orderId, { environment: "Test" });
+    expect((await back(orderId, { code: "1" })).statusCode).toBe(403);
+    expect((await pending()).some((c) => c.id === tour.id)).toBe(true);
+  });
+
+  it("si Tilopay no acepta las credenciales, la familia ve el motivo y no queda nada apartado", async () => {
     const { db } = ctx;
     const { paymentSettings } = await import("../src/db/schema");
     const { eq } = await import("drizzle-orm");
     await db
       .update(paymentSettings)
-      .set({ mode: "produccion", keyId: "otra-llave", secretEncrypted: null })
+      .set({ apiUser: "otro-usuario" })
+      .where(eq(paymentSettings.schoolId, schoolId));
+    const fee = await newFee("Feria", "100");
+    const res = await ctx.call<{ error: { message: string } }>(
+      mother,
+      "POST",
+      `/family/children/${luis.id}/pay`,
+      {
+        chargeIds: [fee.id],
+        email: "maria@correo.hn",
+        returnBase: "https://conecta.test",
+      },
+    );
+    expect(res.status).toBe(502);
+    expect(res.body.error.message).toMatch(/API User/);
+    const office = await ctx.call(secretary, "POST", "/payments", {
+      studentId: luis.id,
+      chargeIds: [fee.id],
+      method: "efectivo",
+    });
+    expect(office.status).toBe(201);
+  });
+
+  it("sin contraseña guardada no se ofrece la tarjeta", async () => {
+    const { db } = ctx;
+    const { paymentSettings } = await import("../src/db/schema");
+    const { eq } = await import("drizzle-orm");
+    await db
+      .update(paymentSettings)
+      .set({ passwordEncrypted: null })
       .where(eq(paymentSettings.schoolId, schoolId));
     const mine = await ctx.call<StudentAccountDto>(mother, "GET", `/family/children/${luis.id}/account`);
     expect(mine.body.onlinePayments).toBe(false);
   });
 });
 
-describe("PixelPay: firma y llaves", () => {
-  it("la firma coincide con el ejemplo de la documentación de PixelPay", () => {
-    const sig = clientSignature({ ...PIXELPAY_SANDBOX, endpoint: "pixelpay.dev" }, "ORDER-8888");
-    expect(sig.startsWith("688084a6")).toBe(true);
-    expect(sig.endsWith("e852ee2a")).toBe(true);
-  });
-
-  it("la llave secreta se guarda cifrada y solo se abre con la llave de la instalación", () => {
+describe("contraseñas de la pasarela", () => {
+  it("se guardan cifradas y solo se abren con la llave de la instalación", () => {
     const sealed = sealSecret("instalacion", "mi-llave-secreta");
     expect(sealed).not.toContain("mi-llave-secreta");
     expect(openSecret("instalacion", sealed)).toBe("mi-llave-secreta");

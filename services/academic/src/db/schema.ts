@@ -1006,7 +1006,7 @@ export const studentCharges = pgTable(
 
 /**
  * Un pago: en la oficina (efectivo, depósito, transferencia) o en línea con tarjeta. El pago en línea
- * empieza «pendiente» y se confirma cuando PixelPay avisa. El recibo se numera al confirmarse.
+ * empieza «pendiente» y se confirma cuando Tilopay dice que se aprobó. El recibo se numera al confirmarse.
  */
 export const payments = pgTable(
   "payments",
@@ -1055,16 +1055,20 @@ export const paymentItems = pgTable(
 );
 
 /**
- * La cuenta de PixelPay de cada centro (el dinero le llega directo al centro). La llave secreta se
- * guarda cifrada (AES-256-GCM con la llave de la instalación) y nunca se devuelve.
+ * La cuenta de Tilopay de cada centro (el dinero le llega directo al centro): API Key, API User y
+ * API Password. La contraseña se guarda cifrada (AES-256-GCM con la llave de la instalación) y nunca
+ * se devuelve. `mode` dice si la cuenta está en modo de prueba.
  */
 export const paymentSettings = pgTable("payment_settings", {
   schoolId: uuid("school_id").primaryKey(),
   enabled: boolean("enabled").notNull().default(false),
   mode: text("mode").notNull().default("sandbox"),
-  endpoint: text("endpoint").notNull(),
-  keyId: text("key_id").notNull(),
-  secretEncrypted: text("secret_encrypted"),
+  /** API Key de Tilopay. */
+  apiKey: text("api_key").notNull(),
+  /** API User de Tilopay. */
+  apiUser: text("api_user").notNull(),
+  /** API Password de Tilopay, cifrada. */
+  passwordEncrypted: text("password_encrypted"),
   updatedByUserId: uuid("updated_by_user_id").notNull(),
   updatedAt: updatedAt(),
 });
