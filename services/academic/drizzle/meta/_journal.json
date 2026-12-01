@@ -183,6 +183,20 @@
       "when": 1795742860137,
       "tag": "0025_jornadas_y_alumno_responsable",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796161357693,
+      "tag": "0026_quitar_pixelpay",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796161358649,
+      "tag": "0027_pagos_con_tilopay",
+      "breakpoints": true
     }
   ]
 }

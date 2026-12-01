@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  ApiError,
   badRequest,
   conflict,
   forbidden,
@@ -14,6 +15,7 @@ import {
   type FeeDto,
   type FeeScope,
   feeInputSchema,
+  type OnlinePaymentStartDto,
   officePaymentInputSchema,
   onlinePaymentInputSchema,
   type PaymentDto,
@@ -44,33 +46,21 @@ import {
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { childrenOf, studentOf } from "../lib/family";
-import {
-  type GatewayAccount,
-  type HostedForm,
-  hostedPaymentForm,
-  openSecret,
-  PIXELPAY_SANDBOX,
-  sealSecret,
-  verifyPaymentHash,
-} from "../lib/pixelpay";
 import { findCurrentYear, sectionLabel } from "../lib/queries";
+import { openSecret, sealSecret } from "../lib/secret-box";
+import { consultOrder, createPaymentLink, type TilopayAccount, TilopayError } from "../lib/tilopay";
 
 const idParams = z.object({ id: z.uuid() });
 const schoolParams = z.object({ schoolId: z.uuid() });
 const balanceQuery = z.object({ sectionId: z.uuid().optional() });
+/**
+ * El regreso desde Tilopay: la orden y el `code` que Tilopay puso en la dirección (1 = aprobado). El
+ * código solo sirve de pista; el pago se confirma preguntándole a Tilopay.
+ */
 const completeSchema = z.object({
   orderId: z.string().min(4).max(40),
-  paymentHash: z.string().max(200).optional(),
+  code: z.string().max(10).optional(),
   cancelled: z.boolean().optional(),
-});
-/** Lo que manda PixelPay a `_callback` (solo los campos que se usan). */
-const callbackSchema = z.object({
-  order: z.string().min(1).max(40),
-  payment_hash: z.string().min(1).max(200),
-  status: z.string().optional(),
-  amount: z.coerce.number().optional(),
-  currency: z.string().optional(),
-  uuid: z.string().max(100).optional(),
 });
 
 const todayIso = (today: () => string) => today();
@@ -79,7 +69,7 @@ const ONLINE_HOLD_MINUTES = 30;
 
 /**
  * Pagos de las familias al centro: cobros (por centro, grado, sección o alumno), estado de cuenta, pagos
- * en la oficina y con tarjeta en línea (PixelPay Hosted Payment), recibos numerados.
+ * en la oficina y con tarjeta en línea (página de pago de Tilopay), recibos numerados.
  */
 export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
   const { db, paymentsKey } = deps;
@@ -157,24 +147,31 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     return row ?? null;
   }
 
-  /** La cuenta de PixelPay del centro, con la llave abierta (solo en memoria, para firmar). */
-  async function gatewayAccount(tx: DbOrTx, schoolId: string): Promise<GatewayAccount | null> {
+  /** La cuenta de Tilopay del centro, con la contraseña abierta (solo en memoria, para llamar a la API). */
+  async function gatewayAccount(
+    tx: DbOrTx,
+    schoolId: string,
+  ): Promise<{ test: boolean; account: TilopayAccount } | null> {
     const row = await settingsOf(tx, schoolId);
-    if (!row?.enabled) return null;
-    const mode = row.mode === "produccion" ? "produccion" : "sandbox";
-    if (row.secretEncrypted && paymentsKey) {
-      return {
-        mode,
-        endpoint: row.endpoint,
-        keyId: row.keyId,
-        secretKey: openSecret(paymentsKey, row.secretEncrypted),
-      };
+    if (!row?.enabled || !row.passwordEncrypted || !paymentsKey) return null;
+    return {
+      test: row.mode !== "produccion",
+      account: {
+        apiKey: row.apiKey,
+        apiUser: row.apiUser,
+        apiPassword: openSecret(paymentsKey, row.passwordEncrypted),
+      },
+    };
+  }
+
+  /** Un error de Tilopay llega a la persona como «la pasarela no respondió» (502), con su motivo. */
+  async function tilopay<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof TilopayError) throw new ApiError(502, "gateway_error", error.message);
+      throw error;
     }
-    // Sin llave propia, el modo de prueba usa las llaves públicas del sandbox de PixelPay.
-    if (mode === "sandbox" && row.keyId === PIXELPAY_SANDBOX.keyId) {
-      return { mode, endpoint: row.endpoint, keyId: row.keyId, secretKey: PIXELPAY_SANDBOX.secretKey };
-    }
-    return null;
   }
 
   async function account(tx: DbOrTx, schoolId: string, studentId: string): Promise<StudentAccountDto> {
@@ -200,7 +197,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         .orderBy(desc(payments.createdAt))
         .limit(50),
       currentSections(tx, schoolId, [studentId]),
-      // Solo se ofrece la tarjeta si la cuenta de PixelPay del centro sirve de verdad (con su llave).
+      // Solo se ofrece la tarjeta si la cuenta de Tilopay del centro está completa (con su contraseña).
       gatewayAccount(tx, schoolId).catch(() => null),
     ]);
     const chargeDtos: ChargeDto[] = charges.map(({ charge, name }) => ({
@@ -228,7 +225,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
   }
 
   /**
-   * Pagos con tarjeta todavía abiertos (la persona está en la página de PixelPay) que incluyen alguno de
+   * Pagos con tarjeta todavía abiertos (la persona está en la página de Tilopay) que incluyen alguno de
    * esos cobros. Pasada media hora se dan por abandonados.
    */
   async function onlineInFlight(tx: DbOrTx, schoolId: string, chargeIds: string[]) {
@@ -612,11 +609,11 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
   });
 
   /**
-   * Pagar con tarjeta: se guarda el pago «pendiente» con su número de orden y se pide a PixelPay la
-   * página de pago. La familia (o el alumno que responde por sí mismo) vuelve a `_complete`; PixelPay
-   * además avisa a `_callback`.
+   * Pagar con tarjeta: se guarda el pago «pendiente» con su número de orden y se pide a Tilopay la
+   * página de pago. La familia (o el alumno que responde por sí mismo) vuelve a la página pública de
+   * CONECTA, que pregunta a Tilopay cómo terminó.
    */
-  app.post("/family/children/:id/pay", family, async (request): Promise<HostedForm & { orderId: string }> => {
+  app.post("/family/children/:id/pay", family, async (request): Promise<OnlinePaymentStartDto> => {
     const { id } = parseOrThrow(idParams, request.params);
     return startOnline(request, await childOrThrow(request, id), id);
   });
@@ -639,7 +636,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     return account(db, schoolId, studentId);
   });
 
-  app.post("/student/me/pay", student, async (request): Promise<HostedForm & { orderId: string }> => {
+  app.post("/student/me/pay", student, async (request): Promise<OnlinePaymentStartDto> => {
     const { schoolId, studentId } = await selfOrThrow(request);
     return startOnline(request, schoolId, studentId);
   });
@@ -648,7 +645,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     request: FastifyRequest,
     schoolId: string,
     id: string,
-  ): Promise<HostedForm & { orderId: string }> {
+  ): Promise<OnlinePaymentStartDto> {
     const input = parseOrThrow(onlinePaymentInputSchema, request.body);
     const gateway = await gatewayAccount(db, schoolId);
     if (!gateway) throw conflict("El centro todavía no recibe pagos con tarjeta");
@@ -699,30 +696,39 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     const words = request.auth.name.trim().split(/\s+/);
     const first = (words[0] ?? "").length >= 3 ? (words[0] as string) : request.auth.name;
     const last = words.length > 1 ? (words.at(-1) as string) : "Familia";
-    const form = hostedPaymentForm(gateway, {
-      orderId,
-      amountCents: payment.amountCents,
-      items: items.map((i) => ({ title: i.name, amountCents: i.amountCents })),
-      firstName: first,
-      lastName: last.length >= 2 ? last : "Familia",
-      email: input.email,
-      // Regreso a una página pública: en la app, el pago se hace en el navegador del teléfono (sin la
-      // sesión de CONECTA) y el pago se confirma igual con el paymentHash.
-      completeUrl: `${base}/pagos/volver/${schoolId}?orden=${orderId}`,
-      cancelUrl: `${base}/pagos/volver/${schoolId}?orden=${orderId}&cancelado=1`,
-      callbackUrl: `${base}/api/pagos/pixelpay/${schoolId}`,
-    });
+    // Regreso a una página pública sin «?» propio (Tilopay agrega `?code=…&order=…`): en la app, el pago
+    // se hace en el navegador del teléfono, sin la sesión de CONECTA, y se confirma igual con la consulta.
+    let url: string;
+    try {
+      url = await tilopay(() =>
+        createPaymentLink(gateway.account, {
+          orderId,
+          amountCents: payment.amountCents,
+          firstName: first,
+          lastName: last.length >= 2 ? last : "Familia",
+          email: input.email,
+          redirectUrl: `${base}/pagos/volver/${schoolId}`,
+        }),
+      );
+    } catch (error) {
+      // Sin página de pago, el intento no aparta los cobros.
+      await db
+        .update(payments)
+        .set({ status: "fallido" })
+        .where(and(eq(payments.id, payment.id), eq(payments.status, "pendiente")));
+      throw error;
+    }
     await audit(db, request, {
       action: "payment.online_started",
       entityType: "payment",
       entityId: payment.id,
-      data: { orderId, amountCents: payment.amountCents },
+      data: { orderId, amountCents: payment.amountCents, items: items.length },
     });
-    return { ...form, orderId };
+    return { orderId, url };
   }
 
   /** Confirma un pago en línea (idempotente: el regreso y el aviso pueden llegar los dos). */
-  async function confirmOnline(schoolId: string, orderId: string, gatewayUuid: string | null) {
+  async function confirmOnline(schoolId: string, orderId: string, gatewayUuid: string | null, test: boolean) {
     return db.transaction(async (tx) => {
       const [row] = await tx
         .select()
@@ -756,9 +762,15 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
           receiptNumber,
           confirmedAt: new Date(),
           gatewayUuid,
-          reference: duplicate
-            ? `PAGO DOBLE: ${taken.length === items.length ? "todo" : "parte de"} lo cobrado ya estaba pagado o anulado. Revisar devolución.`
-            : row.reference,
+          reference:
+            [
+              duplicate
+                ? `PAGO DOBLE: ${taken.length === items.length ? "todo" : "parte de"} lo cobrado ya estaba pagado o anulado. Revisar devolución.`
+                : null,
+              test ? "PAGO DE PRUEBA (Tilopay en modo de prueba, no entró dinero)." : null,
+            ]
+              .filter(Boolean)
+              .join(" ") || row.reference,
         })
         .where(eq(payments.id, row.id))
         .returning();
@@ -770,13 +782,51 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         action: duplicate ? "payment.online_duplicate" : "payment.online_confirmed",
         entityType: "payment",
         entityId: confirmed.id,
-        data: { orderId, receiptNumber, amountCents: confirmed.amountCents, alreadyPaid: taken.length },
+        data: {
+          orderId,
+          receiptNumber,
+          amountCents: confirmed.amountCents,
+          alreadyPaid: taken.length,
+          test,
+        },
       });
       return confirmed;
     });
   }
 
-  /** La familia vuelve de PixelPay: si trae el hash correcto, el pago queda confirmado. */
+  /**
+   * Cómo terminó una orden, según Tilopay (nunca según lo que trae la dirección del regreso):
+   * - aprobada por el monto exacto y en lempiras → se confirma (si la cuenta está en producción, un
+   *   pago hecho en modo de prueba no se acepta);
+   * - Tilopay la rechazó, o la persona volvió sin pagar → el intento queda como fallido;
+   * - todavía no aparece en Tilopay pero el regreso dice aprobado → sigue pendiente (se puede volver a
+   *   revisar).
+   */
+  async function settle(schoolId: string, row: Payment, input: z.output<typeof completeSchema>) {
+    if (row.status === "confirmado" || row.status === "anulado") return row;
+    const gateway = await gatewayAccount(db, schoolId);
+    if (!gateway) throw conflict("El centro ya no tiene activo el pago con tarjeta");
+    const result = await tilopay(() => consultOrder(gateway.account, row.orderId ?? "", row.amountCents));
+    if (result.approved) {
+      if (result.test && !gateway.test) {
+        throw forbidden("Ese pago se hizo con Tilopay en modo de prueba y el centro ya cobra de verdad");
+      }
+      return confirmOnline(schoolId, row.orderId ?? "", result.transactionId, result.test);
+    }
+    if (result.declined || input.cancelled || input.code !== "1") {
+      await db
+        .update(payments)
+        .set({ status: "fallido" })
+        .where(and(eq(payments.id, row.id), eq(payments.status, "pendiente")));
+      return { ...row, status: "fallido" };
+    }
+    return row;
+  }
+
+  const outcome = (p: Payment) =>
+    p.status === "confirmado" ? "confirmado" : p.status === "pendiente" ? "pendiente" : "cancelado";
+
+  /** La familia vuelve de Tilopay con sesión (en la web): se revisa con Tilopay y se confirma. */
   app.post("/payments/online/complete", anyone, async (request) => {
     const schoolId = tenantOf(request);
     const input = parseOrThrow(completeSchema, request.body);
@@ -790,28 +840,15 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       row.byUserId !== request.auth.userId
     )
       throw notFound("Pago no encontrado");
-    if (input.cancelled || !input.paymentHash) {
-      if (row.status === "pendiente")
-        await db.update(payments).set({ status: "fallido" }).where(eq(payments.id, row.id));
-      return {
-        status: row.status === "confirmado" ? "confirmado" : "cancelado",
-        paymentId: row.id,
-        studentId: row.studentId,
-      };
-    }
-    const gateway = await gatewayAccount(db, schoolId);
-    if (!gateway || !verifyPaymentHash(gateway, input.orderId, input.paymentHash)) {
-      throw forbidden("No se pudo verificar el pago con PixelPay");
-    }
-    const confirmed = await confirmOnline(schoolId, input.orderId, null);
-    return { status: confirmed.status, paymentId: confirmed.id, studentId: confirmed.studentId };
+    const done = await settle(schoolId, row, input);
+    return { status: outcome(done), paymentId: done.id, studentId: done.studentId };
   });
 
   /**
-   * Regreso desde PixelPay a la página pública de CONECTA (`_complete` / `_cancel`). No pide sesión:
-   * en la app el pago se hace en el navegador del teléfono, donde la persona no tiene sesión. Lo que lo
-   * hace confiable es el `paymentHash` (solo se arma con la llave secreta); sin él solo se puede marcar
-   * como cancelado un intento todavía abierto, y si después PixelPay avisa que se pagó, se confirma igual.
+   * Regreso desde Tilopay a la página pública de CONECTA. No pide sesión: en la app el pago se hace en
+   * el navegador del teléfono, donde la persona no tiene sesión. Lo que lo hace confiable es que el
+   * resultado se le pregunta a Tilopay con las credenciales del centro; quien solo sepa el número de
+   * orden no puede confirmar nada que Tilopay no haya aprobado.
    */
   app.post("/payments/online/return/:schoolId", async (request) => {
     const { schoolId } = parseOrThrow(schoolParams, request.params);
@@ -820,92 +857,58 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       .select()
       .from(payments)
       .where(and(eq(payments.schoolId, schoolId), eq(payments.orderId, input.orderId)));
-    if (!row) throw notFound("Pago no encontrado");
-    const summary = (p: Payment, status: "confirmado" | "cancelado" | "pendiente") => ({
-      status,
-      paymentId: p.id,
-      receiptNumber: p.receiptNumber,
-      amountCents: p.amountCents,
-      duplicate: Boolean(p.reference?.startsWith("PAGO DOBLE")),
-    });
-    if (input.cancelled || !input.paymentHash) {
-      if (row.status === "pendiente")
-        await db
-          .update(payments)
-          .set({ status: "fallido" })
-          .where(and(eq(payments.id, row.id), eq(payments.status, "pendiente")));
-      return summary(row, row.status === "confirmado" ? "confirmado" : "cancelado");
-    }
-    const gateway = await gatewayAccount(db, schoolId);
-    if (!gateway || !verifyPaymentHash(gateway, input.orderId, input.paymentHash)) {
-      throw forbidden("No se pudo verificar el pago con PixelPay");
-    }
-    const confirmed = await confirmOnline(schoolId, input.orderId, null);
-    return summary(confirmed, confirmed.status === "confirmado" ? "confirmado" : "pendiente");
-  });
-
-  /**
-   * Aviso de PixelPay (`_callback`). Llega por la web (CONECTA no expone este servicio a internet) sin
-   * sesión: lo que lo hace confiable es el `payment_hash`, que solo se arma con la llave secreta.
-   */
-  app.post("/payments/pixelpay/callback/:schoolId", async (request) => {
-    const { schoolId } = parseOrThrow(schoolParams, request.params);
-    const body = parseOrThrow(callbackSchema, request.body);
-    const gateway = await gatewayAccount(db, schoolId);
-    if (!gateway || !verifyPaymentHash(gateway, body.order, body.payment_hash)) {
-      throw forbidden("Aviso de pago no válido");
-    }
-    if (body.status && body.status !== "paid") return { ok: true, ignored: body.status };
-    const [row] = await db
-      .select()
-      .from(payments)
-      .where(and(eq(payments.schoolId, schoolId), eq(payments.orderId, body.order)));
-    if (!row) throw notFound("Pago no encontrado");
-    if (body.amount !== undefined && Math.round(body.amount * 100) !== row.amountCents) {
-      throw badRequest("El monto pagado no coincide con el cobro");
-    }
-    if (body.currency && body.currency.toUpperCase() !== "HNL")
-      throw badRequest("Moneda distinta a lempiras");
-    await confirmOnline(schoolId, body.order, body.uuid ?? null);
-    return { ok: true };
+    if (row?.method !== "tarjeta") throw notFound("Pago no encontrado");
+    const done = await settle(schoolId, row, input);
+    return {
+      status: outcome(done),
+      paymentId: done.id,
+      receiptNumber: done.receiptNumber,
+      amountCents: done.amountCents,
+      duplicate: Boolean(done.reference?.startsWith("PAGO DOBLE")),
+      test: Boolean(done.reference?.includes("PAGO DE PRUEBA")),
+    };
   });
 
   // ── Configuración de la pasarela (dirección) ──
+  const settingsDto = (row: typeof paymentSettings.$inferSelect | null): PaymentSettingsDto => ({
+    enabled: row?.enabled ?? false,
+    mode: row?.mode === "produccion" ? "produccion" : "sandbox",
+    apiKey: row?.apiKey ?? "",
+    apiUser: row?.apiUser ?? "",
+    hasPassword: Boolean(row?.passwordEncrypted),
+    canStoreSecrets: Boolean(paymentsKey),
+  });
+
   app.get("/payment-settings", director, async (request): Promise<PaymentSettingsDto> => {
-    const row = await settingsOf(db, tenantOf(request));
-    return {
-      enabled: row?.enabled ?? false,
-      mode: row?.mode === "produccion" ? "produccion" : "sandbox",
-      endpoint: row?.endpoint ?? PIXELPAY_SANDBOX.endpoint,
-      keyId: row?.keyId ?? PIXELPAY_SANDBOX.keyId,
-      hasSecret: Boolean(row?.secretEncrypted),
-      canStoreSecrets: Boolean(paymentsKey),
-    };
+    return settingsDto(await settingsOf(db, tenantOf(request)));
   });
 
   app.put("/payment-settings", director, async (request): Promise<PaymentSettingsDto> => {
     const schoolId = tenantOf(request);
     const input = parseOrThrow(paymentSettingsInputSchema, request.body);
     const current = await settingsOf(db, schoolId);
-    if (input.secretKey && !paymentsKey) {
+    if (input.apiPassword && !paymentsKey) {
       throw conflict("Esta instalación no tiene la llave para guardar contraseñas de la pasarela");
     }
-    const secretEncrypted =
-      input.secretKey && paymentsKey
-        ? sealSecret(paymentsKey, input.secretKey)
-        : (current?.secretEncrypted ?? null);
-    const sandboxKeys = input.mode === "sandbox" && input.keyId === PIXELPAY_SANDBOX.keyId;
-    if (input.enabled && !secretEncrypted && !sandboxKeys) {
-      throw badRequest("Escribe la llave secreta (Secret Key) de PixelPay", {
-        fields: [{ path: "secretKey", message: "Escribe la llave secreta" }],
+    // Si cambia el usuario de la API, la contraseña guardada ya no le corresponde.
+    const sameUser = current?.apiUser === input.apiUser;
+    const passwordEncrypted =
+      input.apiPassword && paymentsKey
+        ? sealSecret(paymentsKey, input.apiPassword)
+        : sameUser
+          ? (current?.passwordEncrypted ?? null)
+          : null;
+    if (input.enabled && !passwordEncrypted) {
+      throw badRequest("Escribe el API Password de Tilopay", {
+        fields: [{ path: "apiPassword", message: "Escribe el API Password" }],
       });
     }
     const values = {
       enabled: input.enabled,
       mode: input.mode,
-      endpoint: input.endpoint,
-      keyId: input.keyId,
-      secretEncrypted,
+      apiKey: input.apiKey,
+      apiUser: input.apiUser,
+      passwordEncrypted,
       updatedByUserId: request.auth.userId,
       updatedAt: new Date(),
     };
@@ -914,24 +917,17 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         .insert(paymentSettings)
         .values({ schoolId, ...values })
         .onConflictDoUpdate({ target: paymentSettings.schoolId, set: values });
-      // En la bitácora va qué se cambió, nunca la llave.
+      // En la bitácora va qué se cambió, nunca la contraseña.
       await audit(tx, request, {
         action: "payment_settings.updated",
         data: {
           enabled: input.enabled,
           mode: input.mode,
-          endpoint: input.endpoint,
-          newSecret: Boolean(input.secretKey),
+          apiUser: input.apiUser,
+          newPassword: Boolean(input.apiPassword),
         },
       });
     });
-    return {
-      enabled: input.enabled,
-      mode: input.mode,
-      endpoint: input.endpoint,
-      keyId: input.keyId,
-      hasSecret: Boolean(secretEncrypted),
-      canStoreSecrets: Boolean(paymentsKey),
-    };
+    return settingsDto({ schoolId, ...values });
   });
 }

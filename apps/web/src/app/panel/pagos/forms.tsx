@@ -177,14 +177,14 @@ export function VoidPaymentForm({ id }: { id: string }) {
       <input type="hidden" name="id" value={id} />
       <Field name="reason" label="Por qué se anula" required state={state} />
       <p className="text-xs text-slate-500">
-        Si fue con tarjeta, anularlo aquí no devuelve el dinero: la devolución se hace en PixelPay.
+        Si fue con tarjeta, anularlo aquí no devuelve el dinero: la devolución se hace en Tilopay.
       </p>
       <SubmitButton pendingText="Anulando…">Anular pago</SubmitButton>
     </form>
   );
 }
 
-/** La familia elige qué pagar y va a la página segura de PixelPay. */
+/** La familia elige qué pagar y va a la página segura de Tilopay. */
 export function PayOnlineForm({
   studentId,
   charges,
@@ -197,12 +197,10 @@ export function PayOnlineForm({
   const [state, action] = useActionState<CheckoutState, FormData>(payOnlineAction, initialFormState);
   const shown = { ...state, values: { email, ...state.values } };
   const router = useRouter();
-  // Con la orden firmada lista se abre la página segura de PixelPay (los campos van en la dirección,
-  // como permite su Hosted Payment). En la app de Android se abre en el navegador del teléfono, donde la
-  // verificación del banco funciona completa; al volver a la app se actualiza el estado de cuenta.
-  const url = state.checkout
-    ? `${state.checkout.action}?${new URLSearchParams(state.checkout.fields).toString()}`
-    : null;
+  // Con el enlace de Tilopay listo se abre su página segura de pago. En la app de Android se abre en el
+  // navegador del teléfono, donde la verificación del banco funciona completa; al volver a la app se
+  // actualiza el estado de cuenta.
+  const url = state.checkout?.url ?? null;
   useEffect(() => {
     if (!url) return;
     window.location.assign(url);
@@ -216,7 +214,7 @@ export function PayOnlineForm({
     return (
       <div className="space-y-2 text-sm text-slate-600">
         <p>
-          Se abrió la página segura de PixelPay. Cuando termines de pagar, vuelve aquí: tu pago aparecerá en
+          Se abrió la página segura de Tilopay. Cuando termines de pagar, vuelve aquí: tu pago aparecerá en
           tus recibos.
         </p>
         <a href={url} className="btn-primary inline-flex" rel="noopener">
@@ -240,19 +238,19 @@ export function PayOnlineForm({
       />
       <SubmitButton pendingText="Abriendo el pago seguro…">Pagar con tarjeta</SubmitButton>
       <p className="text-xs text-slate-500">
-        Pagas en la página segura de PixelPay (todas las tarjetas, con verificación de tu banco). CONECTA no
-        ve los datos de tu tarjeta.
+        Pagas en la página segura de Tilopay (Visa y Mastercard, con verificación de tu banco). CONECTA no ve
+        los datos de tu tarjeta.
       </p>
     </form>
   );
 }
 
-/** La dirección conecta la cuenta de PixelPay del centro. */
+/** La dirección conecta la cuenta de Tilopay del centro. */
 export function PaymentSettingsForm({ settings }: { settings: PaymentSettingsDto }) {
   const [state, action] = useActionState(savePaymentSettingsAction, initialFormState);
-  const v = { endpoint: settings.endpoint, keyId: settings.keyId, mode: settings.mode, ...state.values };
+  const v = { apiKey: settings.apiKey, apiUser: settings.apiUser, mode: settings.mode, ...state.values };
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form action={action} className="space-y-4" noValidate autoComplete="off">
       <FormAlert state={state} />
       <label className="flex items-center gap-3 text-sm font-medium text-slate-900">
         <input
@@ -265,29 +263,23 @@ export function PaymentSettingsForm({ settings }: { settings: PaymentSettingsDto
       </label>
       <SelectField
         name="mode"
-        label="Modo"
+        label="¿Cómo está la cuenta de Tilopay?"
         defaultValue={v.mode}
         options={[
-          { value: "sandbox", label: "Prueba (sandbox): no se cobra de verdad" },
-          { value: "produccion", label: "Producción: cobros reales" },
+          { value: "sandbox", label: "En modo de prueba: no se cobra de verdad" },
+          { value: "produccion", label: "En producción: cobros reales" },
         ]}
         state={state}
       />
+      <Field name="apiKey" label="API Key" required autoComplete="off" state={{ ...state, values: v }} />
+      <Field name="apiUser" label="API User" required autoComplete="off" state={{ ...state, values: v }} />
       <Field
-        name="endpoint"
-        label="Dominio del comercio en PixelPay"
-        placeholder="pixelpay.app"
-        required
-        state={{ ...state, values: v }}
-      />
-      <Field name="keyId" label="Key ID" required state={{ ...state, values: v }} />
-      <Field
-        name="secretKey"
-        label="Secret Key"
+        name="apiPassword"
+        label="API Password"
         type="password"
-        autoComplete="off"
+        autoComplete="new-password"
         hint={
-          settings.hasSecret
+          settings.hasPassword
             ? "Ya hay una guardada (no se muestra). Escribe otra solo si quieres cambiarla."
             : "Se guarda cifrada y nunca se vuelve a mostrar."
         }

@@ -3,7 +3,7 @@ import { parseToCents } from "./money";
 
 /*
  * Pagos de las familias al centro: la secretaría o la dirección definen los cobros (matrícula,
- * mensualidades, uniformes…), las familias los ven y los pagan con tarjeta en línea (PixelPay) o en
+ * mensualidades, uniformes…), las familias los ven y los pagan con tarjeta en línea (Tilopay) o en
  * la oficina (efectivo, depósito, transferencia), y cada pago tiene su recibo numerado.
  *
  * Los montos viajan en centavos (enteros) para no perder centavos al sumar; en pantalla, en lempiras.
@@ -81,7 +81,7 @@ export const voidPaymentSchema = z.object({
 
 export const onlinePaymentInputSchema = z.object({
   chargeIds: z.array(z.uuid()).min(1, { error: "Marca al menos un cobro" }).max(50),
-  /** Correo para el comprobante de la pasarela (PixelPay lo pide). */
+  /** Correo para el comprobante de la pasarela (Tilopay lo pide). */
   email: z.email({ error: "Escribe un correo válido para el comprobante" }),
   /** Dirección pública de CONECTA a la que vuelve la familia (la pone la web). */
   returnBase: z.url(),
@@ -93,19 +93,14 @@ export type PaymentMode = (typeof PAYMENT_MODES)[number];
 
 export const paymentSettingsInputSchema = z.object({
   enabled: z.boolean(),
+  /** «sandbox» = la cuenta de Tilopay está en modo de prueba (los pagos se marcan como prueba). */
   mode: z.enum(PAYMENT_MODES),
-  /** Dominio del comercio en PixelPay (por ejemplo, pixelpay.app). */
-  endpoint: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .transform((v) => v.replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
-    .pipe(
-      z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, { error: "Escribe el dominio, por ejemplo pixelpay.app" }),
-    ),
-  keyId: z.string().trim().min(3, { error: "Escribe el Key ID" }).max(64),
-  /** Vacío = se conserva la que ya estaba guardada. */
-  secretKey: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().min(8).max(200).optional()),
+  /** API Key de Tilopay (Administración · Integraciones de plataforma). */
+  apiKey: z.string().trim().min(3, { error: "Escribe el API Key" }).max(100),
+  /** API User de Tilopay. */
+  apiUser: z.string().trim().min(3, { error: "Escribe el API User" }).max(100),
+  /** API Password de Tilopay. Vacío = se conserva la que ya estaba guardada. */
+  apiPassword: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().min(4).max(200).optional()),
 });
 export type PaymentSettingsInput = z.infer<typeof paymentSettingsInputSchema>;
 
@@ -182,10 +177,17 @@ export interface BalanceRowDto {
 export interface PaymentSettingsDto {
   enabled: boolean;
   mode: PaymentMode;
-  endpoint: string;
-  keyId: string;
-  /** Ya hay una llave secreta guardada (nunca se devuelve). */
-  hasSecret: boolean;
-  /** La instalación tiene con qué cifrar las llaves (si no, no se pueden guardar). */
+  apiKey: string;
+  apiUser: string;
+  /** Ya hay un API Password guardado (nunca se devuelve). */
+  hasPassword: boolean;
+  /** La instalación tiene con qué cifrar las contraseñas (si no, no se pueden guardar). */
   canStoreSecrets: boolean;
+}
+
+/** Lo que devuelve CONECTA al empezar un pago con tarjeta: la página de pago de Tilopay. */
+export interface OnlinePaymentStartDto {
+  orderId: string;
+  /** Página de pago de Tilopay a la que se lleva a la familia. */
+  url: string;
 }

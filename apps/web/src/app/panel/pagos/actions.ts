@@ -78,19 +78,19 @@ export async function savePaymentSettingsAction(_prev: FormState, formData: Form
   const { accessToken } = await requireRole("admin");
   return runFormAction(formData, {
     schema: paymentSettingsInputSchema,
-    fields: ["enabled", "mode", "endpoint", "keyId", "secretKey"],
+    fields: ["enabled", "mode", "apiKey", "apiUser", "apiPassword"],
     build: (v) => ({ ...v, enabled: v.enabled === "on" }),
     submit: async (input) => {
       const saved = await academic.savePaymentSettings(accessToken, input);
       revalidatePath("/panel/pagos", "layout");
       return saved.enabled
-        ? `Listo: las familias ya pueden pagar con tarjeta${saved.mode === "sandbox" ? " (modo de prueba: no se cobra de verdad)" : ""}.`
+        ? `Listo: las familias ya pueden pagar con tarjeta${saved.mode === "sandbox" ? " (modo de prueba: no se cobra de verdad, usa las tarjetas de prueba de Tilopay)" : ""}.`
         : "Guardado. El pago con tarjeta está apagado.";
     },
   });
 }
 
-/** La dirección pública de CONECTA a la que vuelve la familia desde PixelPay. */
+/** La dirección pública de CONECTA a la que vuelve la familia desde Tilopay. */
 async function publicBase() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
@@ -98,11 +98,11 @@ async function publicBase() {
   return `${proto.split(",")[0]}://${host.split(",")[0]}`;
 }
 
-export type CheckoutState = FormState & { checkout?: { action: string; fields: Record<string, string> } };
+export type CheckoutState = FormState & { checkout?: { url: string } };
 
 /**
- * La familia paga con tarjeta: se crea la orden firmada y la página la envía a PixelPay (el navegador
- * hace el envío, como pide Hosted Payment).
+ * La familia paga con tarjeta: CONECTA crea la orden y Tilopay devuelve el enlace de su página de pago,
+ * a la que la página lleva a la familia.
  */
 export async function payOnlineAction(_prev: CheckoutState, formData: FormData): Promise<CheckoutState> {
   const { accessToken, user } = await requireRole("padre", "estudiante");
@@ -120,11 +120,11 @@ export async function payOnlineAction(_prev: CheckoutState, formData: FormData):
   try {
     const input = { chargeIds, email, returnBase: await publicBase() };
     // El alumno que responde por sí mismo paga lo suyo; la familia, lo de su hijo.
-    const { action, fields } =
+    const { url } =
       user.role === "estudiante"
         ? await academic.payMine(accessToken, input)
         : await academic.payOnline(accessToken, studentId, input);
-    return { checkout: { action, fields }, values: { email } };
+    return { checkout: { url }, values: { email } };
   } catch (err) {
     return { ...fromServiceError(err), values: { email } };
   }

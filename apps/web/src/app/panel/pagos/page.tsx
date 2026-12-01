@@ -52,7 +52,7 @@ export default async function PaymentsPage() {
         </div>
         {director && (
           <Link href="/panel/pagos/configuracion" className="btn-secondary">
-            Pago con tarjeta (PixelPay)
+            Pago con tarjeta (Tilopay)
           </Link>
         )}
       </div>
