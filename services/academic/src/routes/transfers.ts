@@ -7,10 +7,16 @@ import {
   requireRole,
   tenantOf,
 } from "@escolar/service-kit";
-import { receiveTransferSchema, type TransferDto, transferInputSchema } from "@escolar/shared";
-import { and, desc, eq, gte, or } from "drizzle-orm";
+import {
+  receiveTransferSchema,
+  rejectTransferSchema,
+  type TransferDto,
+  transferInputSchema,
+} from "@escolar/shared";
+import { and, count, desc, eq, gte, inArray, like, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import type { DbOrTx } from "../db/client";
 import {
   enrollments,
   type StudentTransfer,
@@ -41,8 +47,35 @@ const toDto = (t: StudentTransfer, side: "from" | "to"): TransferDto => ({
   createdAt: t.createdAt.toISOString(),
   receivedAt: t.receivedAt?.toISOString() ?? null,
   studentId: side === "from" ? t.fromStudentId : t.toStudentId,
+  rejectReason: t.rejectReason,
   snapshot: t.snapshot,
 });
+
+/** Lo que se anota en la matrícula retirada por un traslado (y lo que se busca para devolverla). */
+const withdrawReasonFor = (toSchoolName: string) => `Traslado a ${toSchoolName}`;
+
+/**
+ * El traslado no se hizo (se anuló o el otro centro no lo recibió): el alumno vuelve a su sección en
+ * el centro de origen, si su matrícula del año sigue retirada por ese traslado.
+ */
+async function restoreEnrollment(tx: DbOrTx, transfer: StudentTransfer) {
+  const year = await findCurrentYear(tx, transfer.fromSchoolId);
+  if (!year) return false;
+  const restored = await tx
+    .update(enrollments)
+    .set({ status: "activa", withdrawnOn: null, withdrawReason: null })
+    .where(
+      and(
+        eq(enrollments.schoolId, transfer.fromSchoolId),
+        eq(enrollments.studentId, transfer.fromStudentId),
+        eq(enrollments.schoolYearId, year.id),
+        eq(enrollments.status, "retirada"),
+        like(enrollments.withdrawReason, `${withdrawReasonFor(transfer.toSchoolName)}%`),
+      ),
+    )
+    .returning({ id: enrollments.id });
+  return restored.length > 0;
+}
 
 /**
  * Traslados entre centros del mismo departamento. El de origen registra el traslado (se retira la
@@ -58,11 +91,15 @@ export async function transferRoutes(app: FastifyInstance, { db, identity, today
     if (input.date > today()) throw badRequest("La fecha del traslado no puede ser futura");
     const token = bearerOf(request);
     const [targets, scope] = await Promise.all([
-      identity.getTransferTargets(token),
+      input.toSchoolId ? identity.getTransferTargets(token) : Promise.resolve([]),
       identity.getScopeSchools(token),
     ]);
-    const target = targets.find((t) => t.id === input.toSchoolId);
-    if (!target) throw badRequest("Ese centro no está en tu departamento o no está activo");
+    // A un centro de CONECTA (lo recibe allá) o a uno que no la usa (la familia lleva la constancia).
+    const target: { id: string | null; name: string } | undefined = input.toSchoolId
+      ? targets.find((t) => t.id === input.toSchoolId)
+      : { id: null, name: input.externalSchoolName ?? "" };
+    if (!target) throw badRequest("Ese centro no está activo en CONECTA");
+    const external = target.id === null;
     const own = scope.find((s) => s.id === schoolId);
     const [student] = await db
       .select({ id: students.id })
@@ -76,7 +113,11 @@ export async function transferRoutes(app: FastifyInstance, { db, identity, today
         if (year) {
           await tx
             .update(enrollments)
-            .set({ status: "retirada", withdrawnOn: input.date, withdrawReason: `Traslado a ${target.name}` })
+            .set({
+              status: "retirada",
+              withdrawnOn: input.date,
+              withdrawReason: withdrawReasonFor(target.name),
+            })
             .where(
               and(
                 eq(enrollments.schoolId, schoolId),
@@ -94,6 +135,7 @@ export async function transferRoutes(app: FastifyInstance, { db, identity, today
             fromStudentId: id,
             toSchoolId: target.id,
             toSchoolName: target.name,
+            status: external ? "externo" : "pendiente",
             date: input.date,
             notes: input.notes ?? null,
             snapshot,
@@ -106,7 +148,7 @@ export async function transferRoutes(app: FastifyInstance, { db, identity, today
           action: "student.transfer_sent",
           entityType: "student",
           entityId: id,
-          data: { to: target.name },
+          data: { to: target.name, external },
         });
         return row;
       });
@@ -150,6 +192,34 @@ export async function transferRoutes(app: FastifyInstance, { db, identity, today
     },
   );
 
+  /** Cuántos traslados esperan que este centro los reciba (el número del menú). */
+  app.get("/transfers/pending-count", office, async (request): Promise<{ count: number }> => {
+    const [row] = await db
+      .select({ count: count() })
+      .from(studentTransfers)
+      .where(
+        and(eq(studentTransfers.toSchoolId, tenantOf(request)), eq(studentTransfers.status, "pendiente")),
+      );
+    return { count: row?.count ?? 0 };
+  });
+
+  /** Un traslado de este centro (de salida o de entrada), por ejemplo para imprimir su constancia. */
+  app.get("/transfers/:id", office, async (request): Promise<TransferDto> => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const [row] = await db
+      .select()
+      .from(studentTransfers)
+      .where(
+        and(
+          eq(studentTransfers.id, id),
+          or(eq(studentTransfers.fromSchoolId, schoolId), eq(studentTransfers.toSchoolId, schoolId)),
+        ),
+      );
+    if (!row) throw notFound("Traslado no encontrado");
+    return toDto(row, row.fromSchoolId === schoolId ? "from" : "to");
+  });
+
   /** Recibir: el alumno queda en este centro (nuevo o el que ya tenía), con sus responsables y matriculado. */
   app.post("/transfers/:id/receive", office, async (request): Promise<TransferDto> => {
     const schoolId = tenantOf(request);
@@ -180,6 +250,7 @@ export async function transferRoutes(app: FastifyInstance, { db, identity, today
           sex: s.sex ?? undefined,
           medicalNotes: s.medicalNotes ?? undefined,
           notes: `Trasladado de ${transfer.fromSchoolName}.`,
+          previousSchool: transfer.fromSchoolName,
         }));
       const linked = await tx
         .select()
@@ -219,29 +290,69 @@ export async function transferRoutes(app: FastifyInstance, { db, identity, today
     return toDto(received, "to");
   });
 
-  /** El centro de origen anula un traslado que todavía no recibieron (la matrícula se rehace a mano). */
+  /**
+   * El centro de origen anula un traslado que todavía no recibieron (o uno a un centro sin CONECTA,
+   * registrado por error): el alumno vuelve a su sección.
+   */
   app.post("/transfers/:id/cancel", office, async (request): Promise<TransferDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
-    const [row] = await db
-      .update(studentTransfers)
-      .set({ status: "cancelado" })
-      .where(
-        and(
-          eq(studentTransfers.id, id),
-          eq(studentTransfers.fromSchoolId, schoolId),
-          eq(studentTransfers.status, "pendiente"),
-        ),
-      )
-      .returning();
-    if (!row) throw notFound("Traslado pendiente no encontrado");
-    await audit(db, request, {
-      action: "student.transfer_cancelled",
-      entityType: "student",
-      entityId: row.fromStudentId,
-      data: { to: row.toSchoolName },
+    const row = await db.transaction(async (tx) => {
+      const [cancelled] = await tx
+        .update(studentTransfers)
+        .set({ status: "cancelado" })
+        .where(
+          and(
+            eq(studentTransfers.id, id),
+            eq(studentTransfers.fromSchoolId, schoolId),
+            inArray(studentTransfers.status, ["pendiente", "externo"]),
+          ),
+        )
+        .returning();
+      if (!cancelled) throw notFound("Traslado pendiente no encontrado");
+      const restored = await restoreEnrollment(tx, cancelled);
+      await audit(tx, request, {
+        action: "student.transfer_cancelled",
+        entityType: "student",
+        entityId: cancelled.fromStudentId,
+        data: { to: cancelled.toSchoolName, restored },
+      });
+      return cancelled;
     });
     return toDto(row, "from");
+  });
+
+  /**
+   * El centro de destino no lo recibe (le llegó por error, no tiene cupo…): queda «no recibido» con el
+   * motivo, que ve el centro de origen, y allá el alumno vuelve a su sección.
+   */
+  app.post("/transfers/:id/reject", office, async (request): Promise<TransferDto> => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const { reason } = parseOrThrow(rejectTransferSchema, request.body);
+    const row = await db.transaction(async (tx) => {
+      const [rejected] = await tx
+        .update(studentTransfers)
+        .set({ status: "rechazado", rejectReason: reason, receivedAt: new Date() })
+        .where(
+          and(
+            eq(studentTransfers.id, id),
+            eq(studentTransfers.toSchoolId, schoolId),
+            eq(studentTransfers.status, "pendiente"),
+          ),
+        )
+        .returning();
+      if (!rejected) throw notFound("Traslado pendiente no encontrado");
+      const restored = await restoreEnrollment(tx, rejected);
+      await audit(tx, request, {
+        action: "student.transfer_rejected",
+        entityType: "transfer",
+        entityId: rejected.id,
+        data: { from: rejected.fromSchoolName, reason, restored },
+      });
+      return rejected;
+    });
+    return toDto(row, "to");
   });
 
   /** Traslados de un alumno de este centro: de dónde vino (con su historial) o a dónde se fue. */

@@ -39,6 +39,7 @@ const STUDENT_FIELDS = [
   "sex",
   "medicalNotes",
   "notes",
+  "previousSchool",
 ] as const;
 const GUARDIAN_FIELDS = ["fullName", "relationship", "nationalId", "phone", "email"] as const;
 

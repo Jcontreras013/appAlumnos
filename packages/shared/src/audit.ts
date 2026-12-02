@@ -101,6 +101,7 @@ export const AUDIT_LABELS: Record<string, string> = {
   "student.transfer_sent": "Trasladó a un alumno a otro centro",
   "student.transfer_received": "Recibió a un alumno trasladado",
   "student.transfer_cancelled": "Anuló un traslado",
+  "student.transfer_rejected": "No recibió a un alumno trasladado",
   "recovery.recorded": "Registró notas de recuperación",
   "promotion.committed": "Matriculó a los alumnos en el año siguiente",
   "schedule.section_updated": "Cambió el horario de una sección",

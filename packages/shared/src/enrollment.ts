@@ -83,6 +83,14 @@ export const studentFieldsSchema = z.object({
    * su cuenta ve sus cobros y paga. Sin el dato (p. ej. al corregir desde otra pantalla) no cambia.
    */
   selfResponsible: z.boolean().optional(),
+  /**
+   * Centro de donde viene (si llegó de otro colegio que no usa CONECTA). Vacío = se borra; sin el dato
+   * (otra pantalla) = no cambia.
+   */
+  previousSchool: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z.string().trim().max(150).nullable().optional(),
+  ),
 });
 export type StudentFields = z.infer<typeof studentFieldsSchema>;
 
@@ -308,6 +316,8 @@ export interface StudentDetailDto {
   hasStudentAccess: boolean;
   /** Responde por sí mismo: sin responsables obligatorios; ve sus cobros y paga desde su cuenta. */
   selfResponsible: boolean;
+  /** Centro de donde viene, si se anotó al matricularlo. */
+  previousSchool: string | null;
   guardians: GuardianLinkDto[];
   enrollments: EnrollmentDto[];
   /** Hermanos: otros alumnos que comparten algún responsable. */
@@ -333,23 +343,51 @@ export interface ImportResultDto {
 
 // ───────────────────────────── Traslados entre centros ─────────────────────────────
 
-/** Un centro al que se puede trasladar un alumno (del mismo departamento). */
+/** Un centro de CONECTA al que se puede trasladar un alumno (primero los del mismo departamento). */
 export interface TransferTargetDto {
   id: string;
   name: string;
   code: string | null;
   districtName: string | null;
+  departmentName: string | null;
+  /** Del mismo departamento que el centro que traslada. */
+  sameDepartment?: boolean;
 }
 
-export const transferInputSchema = z.object({
-  toSchoolId: z.uuid({ error: "Elige el centro al que se traslada" }),
-  date: isoDateSchema,
-  notes: z.preprocess(
-    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
-    z.string().trim().max(500).optional(),
-  ),
-});
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
+/**
+ * A un centro de CONECTA (`toSchoolId`: lo recibe allá) o a uno que no usa CONECTA
+ * (`externalSchoolName`: se imprime la constancia para la familia). Uno de los dos.
+ */
+export const transferInputSchema = z
+  .object({
+    toSchoolId: z.preprocess(
+      blankToUndefined,
+      z.uuid({ error: "Elige el centro al que se traslada" }).optional(),
+    ),
+    externalSchoolName: z.preprocess(
+      blankToUndefined,
+      z.string().trim().min(3, { error: "Escribe el nombre del centro" }).max(150).optional(),
+    ),
+    date: isoDateSchema,
+    notes: z.preprocess(blankToUndefined, z.string().trim().max(500).optional()),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.toSchoolId && !v.externalSchoolName) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["toSchoolId"],
+        message: "Elige el centro al que se traslada",
+      });
+    }
+  });
 export type TransferInput = z.infer<typeof transferInputSchema>;
+
+/** El centro que recibe no acepta el traslado (le llegó por error, no tiene cupo…). */
+export const rejectTransferSchema = z.object({
+  reason: z.string().trim().min(3, { error: "Escribe por qué no se recibe" }).max(300),
+});
 
 export const receiveTransferSchema = z.object({ sectionId: z.uuid({ error: "Elige la sección" }) });
 
@@ -380,11 +418,25 @@ export interface TransferSnapshot {
   };
 }
 
+export const TRANSFER_STATUSES = ["pendiente", "recibido", "cancelado", "rechazado", "externo"] as const;
+export type TransferStatus = (typeof TRANSFER_STATUSES)[number];
+export const TRANSFER_STATUS_LABELS: Record<TransferStatus, string> = {
+  pendiente: "Pendiente",
+  recibido: "Recibido",
+  cancelado: "Anulado",
+  rechazado: "No recibido",
+  externo: "A un centro sin CONECTA",
+};
+
 export interface TransferDto {
   id: string;
   /** Para el centro que pregunta: un alumno que se fue (salida) o que llegó (entrada). */
   direction: "salida" | "entrada";
-  status: "pendiente" | "recibido" | "cancelado";
+  /**
+   * pendiente: espera que el otro centro lo reciba · recibido · cancelado: lo anuló el centro de
+   * origen · rechazado: el otro centro no lo recibió · externo: se fue a un centro que no usa CONECTA.
+   */
+  status: TransferStatus;
   fromSchoolName: string;
   toSchoolName: string;
   studentName: string;
@@ -395,5 +447,7 @@ export interface TransferDto {
   receivedAt: string | null;
   /** El alumno en el centro de origen (salida) o en el de destino (ya recibido). */
   studentId: string | null;
+  /** Por qué el otro centro no lo recibió. */
+  rejectReason: string | null;
   snapshot: TransferSnapshot;
 }

@@ -30,6 +30,7 @@ export const studentValues = (input: StudentFields) => ({
   medicalNotes: input.medicalNotes ?? null,
   notes: input.notes ?? null,
   ...(input.selfResponsible === undefined ? {} : { selfResponsible: input.selfResponsible }),
+  ...(input.previousSchool === undefined ? {} : { previousSchool: input.previousSchool }),
 });
 
 export async function insertStudent(db: DbOrTx, schoolId: string, input: StudentFields): Promise<Student> {
@@ -145,6 +146,7 @@ export async function getStudentDetail(
     email: student.email,
     hasStudentAccess: student.userId !== null,
     selfResponsible: student.selfResponsible,
+    previousSchool: student.previousSchool,
     guardians: links.map(
       ({ link, guardian }): GuardianLinkDto => ({
         id: guardian.id,

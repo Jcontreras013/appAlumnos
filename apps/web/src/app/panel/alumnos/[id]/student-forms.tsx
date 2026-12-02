@@ -109,6 +109,7 @@ export function StudentDataForm({ student }: { student: StudentDetailDto }) {
       sex: student.sex ?? "",
       medicalNotes: student.medicalNotes ?? "",
       notes: student.notes ?? "",
+      previousSchool: student.previousSchool ?? "",
       selfResponsible: student.selfResponsible ? "on" : "",
     },
   };
@@ -129,6 +130,7 @@ export function StudentDataForm({ student }: { student: StudentDetailDto }) {
         />
       </div>
       <TextAreaField name="medicalNotes" label="Alergias o condiciones de salud" rows={2} state={current} />
+      <Field name="previousSchool" label="Centro de procedencia" maxLength={150} state={current} />
       <TextAreaField name="notes" label="Observaciones" rows={2} state={current} />
       <label className="flex items-start gap-2 text-sm">
         <input

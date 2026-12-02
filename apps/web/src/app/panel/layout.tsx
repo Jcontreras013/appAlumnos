@@ -56,6 +56,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     !gated && is("admin")
       ? ((await academic.pendingChangeRequests(accessToken).catch(() => null))?.count ?? 0)
       : 0;
+  // Alumnos que otros centros trasladaron aquí y esperan que la oficina los reciba (número en el menú).
+  const pendingTransfers =
+    !gated && is("admin", "secretaria")
+      ? ((await academic.pendingTransfers(accessToken).catch(() => null))?.count ?? 0)
+      : 0;
   // El alumno que responde por sí mismo ve «Mis pagos» (a los demás, los pagos los ve su familia).
   const ownPayments =
     !gated && is("estudiante") ? Boolean(await academic.myAccount(accessToken).catch(() => null)) : false;
@@ -98,7 +103,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   if (is("admin", "secretaria", "coordinador")) add("Alumnos", "/panel/alumnos", "Alumnos y familias");
   if (teachersEnroll) add("Alumnos", "/panel/alumnos", "Matrícula");
   if (is("admin", "secretaria")) add("Alumnos", "/panel/pagos", "Pagos");
-  if (is("admin", "secretaria")) add("Alumnos", "/panel/traslados", "Traslados");
+  if (is("admin", "secretaria"))
+    items.push({ href: "/panel/traslados", label: "Traslados", group: "Alumnos", badge: pendingTransfers });
   if (is("admin", "coordinador", "secretaria"))
     add("Alumnos", "/panel/seguimiento", "Seguimiento del centro");
   if (is("admin", "coordinador", "secretaria")) add("Personal", "/panel/licencias", "Licencias y sustitutos");

@@ -366,6 +366,10 @@ export const academic = {
     call<TransferDto>(`/transfers/${id}/receive`, { method: "POST", token, body: { sectionId } }),
   cancelTransfer: (token: string, id: string) =>
     call<TransferDto>(`/transfers/${id}/cancel`, { method: "POST", token }),
+  rejectTransfer: (token: string, id: string, reason: string) =>
+    call<TransferDto>(`/transfers/${id}/reject`, { method: "POST", token, body: { reason } }),
+  transferById: (token: string, id: string) => call<TransferDto>(`/transfers/${id}`, { token }),
+  pendingTransfers: (token: string) => call<{ count: number }>("/transfers/pending-count", { token }),
   studentTransfers: (token: string, studentId: string) =>
     call<TransferDto[]>(`/students/${studentId}/transfers`, { token }),
   sectionFinals: (token: string, sectionId: string) =>

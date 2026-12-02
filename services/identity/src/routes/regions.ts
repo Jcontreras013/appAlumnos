@@ -173,8 +173,9 @@ export async function schoolIdsOfDistricts(db: Db, districtIds: string[]): Promi
 }
 
 /**
- * Centros a los que una dirección o secretaría puede trasladar a un alumno: los activos de su mismo
- * departamento (sin el propio). Solo nombre, código y distrito.
+ * Centros de CONECTA a los que una dirección o secretaría puede trasladar a un alumno: todos los
+ * activos menos el propio (las familias se mudan de departamento, y los privados no tienen distrito).
+ * Primero los del mismo departamento. Solo nombre, código, distrito y departamento.
  */
 export async function transferTargetRoutes(app: FastifyInstance, { db }: IdentityDeps) {
   app.get(
@@ -185,22 +186,29 @@ export async function transferTargetRoutes(app: FastifyInstance, { db }: Identit
       const [own] = await db
         .select({ departmentId: districts.departmentId })
         .from(schools)
-        .innerJoin(districts, eq(districts.id, schools.districtId))
+        .leftJoin(districts, eq(districts.id, schools.districtId))
         .where(eq(schools.id, schoolId));
-      if (!own) return [];
       const rows = await db
-        .select({ id: schools.id, name: schools.name, code: schools.code, districtName: districts.name })
+        .select({
+          id: schools.id,
+          name: schools.name,
+          code: schools.code,
+          districtName: districts.name,
+          departmentId: departments.id,
+          departmentName: departments.name,
+        })
         .from(schools)
-        .innerJoin(districts, eq(districts.id, schools.districtId))
-        .where(
-          and(
-            eq(districts.departmentId, own.departmentId),
-            eq(schools.active, true),
-            ne(schools.id, schoolId),
-          ),
-        )
-        .orderBy(asc(districts.name), asc(schools.name));
-      return rows;
+        .leftJoin(districts, eq(districts.id, schools.districtId))
+        .leftJoin(departments, eq(departments.id, districts.departmentId))
+        .where(and(eq(schools.active, true), ne(schools.id, schoolId)))
+        .orderBy(asc(departments.name), asc(districts.name), asc(schools.name));
+      const mine = own?.departmentId ?? null;
+      const targets = rows.map(({ departmentId, ...r }) => ({
+        ...r,
+        sameDepartment: mine !== null && departmentId === mine,
+      }));
+      // Los del mismo departamento primero; el orden de los demás se conserva.
+      return [...targets.filter((t) => t.sameDepartment), ...targets.filter((t) => !t.sameDepartment)];
     },
   );
 }
