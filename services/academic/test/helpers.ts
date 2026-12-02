@@ -196,6 +196,7 @@ export async function setupAcademic(
         districtName: s.districtName ?? null,
         active: true,
         logoVersion: null,
+        brandColor: null,
         createdAt: new Date().toISOString(),
       })),
     );
