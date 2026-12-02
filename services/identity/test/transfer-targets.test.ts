@@ -33,14 +33,39 @@ beforeAll(async () => {
 afterAll(() => ctx.close());
 
 describe("centros a los que se puede trasladar", () => {
-  it("son los del mismo departamento, sin el propio", async () => {
-    const res = await ctx.app.inject({
-      method: "GET",
-      url: "/schools/transfer-targets",
-      headers: ctx.auth(directorA),
-    });
-    expect(res.json<TransferTargetDto[]>().map((s) => [s.name, s.districtName])).toEqual([
-      ["escuela-b", "Utila"],
+  const targets = async (token: string) =>
+    (
+      await ctx.app.inject({ method: "GET", url: "/schools/transfer-targets", headers: ctx.auth(token) })
+    ).json<TransferTargetDto[]>();
+
+  it("son todos los activos sin el propio, primero los del mismo departamento", async () => {
+    expect((await targets(directorA)).map((s) => [s.name, s.departmentName, s.sameDepartment])).toEqual([
+      ["escuela-b", "Islas de la Bahía", true],
+      ["escuela-tegus", "Francisco Morazán", false],
     ]);
+  });
+
+  it("un colegio privado sin distrito también puede trasladar", async () => {
+    const root = await ctx.tokenFor(SUPERADMIN.email, SUPERADMIN.password);
+    await ctx.app.inject({
+      method: "POST",
+      url: "/schools",
+      headers: ctx.auth(root),
+      payload: {
+        name: "colegio-privado",
+        slug: "colegio-privado",
+        sector: "privado",
+        admin: { name: "Dirección privada", email: "director@colegio-privado.hn", password: PASSWORD },
+      },
+    });
+    const director = await ctx.tokenFor("director@colegio-privado.hn");
+    const list = await targets(director);
+    expect(list.map((s) => s.name).sort()).toEqual(["escuela-a", "escuela-b", "escuela-tegus"]);
+    expect(list.every((s) => s.sameDepartment === false)).toBe(true);
+    // Y a él lo ven los demás (sin distrito ni departamento).
+    expect((await targets(directorA)).find((s) => s.name === "colegio-privado")).toMatchObject({
+      districtName: null,
+      departmentName: null,
+    });
   });
 });

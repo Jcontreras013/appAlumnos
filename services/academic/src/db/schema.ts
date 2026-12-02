@@ -64,7 +64,15 @@ export const conductCategoryEnum = pgEnum("conduct_category", CONDUCT_CATEGORIES
 export const conductMeasureEnum = pgEnum("conduct_measure", CONDUCT_MEASURES);
 export const announcementAudienceEnum = pgEnum("announcement_audience", ANNOUNCEMENT_AUDIENCES);
 export const dayOffKindEnum = pgEnum("day_off_kind", DAY_OFF_KINDS);
-export const transferStatusEnum = pgEnum("transfer_status", ["pendiente", "recibido", "cancelado"]);
+export const transferStatusEnum = pgEnum("transfer_status", [
+  "pendiente",
+  "recibido",
+  "cancelado",
+  // El centro de destino no lo recibió (con su motivo).
+  "rechazado",
+  // Se fue a un centro que no usa CONECTA: no hay quién lo reciba, la familia lleva la constancia.
+  "externo",
+]);
 export const planActionEnum = pgEnum("plan_action", [
   "creada",
   "guardada",
@@ -225,6 +233,8 @@ export const students = pgTable(
     sex: sexEnum("sex"),
     /** Alergias o condiciones de salud: se mostrarán también en la cafetería (fase 4). */
     medicalNotes: text("medical_notes"),
+    /** Centro de donde viene, si llegó de otro colegio (sobre todo de uno que no usa CONECTA). */
+    previousSchool: text("previous_school"),
     notes: text("notes"),
     /** Correo del alumno: con él entra al aula virtual si no tiene identidad a mano. */
     email: text("email"),
@@ -814,7 +824,8 @@ export const studentTransfers = pgTable(
     fromSchoolId: uuid("from_school_id").notNull(),
     fromSchoolName: text("from_school_name").notNull(),
     fromStudentId: uuid("from_student_id").notNull(),
-    toSchoolId: uuid("to_school_id").notNull(),
+    /** null: el centro de destino no usa CONECTA (traslado «externo»). */
+    toSchoolId: uuid("to_school_id"),
     toSchoolName: text("to_school_name").notNull(),
     toStudentId: uuid("to_student_id"),
     status: transferStatusEnum("status").notNull().default("pendiente"),
@@ -825,6 +836,8 @@ export const studentTransfers = pgTable(
     createdByName: text("created_by_name").notNull(),
     createdAt: createdAt(),
     receivedAt: timestamp("received_at", { withTimezone: true }),
+    /** Por qué el centro de destino no lo recibió. */
+    rejectReason: text("reject_reason"),
   },
   (t) => [
     index("student_transfers_from_idx").on(t.fromSchoolId, t.status),

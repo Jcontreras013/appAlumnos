@@ -49,7 +49,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   const canEdit = role === "admin" || role === "secretaria";
   const canEditData = canEdit || teacher;
   const { id } = await params;
-  const { nuevo } = await searchParams;
+  const { nuevo, recibido } = await searchParams;
 
   const canFollowUp = role === "admin" || role === "coordinador";
   const [student, years, allSections, followUps, transfers, transferTargets, conduct] = await Promise.all([
@@ -72,6 +72,11 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
   };
   const cameFrom = transfers.find((t) => t.direction === "entrada" && t.status === "recibido");
   const leaving = transfers.find((t) => t.direction === "salida" && t.status === "pendiente");
+  // El último traslado de salida (vienen del más nuevo al más viejo): a un centro sin CONECTA, o uno
+  // que el otro centro no recibió.
+  const lastOut = transfers.find((t) => t.direction === "salida");
+  const goneExternal = lastOut?.status === "externo" ? lastOut : null;
+  const rejected = lastOut?.status === "rechazado" ? lastOut : null;
   const currentYear = years.find((y) => y.isCurrent);
   const current = student.enrollments.find((e) => e.schoolYearId === currentYear?.id);
   const sectionOptions = sections
@@ -129,6 +134,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
             student.nationalId && `Identidad ${formatNationalId(student.nationalId)}`,
             age,
             student.sex && SEX_LABELS[student.sex],
+            student.previousSchool && `Viene de ${student.previousSchool}`,
           ]
             .filter(Boolean)
             .join(" · ") || "Sin datos de identidad"}
@@ -143,6 +149,32 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
           Alumno registrado.
           {student.siblings.length > 0 &&
             ` Quedó en la misma familia que ${student.siblings.map((s) => s.fullName).join(", ")}.`}
+        </div>
+      )}
+
+      {recibido && cameFrom && (
+        <div
+          role="status"
+          className="space-y-1 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900"
+        >
+          <p className="font-semibold">
+            Recibido de {cameFrom.fromSchoolName} y matriculado en {current?.sectionLabel ?? "su sección"}.
+          </p>
+          <p>
+            {student.selfResponsible
+              ? "Paso siguiente: su cuenta era del centro anterior. En «Cuenta del aula virtual» créale la de este centro."
+              : "Paso siguiente: dar acceso a la familia. Su usuario era del centro anterior; en «Responsables» toca «Dar acceso al portal de familias» para que vean sus notas aquí."}
+          </p>
+        </div>
+      )}
+
+      {rejected && current?.status === "activa" && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          <strong className="font-semibold">{rejected.toSchoolName} no recibió el traslado</strong>
+          {rejected.rejectReason && `: «${rejected.rejectReason}»`}. El alumno volvió a su sección.
         </div>
       )}
 
@@ -173,10 +205,10 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
                   <Collapsible summary="Trasladar a otro centro">
                     <SendTransferForm
                       studentId={student.id}
-                      schools={transferTargets.map((t) => ({
-                        value: t.id,
-                        label: t.districtName ? `${t.name} (${t.districtName})` : t.name,
-                      }))}
+                      schools={transferTargets.map((t) => {
+                        const where = [t.districtName, t.departmentName].filter(Boolean).join(", ");
+                        return { value: t.id, label: where ? `${t.name} (${where})` : t.name };
+                      })}
                     />
                   </Collapsible>
                 </>
@@ -192,12 +224,43 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
               {leaving && (
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                   <span>Traslado pendiente: {leaving.toSchoolName} todavía no lo recibe.</span>
+                  <Link
+                    href={`/panel/traslados/${leaving.id}/constancia`}
+                    className="text-xs font-semibold underline"
+                  >
+                    Constancia de traslado
+                  </Link>
                   <form action={cancelTransferAction}>
                     <input type="hidden" name="id" value={leaving.id} />
                     <button type="submit" className="text-xs font-semibold underline">
                       Anular traslado
                     </button>
                   </form>
+                </div>
+              )}
+              {goneExternal && (
+                <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                  <p>
+                    Se trasladó a <strong>{goneExternal.toSchoolName}</strong> (no usa CONECTA) el{" "}
+                    {formatDay(goneExternal.date)}. Entrega a la familia la constancia firmada y sellada.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Link
+                      href={`/panel/traslados/${goneExternal.id}/constancia`}
+                      className="btn-primary px-3 py-1.5 text-xs"
+                    >
+                      Imprimir constancia de traslado
+                    </Link>
+                    <form action={cancelTransferAction}>
+                      <input type="hidden" name="id" value={goneExternal.id} />
+                      <button
+                        type="submit"
+                        className="text-xs font-semibold text-slate-500 underline hover:text-red-700"
+                      >
+                        Anular (fue un error)
+                      </button>
+                    </form>
+                  </div>
                 </div>
               )}
               {canEditData &&

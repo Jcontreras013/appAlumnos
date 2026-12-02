@@ -11,6 +11,7 @@ let adminA: TestUser;
 let adminB: TestUser;
 let secretaryB: TestUser;
 let luis: StudentDetailDto;
+let sectionA: string;
 let sectionB: string;
 let transfer: TransferDto;
 const schoolA = randomUUID();
@@ -37,10 +38,18 @@ beforeAll(async () => {
   secretaryB = await ctx.user("secretaria", schoolB, "Secretaría B");
   ctx.scopes.set(adminA.token, [school(schoolA, "Escuela A")]);
   ctx.transferTargets.set(adminA.token, [
-    { id: schoolB, name: "Escuela B", code: "B-1", districtName: "Roatán" },
+    {
+      id: schoolB,
+      name: "Escuela B",
+      code: "B-1",
+      districtName: "Roatán",
+      departmentName: "Islas de la Bahía",
+      sameDepartment: true,
+    },
   ]);
 
   const a = await ctx.seedStructure(adminA);
+  sectionA = a.sectionA.id;
   const teacher = await ctx.user("docente", schoolA);
   const math = (
     await ctx.call<AssignmentDto>(adminA, "POST", "/assignments", {
@@ -141,7 +150,11 @@ describe("recibir el traslado", () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe("recibido");
     const inB = (await ctx.call<StudentDetailDto>(adminB, "GET", `/students/${res.body.studentId}`)).body;
-    expect(inB).toMatchObject({ firstNames: "Luis", nationalId: "0801201500001" });
+    expect(inB).toMatchObject({
+      firstNames: "Luis",
+      nationalId: "0801201500001",
+      previousSchool: "Escuela A",
+    });
     expect(inB.enrollments[0]).toMatchObject({ status: "activa", sectionLabel: "Primer grado B" });
     expect(inB.guardians.map((g) => g.fullName).sort()).toEqual(["María López Castro", "Papá de Luis"]);
     expect(inB.guardians.filter((g) => g.isPrimary)).toHaveLength(1);
@@ -185,5 +198,129 @@ describe("recibir el traslado", () => {
       (await ctx.call(teacher, "POST", `/students/${ana.id}/transfers`, { toSchoolId: schoolB, date: TODAY }))
         .status,
     ).toBe(403);
+  });
+});
+
+/** Un alumno nuevo de la Escuela A, matriculado en su sección. */
+async function enrolledInA(firstNames: string, nationalId: string) {
+  return (
+    await ctx.call<StudentDetailDto>(adminA, "POST", "/students", {
+      firstNames,
+      lastNames: "Prueba",
+      guardians: [guardian({ fullName: `Mamá de ${firstNames}`, nationalId })],
+      sectionId: sectionA,
+    })
+  ).body;
+}
+const statusInA = async (id: string) =>
+  (await ctx.call<StudentDetailDto>(adminA, "GET", `/students/${id}`)).body.enrollments[0]?.status;
+
+describe("si el traslado no se hace, el alumno vuelve a su sección", () => {
+  it("al anularlo el origen", async () => {
+    const pedro = await enrolledInA("Pedro", "0801-1985-00010");
+    const sent = (
+      await ctx.call<TransferDto>(adminA, "POST", `/students/${pedro.id}/transfers`, {
+        toSchoolId: schoolB,
+        date: TODAY,
+      })
+    ).body;
+    expect(await statusInA(pedro.id)).toBe("retirada");
+    await ctx.call(adminA, "POST", `/transfers/${sent.id}/cancel`);
+    expect(await statusInA(pedro.id)).toBe("activa");
+  });
+
+  it("cuando el destino no lo recibe: queda el motivo y nadie más puede rechazarlo", async () => {
+    const rosa = await enrolledInA("Rosa", "0801-1985-00011");
+    const sent = (
+      await ctx.call<TransferDto>(adminA, "POST", `/students/${rosa.id}/transfers`, {
+        toSchoolId: schoolB,
+        date: TODAY,
+      })
+    ).body;
+    expect(
+      (await ctx.call<{ count: number }>(secretaryB, "GET", "/transfers/pending-count")).body.count,
+    ).toBe(1);
+    // El origen no puede rechazar su propio envío, y el motivo es obligatorio.
+    expect((await ctx.call(adminA, "POST", `/transfers/${sent.id}/reject`, { reason: "No" })).status).toBe(
+      400,
+    );
+    expect(
+      (await ctx.call(adminA, "POST", `/transfers/${sent.id}/reject`, { reason: "No tenemos cupo" })).status,
+    ).toBe(404);
+    const res = await ctx.call<TransferDto>(secretaryB, "POST", `/transfers/${sent.id}/reject`, {
+      reason: "No tenemos cupo en ese grado",
+    });
+    expect(res.body).toMatchObject({ status: "rechazado", rejectReason: "No tenemos cupo en ese grado" });
+    expect(await statusInA(rosa.id)).toBe("activa");
+    expect(
+      (await ctx.call<{ count: number }>(secretaryB, "GET", "/transfers/pending-count")).body.count,
+    ).toBe(0);
+    const outgoing = (await ctx.call<{ outgoing: TransferDto[] }>(adminA, "GET", "/transfers")).body.outgoing;
+    expect(outgoing.find((t) => t.id === sent.id)).toMatchObject({
+      status: "rechazado",
+      rejectReason: "No tenemos cupo en ese grado",
+    });
+    // Ya no se puede recibir.
+    expect(
+      (await ctx.call(secretaryB, "POST", `/transfers/${sent.id}/receive`, { sectionId: sectionB })).status,
+    ).toBe(409);
+  });
+});
+
+describe("traslado a un centro que no usa CONECTA", () => {
+  it("se retira la matrícula, queda la constancia y nadie lo tiene que recibir", async () => {
+    const sofia = await enrolledInA("Sofía", "0801-1985-00012");
+    const sent = await ctx.call<TransferDto>(adminA, "POST", `/students/${sofia.id}/transfers`, {
+      externalSchoolName: "Instituto San José, Choluteca",
+      date: TODAY,
+    });
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ status: "externo", toSchoolName: "Instituto San José, Choluteca" });
+    expect(sent.body.snapshot.history.sectionLabel).toBe("Primer grado A");
+    expect(await statusInA(sofia.id)).toBe("retirada");
+    // La constancia la ve el centro de origen; otros centros no.
+    expect((await ctx.call<TransferDto>(adminA, "GET", `/transfers/${sent.body.id}`)).body.studentName).toBe(
+      "Sofía Prueba",
+    );
+    expect((await ctx.call(secretaryB, "GET", `/transfers/${sent.body.id}`)).status).toBe(404);
+    // Sin centro elegido ni escrito, no se registra.
+    const empty = await ctx.call(adminA, "POST", `/students/${sofia.id}/transfers`, { date: TODAY });
+    expect(empty.status).toBe(400);
+  });
+
+  it("si se registró por error, se anula y vuelve a su sección", async () => {
+    const tomas = await enrolledInA("Tomás", "0801-1985-00013");
+    const sent = (
+      await ctx.call<TransferDto>(adminA, "POST", `/students/${tomas.id}/transfers`, {
+        externalSchoolName: "Escuela equivocada",
+        date: TODAY,
+      })
+    ).body;
+    expect((await ctx.call<TransferDto>(adminA, "POST", `/transfers/${sent.id}/cancel`)).body.status).toBe(
+      "cancelado",
+    );
+    expect(await statusInA(tomas.id)).toBe("activa");
+  });
+});
+
+describe("centro de procedencia", () => {
+  it("se anota al matricular y se puede corregir o borrar", async () => {
+    const nuevo = (
+      await ctx.call<StudentDetailDto>(adminA, "POST", "/students", {
+        firstNames: "Mario",
+        lastNames: "Llega",
+        previousSchool: "Escuela Rural Las Flores",
+        guardians: [guardian({ fullName: "Mamá de Mario", nationalId: "0801-1985-00014" })],
+      })
+    ).body;
+    expect(nuevo.previousSchool).toBe("Escuela Rural Las Flores");
+    const base = { firstNames: "Mario", lastNames: "Llega" };
+    const kept = await ctx.call<StudentDetailDto>(adminA, "PUT", `/students/${nuevo.id}`, base);
+    expect(kept.body.previousSchool).toBe("Escuela Rural Las Flores");
+    const cleared = await ctx.call<StudentDetailDto>(adminA, "PUT", `/students/${nuevo.id}`, {
+      ...base,
+      previousSchool: "",
+    });
+    expect(cleared.body.previousSchool).toBeNull();
   });
 });

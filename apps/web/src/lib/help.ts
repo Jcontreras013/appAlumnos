@@ -314,8 +314,12 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Traslados entre centros",
         steps: [
           "Para un alumno que se va: en su ficha, «Trasladar a otro centro» y elige el centro de destino. Se retira su matrícula aquí.",
-          "El otro centro lo ve en «Traslados» con sus datos, sus responsables y sus notas del año, y lo «Recibe» en una sección.",
-          "Para un alumno que llega: en «Traslados», elige la sección y toca «Recibir».",
+          "Si el nuevo centro no usa CONECTA, elige «Otro centro (no usa CONECTA)», escribe su nombre e imprime la «Constancia de traslado» con sus notas y asistencia del año para que la familia la lleve.",
+          "Si el centro usa CONECTA, lo ve en «Traslados» (con un número en el menú) con sus datos, sus responsables y sus notas del año, y lo «Recibe» en una sección.",
+          "Para un alumno que llega: en «Traslados», elige la sección y toca «Recibir». Después dale acceso a la familia: su usuario era del centro anterior.",
+          "Si llegó por error o no hay cupo, toca «No recibirlo» y escribe el motivo: el otro centro lo ve y el alumno vuelve a su sección allá.",
+          "Si te equivocaste al trasladar, toca «Anular»: el alumno vuelve solo a su sección.",
+          "Si un alumno llega de un centro que no usa CONECTA, regístralo como nuevo y anota de dónde viene en «¿Viene de otro centro?».",
         ],
       },
       {
@@ -488,8 +492,8 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Traslados y avisos",
         steps: [
-          "Si un alumno se va a otro centro del departamento: en su ficha, «Trasladar a otro centro».",
-          "Los alumnos que llegan aparecen en «Traslados»: elige la sección y «Recibir».",
+          "Si un alumno se va a otro centro: en su ficha, «Trasladar a otro centro». Si ese centro no usa CONECTA, imprime la constancia de traslado.",
+          "Los alumnos que llegan aparecen en «Traslados» (con un número en el menú): elige la sección y «Recibir», o «No recibirlo» con el motivo.",
           "En «Avisos» puedes publicar avisos para las familias o el personal.",
         ],
       },

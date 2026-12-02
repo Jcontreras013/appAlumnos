@@ -74,6 +74,14 @@ export function NewStudentForm({
           rows={2}
           state={state}
         />
+        <Field
+          name="previousSchool"
+          label="¿Viene de otro centro? (opcional)"
+          placeholder="Nombre del centro anterior"
+          hint="Si llega trasladado de un centro que no usa CONECTA. Pida a la familia la constancia de traslado."
+          maxLength={150}
+          state={state}
+        />
       </fieldset>
 
       <div className="card space-y-1 p-5">
