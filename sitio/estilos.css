@@ -538,151 +538,6 @@ p {
   color: #1667d4;
 }
 
-.seccion--clara .razon {
-  background: #fff;
-  box-shadow: 0 14px 36px rgba(14, 27, 51, 0.07);
-}
-
-.seccion--clara .razon b {
-  background: linear-gradient(135deg, #2f7bff, #6d7cff);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-.seccion--clara .nosotros__bloque {
-  background: #fff;
-  border-radius: var(--radio);
-  padding: 36px 40px;
-  box-shadow: 0 14px 36px rgba(14, 27, 51, 0.07);
-}
-
-.seccion--clara .nosotros {
-  gap: 24px;
-}
-
-.seccion--clara .nosotros__bloque + .nosotros__bloque {
-  border-left: 0;
-}
-
-.encabezado {
-  max-width: 720px;
-  margin: 0 auto 56px;
-  text-align: center;
-}
-
-.encabezado h2,
-.seccion h2 {
-  font-size: clamp(32px, 4vw, 48px);
-  font-weight: 800;
-  margin: 12px 0 16px;
-}
-
-.encabezado p:not(.etiqueta) {
-  color: var(--suave);
-  font-size: 18px;
-}
-
-/* Soluciones */
-.tarjetas {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 22px;
-}
-
-.tarjeta {
-  position: relative;
-  padding: 30px;
-  border-radius: var(--radio);
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  overflow: hidden;
-  transition:
-    transform 0.3s,
-    border-color 0.3s,
-    background 0.3s;
-}
-
-.tarjeta::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    400px circle at var(--x, 50%) var(--y, 0%),
-    rgba(76, 195, 255, 0.12),
-    transparent 60%
-  );
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.tarjeta:hover {
-  transform: translateY(-6px);
-  border-color: rgba(76, 195, 255, 0.35);
-}
-
-.tarjeta:hover::before {
-  opacity: 1;
-}
-
-.tarjeta__icono {
-  width: 52px;
-  height: 52px;
-  border-radius: 15px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, rgba(76, 195, 255, 0.18), rgba(109, 124, 255, 0.18));
-  border: 1px solid rgba(76, 195, 255, 0.3);
-  margin-bottom: 22px;
-}
-
-.tarjeta__icono svg {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: var(--acento);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tarjeta h3 {
-  font-size: 20px;
-  margin-bottom: 10px;
-}
-
-.tarjeta p {
-  color: var(--suave);
-  font-size: 16px;
-}
-
-.tarjetas--cuatro {
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.tarjeta {
-  display: flex;
-  flex-direction: column;
-}
-
-.tarjeta .tarjeta__para {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--acento);
-  margin: -2px 0 8px;
-}
-
-.tarjeta--cta {
-  justify-content: center;
-  align-items: flex-start;
-  gap: 10px;
-  background: linear-gradient(135deg, rgba(76, 195, 255, 0.16), rgba(109, 124, 255, 0.12));
-  border-color: rgba(76, 195, 255, 0.35);
-}
-
-.tarjeta--cta .boton {
-  margin-top: 8px;
-}
-
 /* Puntos debajo de las tarjetas deslizables (solo en el celular) */
 .puntos {
   display: none;
@@ -1081,6 +936,152 @@ p {
 .razon p {
   color: var(--suave);
   font-size: 15.5px;
+}
+
+/* Secciones claras: tarjetas blancas (van después de sus reglas base) */
+.seccion--clara .razon {
+  background: #fff;
+  box-shadow: 0 14px 36px rgba(14, 27, 51, 0.07);
+}
+
+.seccion--clara .razon b {
+  background: linear-gradient(135deg, #2f7bff, #6d7cff);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.seccion--clara .nosotros__bloque {
+  background: #fff;
+  border-radius: var(--radio);
+  padding: 36px 40px;
+  box-shadow: 0 14px 36px rgba(14, 27, 51, 0.07);
+}
+
+.seccion--clara .nosotros {
+  gap: 24px;
+}
+
+.seccion--clara .nosotros__bloque + .nosotros__bloque {
+  border-left: 0;
+}
+
+.encabezado {
+  max-width: 720px;
+  margin: 0 auto 56px;
+  text-align: center;
+}
+
+.encabezado h2,
+.seccion h2 {
+  font-size: clamp(32px, 4vw, 48px);
+  font-weight: 800;
+  margin: 12px 0 16px;
+}
+
+.encabezado p:not(.etiqueta) {
+  color: var(--suave);
+  font-size: 18px;
+}
+
+/* Soluciones */
+.tarjetas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+
+.tarjeta {
+  position: relative;
+  padding: 30px;
+  border-radius: var(--radio);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  overflow: hidden;
+  transition:
+    transform 0.3s,
+    border-color 0.3s,
+    background 0.3s;
+}
+
+.tarjeta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    400px circle at var(--x, 50%) var(--y, 0%),
+    rgba(76, 195, 255, 0.12),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.tarjeta:hover {
+  transform: translateY(-6px);
+  border-color: rgba(76, 195, 255, 0.35);
+}
+
+.tarjeta:hover::before {
+  opacity: 1;
+}
+
+.tarjeta__icono {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(76, 195, 255, 0.18), rgba(109, 124, 255, 0.18));
+  border: 1px solid rgba(76, 195, 255, 0.3);
+  margin-bottom: 22px;
+}
+
+.tarjeta__icono svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--acento);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tarjeta h3 {
+  font-size: 20px;
+  margin-bottom: 10px;
+}
+
+.tarjeta p {
+  color: var(--suave);
+  font-size: 16px;
+}
+
+.tarjetas--cuatro {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+}
+
+.tarjeta .tarjeta__para {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--acento);
+  margin: -2px 0 8px;
+}
+
+.tarjeta--cta {
+  justify-content: center;
+  align-items: flex-start;
+  gap: 10px;
+  background: linear-gradient(135deg, rgba(76, 195, 255, 0.16), rgba(109, 124, 255, 0.12));
+  border-color: rgba(76, 195, 255, 0.35);
+}
+
+.tarjeta--cta .boton {
+  margin-top: 8px;
 }
 
 /* Proceso */
