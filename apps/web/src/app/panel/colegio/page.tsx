@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { SchoolLogo } from "@/components/school-logo";
 import { requireRole } from "@/lib/dal";
 import { removeLogoAction } from "./actions";
+import { BrandColorForm } from "./color-form";
 import { LogoForm } from "./logo-form";
 
 export const metadata: Metadata = { title: "Mi centro" };
@@ -16,7 +17,8 @@ export default async function SchoolSettingsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Mi centro</h1>
         <p className="mt-1 text-sm text-slate-500">
-          El logo aparece en el panel de todo el personal y las familias, y en los documentos en PDF.
+          El logo y el color aparecen en el panel de todo el personal, las familias y los alumnos, y el logo
+          también en los documentos en PDF.
         </p>
       </div>
 
@@ -41,6 +43,14 @@ export default async function SchoolSettingsPage() {
           {school.logoVersion ? "Cambiar logo" : "Subir logo"}
         </h2>
         <LogoForm />
+      </section>
+
+      <section className="card p-5">
+        <h2 className="font-semibold text-slate-900">Color del colegio</h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500">
+          Elige el color que más se parezca al de su escudo o uniforme. Toque uno para verlo antes de guardar.
+        </p>
+        <BrandColorForm current={school.brandColor ?? null} />
       </section>
     </div>
   );

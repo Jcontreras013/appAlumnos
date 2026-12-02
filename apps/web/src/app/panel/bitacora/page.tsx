@@ -1,6 +1,7 @@
 import { type AuditEventDto, auditLabel, formatDate } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { FilterBar, FilterEmpty, FilterFold, FilterRow, FilterScope } from "@/components/quick-filter";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -79,7 +80,9 @@ export default async function AuditPage({ searchParams }: PageProps<"/panel/bita
       </div>
       <section className="card overflow-hidden">
         {events.length === 0 ? (
-          <p className="p-6 text-center text-sm text-slate-500">Todavía no hay movimientos.</p>
+          <EmptyState kind="documentos" title="Todavía no hay movimientos" framed={false}>
+            Aquí queda quién hizo cada cambio importante y cuándo.
+          </EmptyState>
         ) : (
           <FilterScope items={rows.map((r) => ({ text: r.text }))}>
             <FilterBar placeholder="Buscar en esta página: persona o acción" />

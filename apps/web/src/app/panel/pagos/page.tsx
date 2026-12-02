@@ -1,6 +1,7 @@
 import { formatDay, formatLempiras, PAYMENT_METHOD_LABELS, todayInHonduras } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { Fold, FoldTag } from "@/components/fold";
 import { Kpi } from "@/components/kpi";
 import { academic } from "@/lib/academic";
@@ -119,7 +120,9 @@ export default async function PaymentsPage() {
           <h2 className="pt-4 font-semibold text-slate-900">Cobros</h2>
           <Fold title="Cobros creados" summary={<FoldTag>{fees.length}</FoldTag>}>
             {fees.length === 0 ? (
-              <p className="p-4 text-sm text-slate-500">Todavía no hay cobros.</p>
+              <EmptyState kind="pagos" title="Todavía no hay cobros" framed={false} compact>
+                Crea la matrícula o las mensualidades con el formulario «Nuevo cobro».
+              </EmptyState>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {fees.map((f) => (
@@ -156,7 +159,9 @@ export default async function PaymentsPage() {
 
           <Fold title="Últimos pagos" summary={<FoldTag>{recent.length}</FoldTag>}>
             {recent.length === 0 ? (
-              <p className="p-4 text-sm text-slate-500">Todavía no hay pagos.</p>
+              <EmptyState kind="pagos" title="Todavía no hay pagos" framed={false} compact>
+                Los pagos en la oficina y con tarjeta aparecerán aquí con su recibo.
+              </EmptyState>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {recent.map((p) => (

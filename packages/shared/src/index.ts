@@ -1,5 +1,6 @@
 export * from "./academic";
 export * from "./audit";
+export * from "./brand";
 export * from "./calendar";
 export * from "./change-requests";
 export * from "./classroom";

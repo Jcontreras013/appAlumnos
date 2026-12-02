@@ -1,6 +1,7 @@
 import { formatDay, type TransferDto } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { Fold, FoldTag } from "@/components/fold";
 import { TransferHistory } from "@/components/transfer-history";
 import { academic } from "@/lib/academic";
@@ -41,7 +42,9 @@ export default async function TransfersPage() {
       <section className="space-y-3">
         <h2 className="font-semibold text-slate-900">Por recibir ({pending.length})</h2>
         {pending.length === 0 ? (
-          <p className="card p-6 text-center text-sm text-slate-500">No hay traslados por recibir.</p>
+          <EmptyState kind="listo" title="No hay traslados por recibir">
+            Cuando otro centro te envíe un alumno, aparecerá aquí para aceptarlo.
+          </EmptyState>
         ) : (
           pending.map((t) => (
             <article key={t.id} className="card space-y-4 p-5">

@@ -1,5 +1,6 @@
 import { formatDate, formatRtn } from "@escolar/shared";
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/empty-state";
 import { requireRole } from "@/lib/dal";
 import { identity } from "@/lib/identity";
 import { setSchoolActiveAction } from "./actions";
@@ -29,9 +30,9 @@ export default async function SchoolsPage() {
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <section className="card overflow-hidden">
           {schools.length === 0 ? (
-            <p className="p-8 text-center text-sm text-slate-500">
-              Todavía no hay colegios. Crea el primero.
-            </p>
+            <EmptyState kind="general" title="Todavía no hay colegios" framed={false}>
+              Crea el primero con el formulario.
+            </EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">

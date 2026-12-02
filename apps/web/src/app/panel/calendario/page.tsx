@@ -9,6 +9,7 @@ import {
 } from "@escolar/shared";
 import type { Metadata } from "next";
 import { DayOffBanner } from "@/components/day-off-banner";
+import { EmptyState } from "@/components/empty-state";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { removeDayOffAction } from "./actions";
@@ -67,11 +68,11 @@ export default async function CalendarPage() {
         <div className={`grid gap-6 ${canEdit ? "lg:grid-cols-[1fr_22rem]" : ""}`}>
           <section className="space-y-4">
             {daysOff.length === 0 ? (
-              <p className="card p-6 text-center text-sm text-slate-500">
+              <EmptyState kind="calendario" title="Sin feriados ni vacaciones marcados">
                 {canEdit
-                  ? "Todavía no hay feriados ni vacaciones marcados. Agrégalos con el formulario."
+                  ? "Agrégalos con el formulario: esos días no se pide asistencia ni planificación."
                   : "La secretaría todavía no ha marcado feriados ni vacaciones."}
-              </p>
+              </EmptyState>
             ) : (
               [...months.entries()].map(([month, days]) => (
                 <div key={month} className="card overflow-hidden">

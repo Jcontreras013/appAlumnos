@@ -98,3 +98,34 @@ describe("logo del colegio", () => {
     expect(image.statusCode).toBe(404);
   });
 });
+
+describe("color del colegio", () => {
+  const setColor = (token: string, color: string) =>
+    ctx.app.inject({
+      method: "PUT",
+      url: "/school/brand-color",
+      headers: ctx.auth(token),
+      payload: { color },
+    });
+
+  it("sin elegir, el colegio usa el color de CONECTA (null)", async () => {
+    const me = await ctx.app.inject({ url: "/me", headers: ctx.auth(school.adminToken) });
+    expect(me.json().school.brandColor).toBeNull();
+  });
+
+  it("la dirección elige un color de la lista y lo ven todos los del colegio", async () => {
+    const res = await setColor(school.adminToken, "azul");
+    expect(res.statusCode).toBe(200);
+    expect((res.json() as SchoolDto).brandColor).toBe("azul");
+    const parent = await ctx.tokenFor("mama@colegio-logo.hn");
+    const me = await ctx.app.inject({ url: "/me", headers: ctx.auth(parent) });
+    expect(me.json().school.brandColor).toBe("azul");
+  });
+
+  it("solo acepta colores de la lista y solo lo cambia la dirección", async () => {
+    expect((await setColor(school.adminToken, "#ff00ff")).statusCode).toBe(400);
+    expect((await setColor(school.adminToken, "red;}body{display:none")).statusCode).toBe(400);
+    const parent = await ctx.tokenFor("mama@colegio-logo.hn");
+    expect((await setColor(parent, "rojo")).statusCode).toBe(403);
+  });
+});

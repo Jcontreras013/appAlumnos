@@ -7,6 +7,7 @@ import {
 } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { createDocumentAction } from "./actions";
@@ -76,7 +77,7 @@ function DocList({
         {title}
       </h2>
       {docs.length === 0 ? (
-        <p className="p-6 text-center text-sm text-slate-500">{empty}</p>
+        <EmptyState kind="documentos" title={empty} framed={false} compact />
       ) : (
         <ul className="divide-y divide-slate-100">
           {docs.map((d) => (

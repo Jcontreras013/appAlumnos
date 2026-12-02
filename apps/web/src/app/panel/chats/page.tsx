@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 
@@ -37,11 +38,11 @@ export default async function ChatsPage() {
         </p>
       </div>
       {chats.length === 0 ? (
-        <p className="card p-8 text-center text-sm text-slate-500">
+        <EmptyState kind="mensajes" title="Todavía no hay chats de clase">
           {role === "admin" || role === "coordinador"
-            ? "Ninguna clase tiene el chat abierto todavía."
-            : "Todavía no tienes clases este año."}
-        </p>
+            ? "Cuando un maestro abra el chat de su clase, lo verás aquí."
+            : "Cuando tengas clases asignadas este año, sus chats aparecerán aquí."}
+        </EmptyState>
       ) : (
         <ul className="card divide-y divide-slate-100 overflow-hidden">
           {chats.map((c) => (

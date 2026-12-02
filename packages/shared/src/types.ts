@@ -17,6 +17,8 @@ export interface SchoolDto {
   active: boolean;
   /** Versión del logo (marca de tiempo) o null si el colegio no tiene logo. */
   logoVersion: number | null;
+  /** Color del colegio (una clave de BRAND_COLORS); null = el de CONECTA. */
+  brandColor: string | null;
   createdAt: string;
 }
 

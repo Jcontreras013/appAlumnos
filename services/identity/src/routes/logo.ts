@@ -1,5 +1,5 @@
 import { ApiError, badRequest, notFound, parseOrThrow, requireRole, tenantOf } from "@escolar/service-kit";
-import { LOGO_MAX_BYTES, logoInputSchema, type SchoolDto } from "@escolar/shared";
+import { brandColorInputSchema, LOGO_MAX_BYTES, logoInputSchema, type SchoolDto } from "@escolar/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -12,7 +12,7 @@ import { toSchoolDto } from "../lib/users";
 const idParams = z.object({ id: z.uuid() });
 
 /**
- * Logo de cada colegio. Lo sube su administrador (o el equipo de la plataforma al dar de alta el
+ * Logo y color de cada colegio. Lo sube su administrador (o el equipo de la plataforma al dar de alta el
  * colegio) y lo ve cualquier usuario del colegio: aparece en el panel y en los documentos en PDF.
  */
 export async function logoRoutes(app: FastifyInstance, { db }: IdentityDeps) {
@@ -77,6 +77,33 @@ export async function logoRoutes(app: FastifyInstance, { db }: IdentityDeps) {
           actorUserId: request.auth.userId,
           entityType: "school",
           entityId: schoolId,
+        });
+        return toSchoolDto(school);
+      });
+    },
+  );
+
+  /** Color del colegio: CONECTA se pinta con él para todo su personal, familias y alumnos. */
+  app.put(
+    "/school/brand-color",
+    { preHandler: [app.authenticate, requireRole("admin")] },
+    async (request): Promise<SchoolDto> => {
+      const schoolId = tenantOf(request);
+      const { color } = parseOrThrow(brandColorInputSchema, request.body);
+      return db.transaction(async (tx) => {
+        const [school] = await tx
+          .update(schools)
+          .set({ brandColor: color })
+          .where(eq(schools.id, schoolId))
+          .returning();
+        if (!school) throw notFound("Colegio no encontrado");
+        await audit(tx, request, {
+          action: "school.brand_color_updated",
+          schoolId,
+          actorUserId: request.auth.userId,
+          entityType: "school",
+          entityId: schoolId,
+          data: { color },
         });
         return toSchoolDto(school);
       });

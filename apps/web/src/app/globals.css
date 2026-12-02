@@ -131,3 +131,40 @@
     print-color-adjust: exact;
   }
 }
+
+/* ── Avisos flotantes (toasts) y pantallas de carga ── */
+@keyframes toast-entra {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.98);
+  }
+}
+@keyframes toast-sale {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+.toast {
+  animation: toast-entra 0.2s ease-out;
+}
+.toast--saliendo {
+  animation: toast-sale 0.25s ease-in forwards;
+}
+@keyframes esqueleto {
+  50% {
+    opacity: 0.5;
+  }
+}
+.esqueleto {
+  border-radius: 0.5rem;
+  background: var(--color-slate-200);
+  animation: esqueleto 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast--saliendo,
+  .esqueleto {
+    animation: none;
+  }
+}

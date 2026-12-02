@@ -26,6 +26,7 @@ const school = (id: string, name: string) => ({
   districtName: "Roatán",
   active: true,
   logoVersion: null,
+  brandColor: null,
   createdAt: new Date().toISOString(),
 });
 

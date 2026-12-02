@@ -3,6 +3,7 @@
 import { type ConversationSummaryDto, matchesSearch } from "@escolar/shared";
 import Link from "next/link";
 import { useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { attachmentPreview } from "./attachment-view";
 import { initials, listTime, ROLE_SHORT } from "./format";
 import { fetchPanelJson, usePoll } from "./use-poll";
@@ -57,10 +58,9 @@ export function ConversationList({
         </div>
       )}
       {items.length === 0 ? (
-        <p className="p-5 text-sm text-slate-500">
-          Todavía no tienes conversaciones. Toca «Nuevo mensaje» para escribirle a un compañero o a la
-          dirección.
-        </p>
+        <EmptyState kind="mensajes" title="Todavía no tienes conversaciones" framed={false} compact>
+          Toca «Nuevo mensaje» para escribirle a un compañero o a la dirección.
+        </EmptyState>
       ) : shown.length === 0 ? (
         <p className="p-5 text-sm text-slate-500">Nadie coincide con «{query}».</p>
       ) : (

@@ -100,6 +100,8 @@ export const identity = {
   uploadLogo: (token: string, imageBase64: string) =>
     call<SchoolDto>("/school/logo", { method: "PUT", token, body: { image: imageBase64 } }),
   removeLogo: (token: string) => call<SchoolDto>("/school/logo", { method: "DELETE", token }),
+  setBrandColor: (token: string, color: string) =>
+    call<SchoolDto>("/school/brand-color", { method: "PUT", token, body: { color } }),
   /** La imagen tal cual (no es JSON): se reenvía al navegador desde /panel/logo. */
   fetchLogo: async (token: string): Promise<Response | null> => {
     const res = await fetch(`${identityUrl()}/school/logo`, {
