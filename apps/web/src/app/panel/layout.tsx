@@ -1,4 +1,4 @@
-import { isRegionalRole, MESSAGING_ROLES, ROLE_LABELS, type Role } from "@escolar/shared";
+import { brandCssVariables, isRegionalRole, MESSAGING_ROLES, ROLE_LABELS, type Role } from "@escolar/shared";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -15,6 +15,7 @@ import { OfflineAgent } from "@/components/offline";
 import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
 import { SidebarToggle } from "@/components/sidebar-toggle";
+import { Toaster } from "@/components/toaster";
 import { academic } from "@/lib/academic";
 import { APP_MARK, APP_NAME } from "@/lib/brand";
 import { getSession } from "@/lib/dal";
@@ -157,13 +158,21 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       data-barra={sidebarHidden && !gated ? "oculta" : "visible"}
       className="group/panel min-h-dvh md:grid md:grid-cols-[15rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
     >
+      {/* El color del colegio: valores de una lista cerrada (BRAND_COLORS), nunca texto libre. */}
+      {school?.brandColor && <style>{`:root{${brandCssVariables(school.brandColor)}}`}</style>}
       <OfflineAgent owner={current.id} />
+      <Toaster />
       {/* Todos manejan datos de alumnos: la sesión se cierra si queda sin usar (también lo cuida el proxy). */}
       <IdleLogout minutes={idleMinutes()} />
       {/* La próxima pantalla de inicio de sesión saluda con el nombre y el escudo del colegio. */}
       {school && (
         <RememberSchool
-          school={{ id: school.id, name: school.name, logoVersion: school.logoVersion ?? null }}
+          school={{
+            id: school.id,
+            name: school.name,
+            logoVersion: school.logoVersion ?? null,
+            brandColor: school.brandColor ?? null,
+          }}
         />
       )}
       <NativeAppBridge messaging={messaging} />

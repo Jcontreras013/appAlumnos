@@ -10,6 +10,7 @@ import {
 } from "@escolar/shared";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { savedLibraryIds } from "@/lib/library-offline";
 import { libraryFileUrl } from "@/lib/library-urls";
 import { removeLibraryItemAction } from "./actions";
@@ -61,11 +62,11 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
 
   if (items.length === 0) {
     return (
-      <section className="card p-8 text-center text-sm text-slate-500">
+      <EmptyState kind="clases" title={family ? "Todavía no hay materiales" : "La biblioteca está vacía"}>
         {family
-          ? "Todavía no hay materiales para el grado de sus hijos. Cuando el centro comparta libros o guías, aparecerán aquí."
-          : "La biblioteca está vacía. Sube el primer libro o guía con «Agregar material»."}
-      </section>
+          ? "Cuando el centro comparta libros o guías para el grado de sus hijos, aparecerán aquí."
+          : "Sube el primer libro o guía con «Agregar material»."}
+      </EmptyState>
     );
   }
 

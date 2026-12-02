@@ -33,6 +33,7 @@ export function toSchoolDto(school: School): SchoolDto {
     districtId: school.districtId,
     active: school.active,
     logoVersion: school.logoUpdatedAt ? school.logoUpdatedAt.getTime() : null,
+    brandColor: school.brandColor,
     createdAt: school.createdAt.toISOString(),
   };
 }

@@ -2,6 +2,7 @@ import { CONDUCT_CATEGORY_LABELS, CONDUCT_SEVERITY_LABELS, todayInHonduras } fro
 import type { Metadata } from "next";
 import { ReportIncidentForm } from "@/components/conduct-forms";
 import { IncidentCard } from "@/components/conduct-incident";
+import { EmptyState } from "@/components/empty-state";
 import { Kpi } from "@/components/kpi";
 import { FilterBar, FilterEmpty, FilterRow, FilterScope } from "@/components/quick-filter";
 import { academic } from "@/lib/academic";
@@ -95,9 +96,9 @@ export default async function ConductPage() {
           {isTeacher ? "Tus reportes del año" : "Incidentes del año"}
         </h2>
         {incidents.length === 0 ? (
-          <p className="p-6 text-center text-sm text-slate-500">
-            Todavía no hay incidentes registrados este año.
-          </p>
+          <EmptyState kind="listo" title="Sin incidentes este año" framed={false}>
+            Cuando se registre un incidente de conducta, aparecerá aquí con su seguimiento.
+          </EmptyState>
         ) : (
           <FilterScope items={incidents.map((i) => ({ text: textOf(i), group: stateOf(i) }))}>
             <FilterBar

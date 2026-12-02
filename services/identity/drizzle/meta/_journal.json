@@ -113,6 +113,13 @@
       "when": 1795743111102,
       "tag": "0015_avisos_fin_de_semana",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796222482554,
+      "tag": "0016_color_del_colegio",
+      "breakpoints": true
     }
   ]
 }

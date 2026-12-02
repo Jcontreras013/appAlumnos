@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { paintBrandColor } from "@/lib/brand-color";
 import { forgetLastSchool, type LastSchool, readLastSchool } from "@/lib/last-school";
 
 /**
@@ -10,6 +11,8 @@ import { forgetLastSchool, type LastSchool, readLastSchool } from "@/lib/last-sc
 export function LastSchoolBadge() {
   const [school, setSchool] = useState<LastSchool | null>(null);
   useEffect(() => setSchool(readLastSchool()), []);
+  // La pantalla de entrada toma el color del colegio (y lo suelta con «No es mi colegio»).
+  useEffect(() => paintBrandColor(school?.brandColor), [school?.brandColor]);
   if (!school) return null;
 
   const initials = school.name

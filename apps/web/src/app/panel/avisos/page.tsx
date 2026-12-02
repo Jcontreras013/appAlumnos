@@ -1,6 +1,7 @@
 import { todayInHonduras } from "@escolar/shared";
 import type { Metadata } from "next";
 import { AnnouncementList } from "@/components/announcement-list";
+import { EmptyState } from "@/components/empty-state";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { removeAnnouncementAction } from "./actions";
@@ -32,7 +33,11 @@ export default async function AnnouncementsPage() {
       <div className={`grid gap-6 ${canPublish ? "lg:grid-cols-[1fr_22rem]" : ""}`}>
         <section className="space-y-6">
           {current.length === 0 ? (
-            <p className="card p-6 text-center text-sm text-slate-500">No hay avisos vigentes.</p>
+            <EmptyState kind="avisos" title="No hay avisos vigentes">
+              {canPublish
+                ? "Publica uno con el formulario: lo verán las familias y el personal que elijas."
+                : "Cuando la dirección o la secretaría publiquen un aviso, aparecerá aquí."}
+            </EmptyState>
           ) : (
             <AnnouncementList
               items={current}

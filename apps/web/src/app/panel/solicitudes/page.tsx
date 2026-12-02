@@ -1,5 +1,6 @@
 import { CHANGE_REQUEST_STATUS_LABELS, formatDate } from "@escolar/shared";
 import type { Metadata } from "next";
+import { EmptyState } from "@/components/empty-state";
 import { Fold, FoldTag } from "@/components/fold";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -41,9 +42,11 @@ export default async function RequestsPage() {
       <section className="space-y-3">
         <h2 className="font-semibold text-slate-900">Por confirmar ({pending.length})</h2>
         {pending.length === 0 ? (
-          <p className="card p-6 text-center text-sm text-slate-500">
-            {director ? "No hay nada pendiente." : "No tienes solicitudes pendientes."}
-          </p>
+          <EmptyState kind="listo" title={director ? "Nada pendiente" : "No tienes solicitudes pendientes"}>
+            {director
+              ? "Cuando la secretaría proponga un cambio, lo verás aquí para confirmarlo."
+              : "Lo que propongas a la dirección aparecerá aquí hasta que lo confirme."}
+          </EmptyState>
         ) : (
           <ul className="space-y-3">
             {pending.map((r) => (

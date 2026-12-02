@@ -1,6 +1,7 @@
 import type { ClassSummaryDto } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -136,5 +137,7 @@ function Title({ title, subtitle }: { title: string; subtitle: string }) {
 }
 
 const Empty = ({ children }: { children: React.ReactNode }) => (
-  <p className="card px-4 py-8 text-center text-sm text-slate-500">{children}</p>
+  <EmptyState kind="clases" title="Nada por aquí todavía">
+    {children}
+  </EmptyState>
 );

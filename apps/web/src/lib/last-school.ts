@@ -10,6 +10,8 @@ export interface LastSchool {
   /** data:… del logo (pequeño) o null si el colegio no subió uno. */
   logo: string | null;
   logoVersion: number | null;
+  /** Color del colegio (clave de BRAND_COLORS), para pintar la pantalla de entrada. */
+  brandColor?: string | null;
 }
 
 export function readLastSchool(): LastSchool | null {

@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/lib/form-state";
+import { toast } from "@/lib/toast";
 
 export function SubmitButton({ children, pendingText }: { children: ReactNode; pendingText: string }) {
   const { pending } = useFormStatus();
@@ -55,7 +56,25 @@ export function Field({
   );
 }
 
+/** Los mensajes cortos de «listo» solo van en el aviso flotante; los largos también quedan en la página. */
+const SHORT_MESSAGE = 90;
+
+/**
+ * Resultado de un formulario. Lo bueno sale en un aviso flotante que se va solo (en el celular el
+ * mensaje de arriba a veces no se ve); los errores quedan además en el formulario, junto a lo que hay
+ * que corregir.
+ */
 export function FormAlert({ state }: { state: FormState }) {
+  // Algunos formularios pasan un objeto nuevo en cada render: el aviso sale solo cuando cambia el resultado.
+  const last = useRef("");
+  const key = state.error ? `e:${state.error}` : state.ok && state.message ? `o:${state.message}` : "";
+  useEffect(() => {
+    if (key === last.current) return;
+    last.current = key;
+    if (state.error) toast(state.error, "error");
+    else if (state.ok && state.message) toast(state.message, "ok");
+  }, [key, state.error, state.ok, state.message]);
+
   if (state.error) {
     return (
       <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -63,12 +82,9 @@ export function FormAlert({ state }: { state: FormState }) {
       </div>
     );
   }
-  if (state.ok && state.message) {
+  if (state.ok && state.message && state.message.length > SHORT_MESSAGE) {
     return (
-      <div
-        role="status"
-        className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-900"
-      >
+      <div className="rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm text-brand-900">
         {state.message}
       </div>
     );

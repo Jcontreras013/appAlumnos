@@ -2,6 +2,7 @@ import { formatNationalId, formatPhone } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EmptyState } from "@/components/empty-state";
 import { Fold, FoldTag } from "@/components/fold";
 import { academic, type StudentFilters } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -181,11 +182,19 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
       )}
 
       {items.length === 0 ? (
-        <p className="card p-8 text-center text-sm text-slate-500">
-          {total === 0 && !filters.q && !filters.sectionId && estado === "todos"
-            ? "Todavía no hay alumnos. Agrégalos uno por uno o impórtalos desde Excel."
-            : "Ningún alumno coincide con la búsqueda."}
-        </p>
+        total === 0 && !filters.q && !filters.sectionId && estado === "todos" ? (
+          <EmptyState
+            kind="alumnos"
+            title="Todavía no hay alumnos"
+            action={canEdit ? { href: "/panel/alumnos/importar", label: "Importar desde Excel" } : undefined}
+          >
+            Agrégalos uno por uno con «Nuevo alumno» o súbelos todos de una vez desde Excel.
+          </EmptyState>
+        ) : (
+          <EmptyState kind="buscar" title="Ningún alumno coincide">
+            Prueba con otro nombre, otra sección u otro estado.
+          </EmptyState>
+        )
       ) : (
         // Por sección, cada una en un desplegable (abiertas si se está buscando o filtrando).
         <div className="space-y-3">

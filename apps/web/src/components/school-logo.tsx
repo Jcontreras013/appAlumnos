@@ -32,7 +32,10 @@ export function SchoolLogo({
     .join("");
   return (
     <span
-      className={`${className} grid shrink-0 place-items-center rounded-lg text-sm font-bold ${colorOf(school.id)}`}
+      className={`${className} grid shrink-0 place-items-center rounded-lg text-sm font-bold ${
+        // El propio colegio, en su color; en las listas de la departamental, un color por centro.
+        scoped ? colorOf(school.id) : "bg-brand-100 text-brand-800"
+      }`}
       aria-hidden="true"
     >
       {initials || "C"}

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clearCachedPages, precachePages, registerServiceWorker } from "@/lib/offline/sw-client";
 import { dismissFailures, flush, startSync, useSync } from "@/lib/offline/sync";
+import { toast } from "@/lib/toast";
 
 /** Arranca el modo sin internet en el panel: service worker y envío de cambios pendientes. */
 export function OfflineAgent({ owner }: { owner: string }) {
@@ -77,6 +78,22 @@ export function SyncStatus() {
   }, []);
 
   const status = !online ? "sin-conexion" : sync.status;
+  // Avisos flotantes solo en los momentos que importan (no en cada toque): cuando por fin se envía lo
+  // que esperaba sin internet, y cuando algo no se pudo guardar.
+  const waited = useRef(false);
+  const failedBefore = useRef(sync.failed.length);
+  useEffect(() => {
+    if (sync.pending > 0 && (status === "sin-conexion" || status === "error")) waited.current = true;
+    if (waited.current && status === "listo" && sync.pending === 0) {
+      waited.current = false;
+      toast("Volvió el internet: se guardó todo lo que hiciste sin conexión.");
+    }
+  }, [status, sync.pending]);
+  useEffect(() => {
+    if (sync.failed.length > failedBefore.current)
+      toast("Algunos cambios no se pudieron guardar. Revisa el aviso en rojo.", "error");
+    failedBefore.current = sync.failed.length;
+  }, [sync.failed.length]);
   const tone =
     status === "listo" && sync.pending === 0
       ? "border-brand-100 bg-brand-50 text-brand-800"

@@ -2,6 +2,7 @@ import { formatDay, LEAVE_TYPE_LABELS, todayInHonduras } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DayOffBanner } from "@/components/day-off-banner";
+import { EmptyState } from "@/components/empty-state";
 import { Kpi } from "@/components/kpi";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -102,9 +103,12 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
           </nav>
 
           {leaves.length === 0 && (
-            <p className="card p-6 text-center text-sm text-slate-500">
-              {estado === "actuales" ? "No hay licencias vigentes ni próximas." : "No hay licencias aquí."}
-            </p>
+            <EmptyState
+              kind="calendario"
+              title={estado === "actuales" ? "Nadie está de licencia" : "No hay licencias aquí"}
+            >
+              {estado === "actuales" ? "No hay licencias vigentes ni próximas." : undefined}
+            </EmptyState>
           )}
 
           {leaves.map((leave) => {

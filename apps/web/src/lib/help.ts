@@ -211,6 +211,14 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Logo y color del colegio",
+        steps: [
+          "En «Mi centro» sube el logo del colegio (PNG, JPG o WebP de hasta 300 KB): sale en el panel y en los documentos en PDF.",
+          "En «Color del colegio» toca el color que más se parezca al del escudo o el uniforme: la página se pinta con él para verlo antes. Toca «Guardar color».",
+          "Desde ese momento, los botones, el menú y la pantalla de entrada se ven con ese color para todo el personal, las familias y los alumnos.",
+        ],
+      },
+      {
         title: "Pago con tarjeta (Tilopay)",
         steps: [
           "En «Pagos» → «Pago con tarjeta (Tilopay)», escribe el API Key, el API User y el API Password de la cuenta Tilopay del centro (admin.tilopay.com → Integraciones de plataforma). El dinero llega directo al centro.",
