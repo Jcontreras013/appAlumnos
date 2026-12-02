@@ -523,6 +523,47 @@ p {
   border-block: 1px solid var(--borde);
 }
 
+/* Secciones claras: dan respiro entre las oscuras. Redefinen los colores de texto y bordes, así lo de
+   adentro (tarjetas, párrafos) se adapta solo. */
+.seccion--clara {
+  --texto: #0e1b33;
+  --suave: #4d5b70;
+  --borde: rgba(14, 27, 51, 0.1);
+  --superficie: #fff;
+  background: linear-gradient(180deg, #f4f7fc, #eaf0f8);
+  color: var(--texto);
+}
+
+.seccion--clara .etiqueta {
+  color: #1667d4;
+}
+
+.seccion--clara .razon {
+  background: #fff;
+  box-shadow: 0 14px 36px rgba(14, 27, 51, 0.07);
+}
+
+.seccion--clara .razon b {
+  background: linear-gradient(135deg, #2f7bff, #6d7cff);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.seccion--clara .nosotros__bloque {
+  background: #fff;
+  border-radius: var(--radio);
+  padding: 36px 40px;
+  box-shadow: 0 14px 36px rgba(14, 27, 51, 0.07);
+}
+
+.seccion--clara .nosotros {
+  gap: 24px;
+}
+
+.seccion--clara .nosotros__bloque + .nosotros__bloque {
+  border-left: 0;
+}
+
 .encabezado {
   max-width: 720px;
   margin: 0 auto 56px;
@@ -642,6 +683,32 @@ p {
   margin-top: 8px;
 }
 
+/* Puntos debajo de las tarjetas deslizables (solo en el celular) */
+.puntos {
+  display: none;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.puntos button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition:
+    width 0.25s,
+    background 0.25s;
+}
+
+.puntos button[aria-current="true"] {
+  width: 22px;
+  background: var(--acento);
+}
+
 /* Quiénes somos y nuestro enfoque */
 .nosotros {
   display: grid;
@@ -664,103 +731,6 @@ p {
 .nosotros__bloque p:not(.etiqueta) {
   color: var(--suave);
   font-size: 18px;
-}
-
-/* La red de la portada: el logo al centro y las soluciones alrededor */
-.red {
-  position: relative;
-  aspect-ratio: 1;
-  width: min(100%, 520px);
-  margin: 0 auto;
-}
-
-.red__lineas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.red__lineas line {
-  stroke: rgba(76, 195, 255, 0.35);
-  stroke-width: 0.35;
-  stroke-dasharray: 1.5 1.2;
-  animation: flujo 6s linear infinite;
-}
-
-.red__lineas .red__arco {
-  stroke: rgba(76, 195, 255, 0.18);
-  stroke-dasharray: none;
-  animation: none;
-}
-
-@keyframes flujo {
-  to {
-    stroke-dashoffset: -27;
-  }
-}
-
-.red__centro {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 36%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(76, 195, 255, 0.22), rgba(7, 24, 51, 0.9) 70%);
-  border: 1px solid rgba(76, 195, 255, 0.4);
-  box-shadow:
-    0 0 60px rgba(76, 195, 255, 0.35),
-    inset 0 0 40px rgba(76, 195, 255, 0.15);
-}
-
-.red__centro img {
-  width: 62%;
-  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5));
-}
-
-.red__nodo {
-  position: absolute;
-  width: 15%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: rgba(10, 33, 71, 0.92);
-  border: 1px solid rgba(76, 195, 255, 0.55);
-  box-shadow: 0 0 24px rgba(76, 195, 255, 0.35);
-  animation: latido 4s ease-in-out infinite;
-}
-
-.red__nodo:nth-of-type(2n) {
-  animation-delay: -2s;
-}
-
-.red__nodo svg {
-  width: 46%;
-  fill: none;
-  stroke: #e6f6ff;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-@keyframes latido {
-  50% {
-    box-shadow: 0 0 36px rgba(76, 195, 255, 0.6);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .red__lineas line,
-  .red__nodo {
-    animation: none;
-  }
 }
 
 .tarjeta__enlace {
@@ -1477,10 +1447,6 @@ p {
     margin-top: 26px;
   }
 
-  .red {
-    width: min(100%, 360px);
-  }
-
   .portada__equipos {
     padding-right: 24px;
   }
@@ -1506,6 +1472,86 @@ p {
 
   .vistas__pestanas button {
     padding: 9px 15px;
+  }
+
+  /* Soluciones y servicios: tarjetas que se deslizan de lado, en vez de una larga columna. */
+  .deslizable {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    margin-inline: -20px;
+    padding: 6px 20px 8px;
+    scroll-padding-inline: 20px;
+    scrollbar-width: none;
+  }
+
+  .deslizable::-webkit-scrollbar {
+    display: none;
+  }
+
+  .deslizable > * {
+    flex: 0 0 min(84%, 330px);
+    scroll-snap-align: start;
+  }
+
+  .deslizable .tarjeta:hover {
+    transform: none;
+  }
+
+  .puntos {
+    display: flex;
+  }
+
+  /* Por qué: cuatro tarjetas cortas, en dos columnas. */
+  .razones {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .razon {
+    padding: 18px;
+  }
+
+  .razon b {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+
+  .razon h3 {
+    font-size: 16px;
+  }
+
+  .razon p {
+    font-size: 14px;
+  }
+
+  .seccion--clara .nosotros__bloque {
+    padding: 26px 22px;
+  }
+
+  .seccion--clara .nosotros__bloque + .nosotros__bloque {
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 26px;
+  }
+
+  /* El botón de WhatsApp aparece al bajar de la portada (arriba ya están los botones y no tapa los
+     sellos). */
+  .whatsapp {
+    opacity: 0;
+    transform: scale(0.8);
+    pointer-events: none;
+    transition:
+      opacity 0.25s,
+      transform 0.25s;
+  }
+
+  .bajo-portada .whatsapp {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
   }
 
   .formulario {

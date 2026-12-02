@@ -2,9 +2,13 @@
 // formulario que arma el mensaje de WhatsApp. Sin librerías ni datos que salgan del navegador.
 const WHATSAPP = "50487764208";
 
-// Barra con fondo al bajar.
+// Barra con fondo al bajar (y el botón de WhatsApp del celular).
 const barra = document.getElementById("barra");
-const alBajar = () => barra.classList.toggle("con-fondo", window.scrollY > 20);
+const alBajar = () => {
+  barra.classList.toggle("con-fondo", window.scrollY > 20);
+  // En el celular, el botón flotante de WhatsApp sale al dejar atrás la portada.
+  document.body.classList.toggle("bajo-portada", window.scrollY > window.innerHeight * 0.6);
+};
 alBajar();
 window.addEventListener("scroll", alBajar, { passive: true });
 
@@ -115,3 +119,43 @@ formulario.addEventListener("submit", (e) => {
 });
 
 document.getElementById("anio").textContent = String(new Date().getFullYear());
+
+// Tarjetas deslizables del celular: puntos que dicen en cuál va y llevan a cada una.
+for (const lista of document.querySelectorAll(".deslizable")) {
+  const tarjetas = [...lista.children];
+  const puntos = document.createElement("div");
+  puntos.className = "puntos";
+  puntos.setAttribute("aria-hidden", "true");
+  for (const [i, tarjeta] of tarjetas.entries()) {
+    const punto = document.createElement("button");
+    punto.type = "button";
+    punto.tabIndex = -1;
+    punto.addEventListener("click", () =>
+      lista.scrollTo({ left: tarjeta.offsetLeft - lista.offsetLeft - 20, behavior: "smooth" }),
+    );
+    if (i === 0) punto.setAttribute("aria-current", "true");
+    puntos.append(punto);
+  }
+  lista.after(puntos);
+  let pendiente = false;
+  lista.addEventListener(
+    "scroll",
+    () => {
+      if (pendiente) return;
+      pendiente = true;
+      requestAnimationFrame(() => {
+        pendiente = false;
+        const centro = lista.scrollLeft + lista.clientWidth / 2;
+        let actual = 0;
+        for (const [i, t] of tarjetas.entries()) {
+          if (t.offsetLeft - lista.offsetLeft <= centro) actual = i;
+        }
+        for (const [i, p] of [...puntos.children].entries()) {
+          if (i === actual) p.setAttribute("aria-current", "true");
+          else p.removeAttribute("aria-current");
+        }
+      });
+    },
+    { passive: true },
+  );
+}
