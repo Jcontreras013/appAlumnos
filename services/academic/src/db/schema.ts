@@ -1396,6 +1396,8 @@ export const quizQuestions = pgTable(
     /** Opción correcta (número), verdadero/falso, o null en las abiertas. */
     correct: jsonb("correct").$type<number | boolean | null>(),
     points: numeric("points", { precision: 5, scale: 2, mode: "number" }).notNull(),
+    /** En las abiertas: la respuesta esperada (solo la ve el maestro; ayuda al asistente a calificar). */
+    guide: text("guide").notNull().default(""),
   },
   (t) => [
     index("quiz_questions_quiz_idx").on(t.quizId, t.position),

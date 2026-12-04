@@ -78,6 +78,9 @@ import type {
   PortalAccessInput,
   PromotionInput,
   PromotionSummaryDto,
+  QuizAiQuestionsDto,
+  QuizAiQuestionsInput,
+  QuizAiReviewDto,
   QuizAnswersInput,
   QuizAttemptDto,
   QuizQuestionDto,
@@ -463,6 +466,19 @@ export const academic = {
     call<QuizQuestionDto>(`/class-quizzes/${quizId}/questions`, { method: "POST", token, body: input }),
   updateQuizQuestion: (token: string, questionId: string, input: QuizQuestionInput) =>
     call<QuizQuestionDto>(`/quiz-questions/${questionId}`, { method: "PUT", token, body: input }),
+  addQuizQuestions: (token: string, quizId: string, questions: QuizQuestionInput[]) =>
+    call<QuizQuestionDto[]>(`/class-quizzes/${quizId}/questions/bulk`, {
+      method: "POST",
+      token,
+      body: { questions },
+    }),
+  aiQuizQuestions: (token: string, quizId: string, input: QuizAiQuestionsInput) =>
+    call<QuizAiQuestionsDto>(`/class-quizzes/${quizId}/ai/questions`, { method: "POST", token, body: input }),
+  aiReviewQuiz: (token: string, quizId: string, studentId: string) =>
+    call<QuizAiReviewDto>(`/class-quizzes/${quizId}/attempts/${studentId}/ai-review`, {
+      method: "POST",
+      token,
+    }),
   deleteQuizQuestion: (token: string, questionId: string) =>
     call<void>(`/quiz-questions/${questionId}`, { method: "DELETE", token }),
   quiz: (token: string, quizId: string, alumno?: string) =>

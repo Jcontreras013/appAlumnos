@@ -74,7 +74,7 @@ registros; las llaves se crean y se guardan directo en AWS Secrets Manager.
 7. **Actions → «Crear la cuenta del equipo de la plataforma» → Run workflow** (`prod`). Entrar en
    `https://<dominio>/login`, configurar la verificación en dos pasos y seguir con el paso 7 de abajo
    (puesta en marcha).
-8. **Asistente de planificación (opcional):** la llave como secreto del ambiente en GitHub
+8. **Asistente con IA (opcional; planificación y exámenes):** la llave como secreto del ambiente en GitHub
    (**Settings → Environments → prod → Add environment secret**): `GEMINI_API_KEY` (gratis en
    aistudio.google.com → «Get API key»), `GROQ_API_KEY` (gratis en console.groq.com → «API Keys») o
    `ANTHROPIC_API_KEY`. Con dos, la segunda queda de respaldo. Volver a correr «Desplegar en AWS»: el

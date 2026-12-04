@@ -1,22 +1,38 @@
 import { randomUUID } from "node:crypto";
-import { badRequest, conflict, notFound, parseOrThrow, requireRole, tenantOf } from "@escolar/service-kit";
+import {
+  ApiError,
+  badRequest,
+  conflict,
+  notFound,
+  parseOrThrow,
+  requireRole,
+  tenantOf,
+} from "@escolar/service-kit";
 import {
   type ClassQuizDetailDto,
   type ClassQuizDto,
   classQuizInputSchema,
   hondurasInstant,
+  QUIZ_AI_QUESTIONS_PER_DAY,
+  QUIZ_AI_REVIEWS_PER_DAY,
+  type QuizAiQuestionsDto,
+  type QuizAiReviewDto,
+  type QuizAssistantStatusDto,
   type QuizAttemptDto,
   type QuizQuestionDto,
+  quizAiQuestionsInputSchema,
   quizAnswersInputSchema,
   quizQuestionInputSchema,
+  quizQuestionsBulkInputSchema,
   quizReviewInputSchema,
 } from "@escolar/shared";
-import { and, count, eq, max } from "drizzle-orm";
+import { and, count, eq, gte, max } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { DbOrTx } from "../db/client";
 import {
   activities,
+  auditEvents,
   type ClassQuiz,
   classQuizzes,
   gradingPeriods,
@@ -26,6 +42,7 @@ import {
   students,
 } from "../db/schema";
 import type { AcademicDeps } from "../deps";
+import { causeChain, PlanDraftError } from "../lib/ai-assistant-errors";
 import { audit } from "../lib/audit";
 import { type ClassAccess, classAccess } from "../lib/classroom";
 import { rosterOf, saveActivity } from "../lib/evaluation";
@@ -59,7 +76,19 @@ function studentFor(access: ClassAccess, alumno?: string): string {
  * familia) lo presenta una vez; las cerradas se califican solas y las abiertas las revisa el maestro.
  * La nota cae en la libreta, llevada al valor que el examen tiene en el parcial.
  */
-export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDeps) {
+/** Lo que ve el maestro cuando el asistente de exámenes no responde lo pedido. */
+const QUIZ_AI_MESSAGES = {
+  questions: {
+    refused: "El asistente no pudo preparar preguntas sobre ese tema. Prueba escribiéndolo de otra forma.",
+    incomplete: "Las preguntas salieron incompletas. Intenta de nuevo.",
+  },
+  review: {
+    refused: "El asistente no pudo revisar estas respuestas. Califícalas tú.",
+    incomplete: "La sugerencia salió incompleta. Intenta de nuevo.",
+  },
+} as const;
+
+export async function quizRoutes(app: FastifyInstance, { db, today, quizAssistant }: AcademicDeps) {
   const readers = { preHandler: [app.authenticate, requireRole(...READERS)] };
 
   async function quizContext(request: FastifyRequest, id: string) {
@@ -247,10 +276,11 @@ export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDe
         options: input.options,
         correct: input.kind === "abierta" ? null : input.correct,
         points: input.points,
+        guide: input.guide,
       })
       .returning();
     if (!row) throw new Error("No se guardó la pregunta");
-    return reply.status(201).send(questionDto(row, true));
+    return reply.status(201).send(questionDto(row, true, true));
   });
 
   async function questionContext(request: FastifyRequest, id: string) {
@@ -276,11 +306,12 @@ export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDe
         options: input.options,
         correct: input.kind === "abierta" ? null : input.correct,
         points: input.points,
+        guide: input.guide,
       })
       .where(eq(quizQuestions.id, id))
       .returning();
     if (!row) throw notFound("Pregunta no encontrada");
-    return questionDto(row, true);
+    return questionDto(row, true, true);
   });
 
   app.delete("/quiz-questions/:id", readers, async (request, reply) => {
@@ -377,6 +408,207 @@ export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDe
     },
   );
 
+  // ── Asistente con IA ──
+  /** Cuántas veces usó hoy el maestro una función del asistente (hora de Honduras, UTC-6). */
+  async function usedToday(userId: string, action: string): Promise<number> {
+    const [row] = await db
+      .select({ n: count() })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.actorUserId, userId),
+          eq(auditEvents.action, action),
+          gte(auditEvents.createdAt, new Date(`${today()}T06:00:00Z`)),
+        ),
+      );
+    return row?.n ?? 0;
+  }
+
+  async function assistantStatus(userId: string): Promise<QuizAssistantStatusDto> {
+    return {
+      enabled: quizAssistant !== null,
+      questionsLeftToday: Math.max(
+        0,
+        QUIZ_AI_QUESTIONS_PER_DAY - (await usedToday(userId, "quiz.ai_questions")),
+      ),
+      reviewsLeftToday: Math.max(0, QUIZ_AI_REVIEWS_PER_DAY - (await usedToday(userId, "quiz.ai_review"))),
+    };
+  }
+
+  function assistantOrThrow() {
+    if (!quizAssistant)
+      throw new ApiError(
+        503,
+        "assistant_disabled",
+        "El asistente con IA no está activado en esta instalación.",
+      );
+    return quizAssistant;
+  }
+
+  /** Traduce una falla del asistente al mensaje para el maestro (el detalle queda en los registros). */
+  function assistantFailure(request: FastifyRequest, err: unknown, kind: "questions" | "review"): never {
+    if (err instanceof PlanDraftError) {
+      request.log.warn(
+        { reason: err.reason, detail: causeChain(err.cause) },
+        "El asistente de exámenes falló",
+      );
+      const status = err.reason === "refused" ? 422 : err.reason === "incomplete" ? 502 : 503;
+      const message = err.reason === "unavailable" ? err.message : QUIZ_AI_MESSAGES[kind][err.reason];
+      throw new ApiError(status, `assistant_${err.reason}`, message);
+    }
+    throw err;
+  }
+
+  /**
+   * Propone preguntas sobre un tema. No guarda nada: el maestro elige cuáles agregar (con
+   * /questions/bulk) y después las puede cambiar como cualquier otra.
+   */
+  app.post("/class-quizzes/:id/ai/questions", readers, async (request): Promise<QuizAiQuestionsDto> => {
+    const { id } = parseOrThrow(idParams, request.params);
+    const input = parseOrThrow(quizAiQuestionsInputSchema, request.body);
+    const { access } = await editableQuiz(request, id);
+    const assistant = assistantOrThrow();
+    const used = await usedToday(request.auth.userId, "quiz.ai_questions");
+    if (used >= QUIZ_AI_QUESTIONS_PER_DAY) {
+      throw new ApiError(
+        429,
+        "assistant_limit",
+        `Ya pediste preguntas ${QUIZ_AI_QUESTIONS_PER_DAY} veces hoy. Mañana puedes pedir más.`,
+      );
+    }
+    let proposed: Awaited<ReturnType<typeof assistant.questions>>;
+    try {
+      proposed = await assistant.questions({
+        subjectName: access.assignment.subjectName,
+        sectionLabel: access.assignment.sectionLabel,
+        language: access.assignment.subjectLanguage,
+        topic: input.topic,
+        notes: input.notes,
+        counts: { opcion: input.opcion, vf: input.vf, abierta: input.abierta },
+      });
+    } catch (err) {
+      assistantFailure(request, err, "questions");
+    }
+    await audit(db, request, {
+      action: "quiz.ai_questions",
+      entityType: "class_quiz",
+      entityId: id,
+      data: { topic: input.topic, count: proposed.length },
+    });
+    return {
+      questions: proposed.map((q) => ({
+        ...q,
+        points: q.kind === "abierta" ? input.openPoints : input.closedPoints,
+      })),
+      remainingToday: Math.max(0, QUIZ_AI_QUESTIONS_PER_DAY - used - 1),
+    };
+  });
+
+  /** Agrega varias preguntas de una vez, en el orden en que vienen (todas o ninguna). */
+  app.post("/class-quizzes/:id/questions/bulk", readers, async (request, reply) => {
+    const { id } = parseOrThrow(idParams, request.params);
+    const { quiz } = await editableQuiz(request, id);
+    await noAttempts(id);
+    const { questions } = parseOrThrow(quizQuestionsBulkInputSchema, request.body);
+    const inputs = questions.map((q) => parseOrThrow(quizQuestionInputSchema, q));
+    const rows = await db.transaction(async (tx) => {
+      const [last] = await tx
+        .select({ position: max(quizQuestions.position) })
+        .from(quizQuestions)
+        .where(eq(quizQuestions.quizId, id));
+      const start = (last?.position ?? 0) + 1;
+      return tx
+        .insert(quizQuestions)
+        .values(
+          inputs.map((input, i) => ({
+            schoolId: quiz.schoolId,
+            quizId: id,
+            position: start + i,
+            kind: input.kind,
+            prompt: input.prompt,
+            options: input.options,
+            correct: input.kind === "abierta" ? null : input.correct,
+            points: input.points,
+            guide: input.guide,
+          })),
+        )
+        .returning();
+    });
+    rows.sort((a, b) => a.position - b.position);
+    return reply.status(201).send(rows.map((row) => questionDto(row, true, true)));
+  });
+
+  /**
+   * Sugiere puntos y un comentario para cada respuesta abierta de un alumno. No guarda nada: llena el
+   * formulario de revisión y el maestro decide. Al modelo no va el nombre del alumno.
+   */
+  app.post(
+    "/class-quizzes/:id/attempts/:studentId/ai-review",
+    readers,
+    async (request): Promise<QuizAiReviewDto> => {
+      const { id, studentId } = parseOrThrow(reviewParams, request.params);
+      const { quiz, access } = await editableQuiz(request, id);
+      const assistant = assistantOrThrow();
+      const [attempt] = await db
+        .select()
+        .from(quizAttempts)
+        .where(and(eq(quizAttempts.quizId, id), eq(quizAttempts.studentId, studentId)));
+      if (!attempt) throw notFound("Ese alumno no presentó el examen");
+      if (!attempt.submittedAt && new Date() <= attempt.deadline)
+        throw conflict("El alumno todavía lo está resolviendo");
+      const questions = (await questionsOf(db, id)).filter((q) => q.kind === "abierta");
+      // Solo las que respondió: una vacía vale 0 y no hace falta preguntarle a nadie.
+      const items = questions
+        .map((q) => ({ q, answer: attempt.answers[q.id] }))
+        .filter(
+          (x): x is { q: typeof x.q; answer: string } =>
+            typeof x.answer === "string" && x.answer.trim() !== "",
+        )
+        .map(({ q, answer }, i) => ({
+          id: `r${i + 1}`,
+          questionId: q.id,
+          prompt: q.prompt,
+          guide: q.guide,
+          maxPoints: q.points,
+          answer,
+        }));
+      if (items.length === 0) throw badRequest("Este examen no tiene respuestas abiertas para revisar");
+      const used = await usedToday(request.auth.userId, "quiz.ai_review");
+      if (used >= QUIZ_AI_REVIEWS_PER_DAY) {
+        throw new ApiError(
+          429,
+          "assistant_limit",
+          `Ya pediste ${QUIZ_AI_REVIEWS_PER_DAY} sugerencias hoy. Mañana puedes pedir más.`,
+        );
+      }
+      let graded: Awaited<ReturnType<typeof assistant.review>>;
+      try {
+        graded = await assistant.review({
+          subjectName: access.assignment.subjectName,
+          sectionLabel: access.assignment.sectionLabel,
+          language: access.assignment.subjectLanguage,
+          quizTitle: quiz.title,
+          items,
+        });
+      } catch (err) {
+        assistantFailure(request, err, "review");
+      }
+      await audit(db, request, {
+        action: "quiz.ai_review",
+        entityType: "class_quiz",
+        entityId: id,
+        data: { studentId, answers: items.length },
+      });
+      return {
+        suggestions: graded.flatMap((g) => {
+          const item = items.find((x) => x.id === g.id);
+          return item ? [{ questionId: item.questionId, points: g.points, comment: g.comment }] : [];
+        }),
+        remainingToday: Math.max(0, QUIZ_AI_REVIEWS_PER_DAY - used - 1),
+      };
+    },
+  );
+
   // ── Ver el examen ──
   app.get("/class-quizzes/:id", readers, async (request): Promise<ClassQuizDetailDto> => {
     const schoolId = tenantOf(request);
@@ -388,6 +620,7 @@ export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDe
     const questions = await questionsOf(db, id);
     const base = {
       subjectName: access.assignment.subjectName,
+      subjectLanguage: access.assignment.subjectLanguage,
       sectionLabel: access.assignment.sectionLabel,
       viewer: access.viewer,
       canEdit: access.canEdit,
@@ -397,7 +630,7 @@ export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDe
       return {
         ...base,
         quiz: await oneDto(quiz, access),
-        questions: questions.map((q) => questionDto(q, true)),
+        questions: questions.map((q) => questionDto(q, true, true)),
         attempts: roster.map((r) =>
           attemptDto(
             quiz,
@@ -409,6 +642,7 @@ export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDe
         ),
         mine: null,
         students: [],
+        assistant: access.canEdit ? await assistantStatus(request.auth.userId) : null,
       };
     }
     const studentId = studentFor(access, alumno);
@@ -425,6 +659,7 @@ export async function quizRoutes(app: FastifyInstance, { db, today }: AcademicDe
       students: roster
         .filter((r) => access.studentIds.includes(r.studentId))
         .map((r) => ({ id: r.studentId, name: `${r.firstNames} ${r.lastNames}` })),
+      assistant: null,
     };
   });
 

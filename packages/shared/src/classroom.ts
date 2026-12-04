@@ -1,5 +1,7 @@
 import { z } from "zod";
+import type { SubjectLanguage } from "./academic";
 import { LIBRARY_FILE_TYPES } from "./library";
+import type { QuizAssistantStatusDto } from "./quiz-assistant";
 
 /*
  * Aula virtual: cada clase (una materia en una sección, con su maestro) tiene su página, como en
@@ -477,10 +479,19 @@ export const quizQuestionInputSchema = z
       (v) => (typeof v === "string" ? Number(v) : v),
       z.number({ error: "Escribe el valor" }).positive({ error: "Debe valer más de 0" }).max(100),
     ),
+    /**
+     * En las abiertas: la respuesta que se espera o lo que debe incluir. Solo la ve el maestro y le
+     * sirve al asistente para sugerir la calificación.
+     */
+    guide: z.preprocess(
+      (v) => (v === undefined || v === null ? "" : v),
+      z.string().trim().max(2000, { error: "Máximo 2,000 caracteres" }),
+    ),
   })
   .transform((q) => ({
     ...q,
     options: q.kind === "opcion" ? q.options.filter((o) => o.length > 0) : [],
+    guide: q.kind === "abierta" ? q.guide : "",
   }))
   .refine((q) => q.kind !== "opcion" || q.options.length >= 2, {
     error: "Escribe al menos dos opciones",
@@ -533,6 +544,8 @@ export interface QuizQuestionDto {
   points: number;
   /** Solo para el maestro, o para el alumno cuando el examen ya cerró. */
   correct: number | boolean | null;
+  /** Respuesta esperada de una abierta: solo para el maestro. */
+  guide: string | null;
 }
 
 export interface ClassQuizDto {
@@ -594,6 +607,8 @@ export interface QuizAttemptDto {
 export interface ClassQuizDetailDto {
   quiz: ClassQuizDto;
   subjectName: string;
+  /** Idioma en que se imparte la materia (el asistente escribe las preguntas en ese idioma). */
+  subjectLanguage: SubjectLanguage;
   sectionLabel: string;
   viewer: ClassViewer;
   canEdit: boolean;
@@ -604,4 +619,6 @@ export interface ClassQuizDetailDto {
   /** Para el alumno o su familia. */
   mine: QuizAttemptDto | null;
   students: Array<{ id: string; name: string }>;
+  /** Para quien arma el examen: si hay asistente con IA y cuántos usos le quedan hoy. */
+  assistant: QuizAssistantStatusDto | null;
 }

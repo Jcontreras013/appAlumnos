@@ -1,5 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type Anthropic from "@anthropic-ai/sdk";
 import {
   type DaysValue,
   describeClassDays,
@@ -12,6 +11,8 @@ import {
   type Weekday,
 } from "@escolar/shared";
 import { z } from "zod";
+import { DRAFT_MESSAGES, PlanDraftError } from "./ai-assistant-errors";
+import { claudeJsonModel, parseJsonText, runWithFallback } from "./ai-models";
 
 /**
  * Asistente de planificación: arma un borrador de la planificación semanal con los campos de la
@@ -49,36 +50,7 @@ export interface PlanDrafter {
   draft(request: PlanDraftRequest): Promise<PlanContent>;
 }
 
-/** Por qué no salió un borrador, con el mensaje para el docente (y la causa, para los registros). */
-export class PlanDraftError extends Error {
-  constructor(
-    readonly reason: "refused" | "unavailable" | "incomplete",
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-  }
-}
-
-/**
- * El motivo de una falla con sus causas encadenadas: "fetch failed" solo no dice nada, el porqué
- * (p. ej. "getaddrinfo ENOTFOUND api.groq.com") viene en la causa de la causa.
- */
-export function causeChain(cause: unknown): unknown {
-  if (!(cause instanceof Error)) return cause;
-  const parts: string[] = [];
-  let current: unknown = cause;
-  for (let depth = 0; current instanceof Error && depth < 4; depth++) {
-    const code = (current as { code?: unknown }).code;
-    parts.push(
-      typeof code === "string" && !current.message.includes(code)
-        ? `${current.message} (${code})`
-        : current.message,
-    );
-    current = current.cause;
-  }
-  return parts.join(" ← ");
-}
+export { causeChain, DRAFT_MESSAGES, PlanDraftError } from "./ai-assistant-errors";
 
 /**
  * Varios proveedores en fila: si el primero falla porque está ocupado, llegó a su límite, está mal
@@ -89,46 +61,14 @@ export function causeChain(cause: unknown): unknown {
  */
 export function fallbackPlanDrafter(
   drafters: Array<{ name: string; drafter: PlanDrafter }>,
-  options: {
-    budgetMs?: number;
-    onFallback?: (from: string, to: string, err: unknown) => void;
-    now?: () => number;
-  } = {},
+  options: Parameters<typeof runWithFallback>[2] = {},
 ): PlanDrafter {
   const [first, ...rest] = drafters;
   if (!first) throw new Error("fallbackPlanDrafter necesita al menos un proveedor");
   if (rest.length === 0) return first.drafter;
-  const budgetMs = options.budgetMs ?? 30_000;
-  const now = options.now ?? Date.now;
-  return {
-    async draft(request) {
-      const started = now();
-      for (let i = 0; ; i++) {
-        const current = drafters[i] as (typeof drafters)[number];
-        try {
-          return await current.drafter.draft(request);
-        } catch (err) {
-          const next = drafters[i + 1];
-          const refused = err instanceof PlanDraftError && err.reason === "refused";
-          if (!next || refused || now() - started > budgetMs) throw err;
-          options.onFallback?.(current.name, next.name, err);
-        }
-      }
-    },
-  };
+  const items = drafters.map((d) => ({ name: d.name, value: d.drafter }));
+  return { draft: (request) => runWithFallback(items, (drafter) => drafter.draft(request), options) };
 }
-
-/** Lo que ve el docente cuando no sale el borrador (igual con cualquier proveedor). */
-export const DRAFT_MESSAGES = {
-  refused:
-    "El asistente no pudo preparar este borrador. Prueba con otra forma de escribir el tema o escríbela tú.",
-  incomplete: "El borrador salió incompleto. Intenta de nuevo.",
-  busy: "El asistente no responde en este momento. Intenta en unos minutos.",
-  limit: "El asistente llegó a su límite de uso por ahora. Intenta en unos minutos.",
-  misconfigured: "El asistente no está bien configurado en este servidor. Avisa al equipo de la plataforma.",
-} as const;
-
-const MODEL = "claude-opus-5-5";
 
 export const SYSTEM_PROMPT = `Eres un asistente de planificación didáctica para docentes de centros educativos de Honduras. Redactas el borrador de la planificación semanal de una clase, alineado con el Currículo Nacional Básico (CNB) de la Secretaría de Educación. El docente lo revisa, lo ajusta y lo entrega a la dirección.
 
@@ -233,25 +173,12 @@ export function planJsonSchema(fields: PlanField[], options: { closed?: boolean 
   return { type: "object", properties, required: fields.map((f) => f.key), ...closed };
 }
 
-/** Quita un cerco ```json … ``` si el modelo lo agregara (con respuesta JSON no debería). */
-const unfence = (text: string) =>
-  text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/```$/, "")
-    .trim();
-
 /**
  * Lee el borrador que un proveedor devolvió como texto JSON. Un campo puede quedar vacío (p. ej. sin
  * tarea esa semana), pero no la plantilla entera; si no se puede leer, sale como incompleto.
  */
 export function readDraftJson(text: string, request: PlanDraftRequest, provider: string): PlanContent {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(unfence(text));
-  } catch (err) {
-    throw new PlanDraftError("incomplete", DRAFT_MESSAGES.incomplete, { cause: err });
-  }
+  const parsed = parseJsonText(text, provider);
   const { content, errors } = parsePlanContent(request.fields, parsed);
   const filled = Object.values(content).some((v) =>
     typeof v === "string" ? v !== "" : Object.values(v ?? {}).some((day) => day !== ""),
@@ -275,43 +202,18 @@ export function onlyClassDays(fields: PlanField[], content: PlanContent, classDa
   return content;
 }
 
-export function claudePlanDrafter(client = new Anthropic({ timeout: 120_000, maxRetries: 1 })): PlanDrafter {
+export function claudePlanDrafter(client?: Anthropic): PlanDrafter {
+  const model = claudeJsonModel(client);
   return {
     async draft(request) {
-      const parse = () =>
-        client.beta.messages.parse({
-          model: MODEL,
-          max_tokens: 16000,
-          system: systemPromptFor(request.language),
-          // Si el modelo declina, el servidor reintenta con el modelo que corresponda.
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
-          output_config: { effort: "medium", format: betaZodOutputFormat(schemaFor(request.fields)) },
-          messages: [{ role: "user", content: draftPrompt(request) }],
-        });
-      let response: Awaited<ReturnType<typeof parse>>;
-      try {
-        response = await parse();
-      } catch (err) {
-        if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-          throw new PlanDraftError("unavailable", DRAFT_MESSAGES.misconfigured, { cause: err });
-        }
-        if (
-          err instanceof Anthropic.RateLimitError ||
-          err instanceof Anthropic.InternalServerError ||
-          err instanceof Anthropic.APIConnectionError
-        ) {
-          throw new PlanDraftError("unavailable", DRAFT_MESSAGES.busy, { cause: err });
-        }
-        throw err;
-      }
-      if (response.stop_reason === "refusal") {
-        throw new PlanDraftError("refused", DRAFT_MESSAGES.refused);
-      }
-      if (response.stop_reason === "max_tokens" || !response.parsed_output) {
-        throw new PlanDraftError("incomplete", DRAFT_MESSAGES.incomplete);
-      }
-      const { content } = parsePlanContent(request.fields, response.parsed_output);
+      const parsed = await model.json({
+        system: systemPromptFor(request.language),
+        prompt: draftPrompt(request),
+        name: "planificacion",
+        schema: (options) => planJsonSchema(request.fields, options),
+        zod: schemaFor(request.fields),
+      });
+      const { content } = parsePlanContent(request.fields, parsed);
       return onlyClassDays(request.fields, content, request.classDays);
     },
   };
