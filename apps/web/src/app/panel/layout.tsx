@@ -2,6 +2,7 @@ import { brandCssVariables, isRegionalRole, MESSAGING_ROLES, ROLE_LABELS, type R
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AnotherAccountButton } from "@/components/another-account";
 import { BiometricOffer } from "@/components/biometric-offer";
 import { BottomNav } from "@/components/bottom-nav";
 import { ChangePasswordForm } from "@/components/change-password-form";
@@ -15,6 +16,7 @@ import { OfflineAgent } from "@/components/offline";
 import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
 import { SidebarToggle } from "@/components/sidebar-toggle";
+import { NEW_TAB_SCRIPT, TabAccount } from "@/components/tab-account";
 import { Toaster } from "@/components/toaster";
 import { academic } from "@/lib/academic";
 import { APP_MARK, APP_NAME } from "@/lib/brand";
@@ -22,16 +24,21 @@ import { getSession } from "@/lib/dal";
 import { identity } from "@/lib/identity";
 import { currentLicense } from "@/lib/license";
 import { MODULES } from "@/lib/modules";
+import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { idleMinutes } from "@/lib/session-cookies";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { logoutAction, switchMembershipAction } from "./actions";
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
-  const [{ user, school, current, memberships, mfa, accessToken }, license, jar] = await Promise.all([
-    getSession(),
-    currentLicense(),
-    cookies(),
-  ]);
+  const [{ user, school, current, memberships, mfa, accessToken }, license, jar, account, open, nonce] =
+    await Promise.all([
+      getSession(),
+      currentLicense(),
+      cookies(),
+      currentAccount(),
+      openAccounts(),
+      scriptNonce(),
+    ]);
   // En la computadora la barra lateral se puede esconder (se recuerda en el navegador).
   const sidebarHidden = jar.get(SIDEBAR_COOKIE)?.value === "oculta";
   // Una copia vendida sin licencia válida no muestra el panel.
@@ -168,6 +175,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       {school?.brandColor && <style>{`:root{${brandCssVariables(school.brandColor)}}`}</style>}
       <OfflineAgent owner={current.id} />
       <Toaster />
+      {/* Cada pestaña con su propia sesión: una pestaña nueva con la dirección escrita va a la pantalla
+          de entrada (el script la esconde antes de pintarse). */}
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: texto fijo del propio código, con nonce. */}
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: NEW_TAB_SCRIPT }} />
+      <TabAccount rendered={account} open={open} />
       {/* Todos manejan datos de alumnos: la sesión se cierra si queda sin usar (también lo cuida el proxy). */}
       <IdleLogout minutes={idleMinutes()} />
       {/* La próxima pantalla de inicio de sesión saluda con el nombre y el escudo del colegio. */}
@@ -198,7 +210,10 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         <div className="border-t border-slate-200 px-4 py-4">
           <p className="truncate px-1 text-sm font-medium text-slate-900">{user.name}</p>
           <p className="mb-3 truncate px-1 text-xs text-slate-500">{ROLE_LABELS[user.role]}</p>
-          <LogoutButton action={logoutAction} block />
+          <div className="space-y-2">
+            <LogoutButton action={logoutAction} block />
+            {!gated && <AnotherAccountButton block />}
+          </div>
         </div>
       </aside>
 
@@ -236,6 +251,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                       Mi cuenta
                     </Link>
                     <LogoutButton action={logoutAction} />
+                    <AnotherAccountButton />
                   </>
                 }
               />
