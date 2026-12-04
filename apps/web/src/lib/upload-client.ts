@@ -3,6 +3,8 @@
  * guardarlo en memoria), con el avance para la barra. Si la sesión venció mientras se elegía el
  * archivo, la renueva y lo intenta otra vez.
  */
+import { accountHeaders } from "./tab-account";
+
 export interface UploadResult {
   status: number;
   body: unknown;
@@ -14,6 +16,7 @@ function send(url: string, file: File, contentType: string, onProgress: (f: numb
     xhr.open("POST", url);
     xhr.setRequestHeader("content-type", contentType);
     xhr.setRequestHeader("x-file-name", encodeURIComponent(file.name));
+    for (const [name, value] of Object.entries(accountHeaders())) xhr.setRequestHeader(name, value);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) onProgress(e.loaded / e.total);
     };

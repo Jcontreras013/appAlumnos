@@ -17,7 +17,7 @@ import type { FormState } from "@/lib/form-state";
 import { formValues, fromServiceError, fromZodError, runFormAction } from "@/lib/forms";
 import { identity } from "@/lib/identity";
 import { qrPath } from "@/lib/qr";
-import { clearSessionCookies, setSessionCookies } from "@/lib/session";
+import { clearSessionCookies, freeAccount, setSessionCookies } from "@/lib/session";
 import { REFRESH_COOKIE } from "@/lib/session-cookies";
 
 export async function logoutAction() {
@@ -36,6 +36,15 @@ export async function idleLogoutAction() {
   if (refreshToken) await identity.logout(refreshToken).catch(() => {});
   await clearSessionCookies();
   redirect("/login?inactiva=1");
+}
+
+/**
+ * «Abrir otra cuenta»: un lugar libre en este navegador para entrar con otro usuario en una pestaña
+ * nueva sin cerrar esta (null si ya hay demasiadas cuentas abiertas).
+ */
+export async function openAnotherAccountAction(): Promise<number | null> {
+  await getSession();
+  return freeAccount();
 }
 
 /** Cambiar de centro (o de rol) sin volver a escribir la contraseña. */

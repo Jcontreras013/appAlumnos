@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Icon, type IconName } from "@/components/icons";
 import { ClearOfflinePages } from "@/components/offline";
+import { TabAccount } from "@/components/tab-account";
 import { APP_MARK, APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { currentAccount } from "@/lib/session";
 import { LastSchoolBadge } from "./last-school";
 import { LoginForm } from "./login-form";
 
@@ -27,13 +29,15 @@ const FUNCIONES: Array<{ icon: IconName; title: string; text: string }> = [
 ];
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const { expirada, inactiva } = await searchParams;
+  const [{ expirada, inactiva }, account] = await Promise.all([searchParams, currentAccount()]);
   const hola = saludo();
 
   return (
     <main className="min-h-dvh bg-slate-50 lg:grid lg:grid-cols-[1.05fr_1fr] lg:bg-white">
-      {/* En un dispositivo compartido, las páginas guardadas del maestro anterior no quedan a la vista. */}
-      <ClearOfflinePages />
+      <TabAccount rendered={account} />
+      {/* En un dispositivo compartido, las páginas guardadas del maestro anterior no quedan a la vista
+          (no al abrir otra cuenta: la de las otras pestañas sigue en uso). */}
+      {account === 0 && <ClearOfflinePages />}
 
       {/* Computadora: panel de la marca con lo que hace CONECTA. */}
       <section className="relative hidden overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-12 text-white lg:flex lg:flex-col lg:justify-between">
@@ -76,6 +80,12 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <p className="hidden text-sm font-medium text-brand-700 lg:block">{hola} 👋</p>
           <h2 className="text-2xl font-semibold text-slate-900 lg:mt-1">Iniciar sesión</h2>
           <p className="mb-6 mt-1 text-sm text-slate-500">Entra con el usuario que te dio tu centro.</p>
+          {account !== 0 && (
+            <p className="mb-4 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900">
+              Esta pestaña es para <strong>otra cuenta</strong>. Las demás pestañas siguen abiertas con su
+              propia sesión.
+            </p>
+          )}
           <LastSchoolBadge />
           <LoginForm expired={expirada === "1"} idle={inactiva === "1"} />
           <p className="mt-8 text-center text-xs text-slate-400">

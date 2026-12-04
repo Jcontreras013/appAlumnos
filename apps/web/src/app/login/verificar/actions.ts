@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/form-state";
 import { fromServiceError } from "@/lib/forms";
 import { identity } from "@/lib/identity";
-import { setSessionCookies } from "@/lib/session";
+import { clearMfaChallenge, setSessionCookies } from "@/lib/session";
 import { MFA_COOKIE } from "@/lib/session-cookies";
 
 /** Segundo paso: el código de la app (o uno de recuperación) abre la sesión. */
@@ -19,7 +19,7 @@ export async function verifyMfaAction(_prev: FormState, formData: FormData): Pro
   try {
     const session = await identity.loginMfa(parsed.data.challenge, parsed.data.code);
     await setSessionCookies(session);
-    jar.delete({ name: MFA_COOKIE, path: "/login" });
+    await clearMfaChallenge();
   } catch (err) {
     return fromServiceError(err);
   }

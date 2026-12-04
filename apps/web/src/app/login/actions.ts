@@ -1,13 +1,11 @@
 "use server";
 
 import { isMfaChallenge, loginInputSchema } from "@escolar/shared";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/lib/form-state";
 import { formValues, fromServiceError, fromZodError } from "@/lib/forms";
 import { identity } from "@/lib/identity";
-import { setSessionCookies } from "@/lib/session";
-import { cookieOptions, MFA_COOKIE } from "@/lib/session-cookies";
+import { setMfaChallenge, setSessionCookies } from "@/lib/session";
 
 export async function loginAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const values = formValues(formData, ["email"]);
@@ -22,7 +20,7 @@ export async function loginAction(_prev: FormState, formData: FormData): Promise
     const result = await identity.login(parsed.data.email, parsed.data.password);
     if (isMfaChallenge(result)) {
       // La contraseña estuvo bien; falta el código de la app (segundo paso).
-      (await cookies()).set(MFA_COOKIE, result.challenge, { ...cookieOptions(5 * 60), path: "/login" });
+      await setMfaChallenge(result.challenge);
       needsCode = true;
     } else {
       await setSessionCookies(result);
