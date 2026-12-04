@@ -204,6 +204,20 @@
       "when": 1796243354447,
       "tag": "0028_traslados_completos",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796400846318,
+      "tag": "0029_examenes_con_ia",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796401896603,
+      "tag": "0030_pagos_por_deposito",
+      "breakpoints": true
     }
   ]
 }

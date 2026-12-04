@@ -13,6 +13,7 @@ import { type Db, ping } from "./db/client";
 import type { AcademicDeps } from "./deps";
 import type { IdentityClient } from "./lib/identity-client";
 import type { PlanDrafter } from "./lib/plan-assistant";
+import type { QuizAssistant } from "./lib/quiz-assistant";
 import { announcementRoutes } from "./routes/announcements";
 import { auditLogRoutes } from "./routes/audit-log";
 import { calendarRoutes } from "./routes/calendar";
@@ -52,6 +53,8 @@ export interface BuildAppOptions {
   logger?: FastifyServerOptions["logger"];
   /** Asistente de planificación (en producción, Claude). Sin él, el asistente aparece como no disponible. */
   planDrafter?: PlanDrafter | null;
+  /** Asistente de exámenes (mismos proveedores que el de planificación). */
+  quizAssistant?: QuizAssistant | null;
   /** Archivos de la biblioteca; por defecto, la carpeta .biblioteca (desarrollo). */
   files?: FileStore;
   /** Llave para cifrar las llaves secretas de la pasarela (PAYMENTS_ENCRYPTION_KEY). */
@@ -75,6 +78,7 @@ export async function buildApp(options: BuildAppOptions) {
     identity: options.identity,
     today: options.today ?? (() => todayInHonduras()),
     planDrafter: options.planDrafter ?? null,
+    quizAssistant: options.quizAssistant ?? null,
     files: options.files ?? localFileStore(defaultFilesDir(".biblioteca")),
     paymentsKey: options.paymentsKey ?? null,
   };

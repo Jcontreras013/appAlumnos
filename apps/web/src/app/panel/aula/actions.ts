@@ -6,7 +6,10 @@ import {
   classQuizInputSchema,
   classSettingsInputSchema,
   classTaskInputSchema,
+  type QuizAiQuestionDto,
+  type QuizAiSuggestionDto,
   type QuizAttemptDto,
+  quizAiQuestionsInputSchema,
   quizQuestionInputSchema,
   taskGradeInputSchema,
   taskSubmissionInputSchema,
@@ -274,6 +277,7 @@ export async function saveQuestionAction(_prev: FormState, formData: FormData): 
     "prompt",
     "points",
     "correct",
+    "guide",
     ...Array.from({ length: 8 }, (_, i) => `option${i}`),
   ]);
   const kind = values.kind;
@@ -299,6 +303,7 @@ export async function saveQuestionAction(_prev: FormState, formData: FormData): 
     kind,
     prompt: values.prompt,
     points: values.points,
+    guide: values.guide,
     options,
     correct:
       kind === "opcion" ? (typeof correct === "number" && raw[correct] ? correctIndex : null) : correct,
@@ -313,6 +318,82 @@ export async function saveQuestionAction(_prev: FormState, formData: FormData): 
   revalidatePath(quizPath(assignmentId, quizId));
   refresh(assignmentId);
   return { ok: true, message: questionId ? "Pregunta guardada." : "Pregunta agregada." };
+}
+
+export interface AiQuestionsState extends FormState {
+  /** Las preguntas que propuso el asistente (todavía no están en el examen). */
+  questions?: QuizAiQuestionDto[];
+  /** Cambia con cada pedido, para volver a marcar todas las nuevas. */
+  stamp?: number;
+  remainingToday?: number;
+}
+
+/** Pide preguntas al asistente. No guarda nada: el maestro elige cuáles agregar. */
+export async function aiQuestionsAction(
+  quizId: string,
+  _prev: AiQuestionsState,
+  formData: FormData,
+): Promise<AiQuestionsState> {
+  const { accessToken } = await editor();
+  const values = formValues(formData, [
+    "topic",
+    "notes",
+    "opcion",
+    "vf",
+    "abierta",
+    "closedPoints",
+    "openPoints",
+  ]);
+  const parsed = quizAiQuestionsInputSchema.safeParse(values);
+  if (!parsed.success) return { ...fromZodError(parsed.error), values };
+  try {
+    const { questions, remainingToday } = await academic.aiQuizQuestions(
+      accessToken,
+      z.uuid().parse(quizId),
+      parsed.data,
+    );
+    return { ok: true, questions, remainingToday, stamp: Date.now(), values };
+  } catch (err) {
+    return { ...fromServiceError(err), values };
+  }
+}
+
+/** Agrega al examen las preguntas propuestas que el maestro eligió. */
+export async function addAiQuestionsAction(
+  assignmentId: string,
+  quizId: string,
+  questions: QuizAiQuestionDto[],
+): Promise<FormState> {
+  const { accessToken } = await editor();
+  const parsed = z.array(quizQuestionInputSchema).safeParse(questions);
+  if (!parsed.success) return { error: "Alguna pregunta quedó incompleta. Pide otras o agrégalas a mano." };
+  try {
+    await academic.addQuizQuestions(accessToken, z.uuid().parse(quizId), parsed.data);
+  } catch (err) {
+    return fromServiceError(err);
+  }
+  revalidatePath(quizPath(z.uuid().parse(assignmentId), quizId));
+  refresh(assignmentId);
+  const n = questions.length;
+  return { ok: true, message: n === 1 ? "Pregunta agregada." : `${n} preguntas agregadas.` };
+}
+
+/** Sugerencias del asistente para las respuestas abiertas de un alumno (no guarda nada). */
+export async function aiReviewAction(
+  quizId: string,
+  studentId: string,
+): Promise<{ ok: boolean; error?: string; suggestions?: QuizAiSuggestionDto[]; remainingToday?: number }> {
+  const { accessToken } = await editor();
+  try {
+    const result = await academic.aiReviewQuiz(
+      accessToken,
+      z.uuid().parse(quizId),
+      z.uuid().parse(studentId),
+    );
+    return { ok: true, ...result };
+  } catch (err) {
+    return { ok: false, error: fromServiceError(err).error };
+  }
 }
 
 export async function deleteQuestionAction(formData: FormData): Promise<void> {

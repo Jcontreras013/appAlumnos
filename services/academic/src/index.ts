@@ -3,10 +3,12 @@ import { buildApp } from "./app";
 import type { PlanAssistantConfig } from "./config";
 import { loadConfig } from "./config";
 import { createDb, runMigrations } from "./db/client";
+import { claudeJsonModel, geminiJsonModel, groqJsonModel, type JsonModel } from "./lib/ai-models";
 import { httpIdentityClient } from "./lib/identity-client";
 import { causeChain, claudePlanDrafter, fallbackPlanDrafter, type PlanDrafter } from "./lib/plan-assistant";
 import { geminiPlanDrafter } from "./lib/plan-assistant-gemini";
 import { groqPlanDrafter } from "./lib/plan-assistant-groq";
+import { jsonQuizAssistant, type QuizAssistant } from "./lib/quiz-assistant";
 
 const config = loadConfig();
 
@@ -34,6 +36,25 @@ const planDrafter: PlanDrafter | null = !assistant
           ),
       },
     );
+// El de exámenes usa los mismos proveedores, en el mismo orden.
+const modelFor = (settings: PlanAssistantConfig): JsonModel =>
+  settings.provider === "gemini"
+    ? geminiJsonModel({ apiKey: settings.apiKey, model: settings.model })
+    : settings.provider === "groq"
+      ? groqJsonModel({ apiKey: settings.apiKey, model: settings.model })
+      : claudeJsonModel();
+const quizAssistant: QuizAssistant | null = !assistant
+  ? null
+  : jsonQuizAssistant(
+      [assistant, ...config.planAssistantBackups].map((s) => ({ name: s.provider, model: modelFor(s) })),
+      {
+        onFallback: (from, to, err) =>
+          app.log.warn(
+            { from, to, detail: causeChain(err instanceof Error ? (err.cause ?? err) : err) },
+            "El asistente de exámenes principal falló; se usa el de respaldo",
+          ),
+      },
+    );
 const files =
   config.files.kind === "s3"
     ? s3FileStore(config.files.bucket)
@@ -44,6 +65,7 @@ const app = await buildApp({
   identity: httpIdentityClient(config.identityUrl),
   identityUrl: config.identityUrl,
   planDrafter,
+  quizAssistant,
   paymentsKey: config.paymentsKey,
 });
 if (assistant) {

@@ -63,6 +63,7 @@ import type {
   OfficePaymentInput,
   OnlinePaymentStartDto,
   PaymentDto,
+  PaymentReportInput,
   PaymentSettingsDto,
   PaymentSettingsInput,
   PeriodsInput,
@@ -78,10 +79,15 @@ import type {
   PortalAccessInput,
   PromotionInput,
   PromotionSummaryDto,
+  QuizAiQuestionsDto,
+  QuizAiQuestionsInput,
+  QuizAiReviewDto,
   QuizAnswersInput,
   QuizAttemptDto,
   QuizQuestionDto,
   QuizQuestionInput,
+  ReceivedQuery,
+  ReceivedReportDto,
   RecoveriesInput,
   RegionalExportDto,
   RegionalOverviewDto,
@@ -463,6 +469,19 @@ export const academic = {
     call<QuizQuestionDto>(`/class-quizzes/${quizId}/questions`, { method: "POST", token, body: input }),
   updateQuizQuestion: (token: string, questionId: string, input: QuizQuestionInput) =>
     call<QuizQuestionDto>(`/quiz-questions/${questionId}`, { method: "PUT", token, body: input }),
+  addQuizQuestions: (token: string, quizId: string, questions: QuizQuestionInput[]) =>
+    call<QuizQuestionDto[]>(`/class-quizzes/${quizId}/questions/bulk`, {
+      method: "POST",
+      token,
+      body: { questions },
+    }),
+  aiQuizQuestions: (token: string, quizId: string, input: QuizAiQuestionsInput) =>
+    call<QuizAiQuestionsDto>(`/class-quizzes/${quizId}/ai/questions`, { method: "POST", token, body: input }),
+  aiReviewQuiz: (token: string, quizId: string, studentId: string) =>
+    call<QuizAiReviewDto>(`/class-quizzes/${quizId}/attempts/${studentId}/ai-review`, {
+      method: "POST",
+      token,
+    }),
   deleteQuizQuestion: (token: string, questionId: string) =>
     call<void>(`/quiz-questions/${questionId}`, { method: "DELETE", token }),
   quiz: (token: string, quizId: string, alumno?: string) =>
@@ -534,6 +553,29 @@ export const academic = {
   paymentSettings: (token: string) => call<PaymentSettingsDto>("/payment-settings", { token }),
   savePaymentSettings: (token: string, input: PaymentSettingsInput) =>
     call<PaymentSettingsDto>("/payment-settings", { method: "PUT", token, body: input }),
+  saveBankInfo: (token: string, bankInfo: string) =>
+    call<PaymentSettingsDto>("/payment-settings/bank-info", { method: "PUT", token, body: { bankInfo } }),
+  // Avisos de pago por depósito o transferencia
+  reportChildPayment: (token: string, studentId: string, input: PaymentReportInput) =>
+    call<PaymentDto>(`/family/children/${studentId}/report`, { method: "POST", token, body: input }),
+  reportMyPayment: (token: string, input: PaymentReportInput) =>
+    call<PaymentDto>("/student/me/report", { method: "POST", token, body: input }),
+  withdrawReport: (token: string, id: string) =>
+    call<void>(`/payments/${id}/withdraw`, { method: "POST", token }),
+  reportedPayments: (token: string) => call<PaymentDto[]>("/payments/reported", { token }),
+  confirmReport: (token: string, id: string) =>
+    call<PaymentDto>(`/payments/${id}/confirm`, { method: "POST", token }),
+  rejectReport: (token: string, id: string, reason: string) =>
+    call<PaymentDto>(`/payments/${id}/reject`, { method: "POST", token, body: { reason } }),
+  receivedPayments: (token: string, query: ReceivedQuery) =>
+    call<ReceivedReportDto>(
+      `/payments/received?${new URLSearchParams({
+        from: query.from,
+        to: query.to,
+        ...(query.method ? { method: query.method } : {}),
+      })}`,
+      { token },
+    ),
   // Solicitudes de la secretaría que confirma la dirección
   createChangeRequest: (token: string, kind: ChangeRequestKind, payload: Record<string, unknown>) =>
     call<ChangeRequestDto>("/change-requests", { method: "POST", token, body: { kind, payload } }),

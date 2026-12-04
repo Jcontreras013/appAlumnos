@@ -4,10 +4,11 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { Fold, FoldTag } from "@/components/fold";
 import { Kpi } from "@/components/kpi";
+import { FilterBar, FilterEmpty, FilterFold, FilterRow, FilterScope } from "@/components/quick-filter";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { cancelFeeAction } from "./actions";
-import { FeeForm } from "./forms";
+import { FeeForm, ReviewReportForms } from "./forms";
 
 export const metadata: Metadata = { title: "Pagos" };
 
@@ -16,12 +17,13 @@ export default async function PaymentsPage() {
   const session = await requireRole("admin", "secretaria");
   const token = session.accessToken;
   const director = session.user.role === "admin";
-  const [balances, fees, recent, grades, sections] = await Promise.all([
+  const [balances, fees, recent, grades, sections, reported] = await Promise.all([
     academic.balances(token),
     academic.fees(token),
     academic.recentPayments(token),
     academic.listGrades(token),
     academic.listSections(token),
+    academic.reportedPayments(token),
   ]);
   const pending = balances.reduce((sum, b) => sum + b.pendingCents, 0);
   const overdue = balances.reduce((sum, b) => sum + b.overdueCents, 0);
@@ -51,14 +53,19 @@ export default async function PaymentsPage() {
             Cobros a las familias, quién debe y los pagos recibidos (en la oficina o con tarjeta).
           </p>
         </div>
-        {director && (
-          <Link href="/panel/pagos/configuracion" className="btn-secondary">
-            Pago con tarjeta (Tilopay)
+        <div className="flex flex-wrap gap-2">
+          <Link href="/panel/pagos/recibidos" className="btn-secondary">
+            Reporte de lo recibido
           </Link>
-        )}
+          {director && (
+            <Link href="/panel/pagos/configuracion" className="btn-secondary">
+              Configurar pagos
+            </Link>
+          )}
+        </div>
       </div>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
           label="Por cobrar"
           value={formatLempiras(pending)}
@@ -71,7 +78,72 @@ export default async function PaymentsPage() {
           hint="ya pasó la fecha"
         />
         <Kpi label="Recibido este mes" value={formatLempiras(collected)} hint="pagos confirmados" />
+        <Kpi
+          label="Por confirmar"
+          value={String(reported.length)}
+          tone={reported.length > 0 ? "alert" : "ok"}
+          hint="avisos de depósito o transferencia"
+        />
       </section>
+
+      {reported.length > 0 && (
+        <section className="space-y-3" id="por-confirmar">
+          <div>
+            <h2 className="font-semibold text-slate-900">Pagos por confirmar</h2>
+            <p className="text-sm text-slate-500">
+              Familias que avisaron que depositaron o transfirieron. Búscalo en el estado de cuenta del banco
+              (banco, fecha, referencia y monto) y confírmalo: se numera el recibo y el cobro queda pagado.
+            </p>
+          </div>
+          <ul className="grid gap-3 lg:grid-cols-2">
+            {reported.map((r) => (
+              <li key={r.id} className="card space-y-2 p-4 text-sm">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <Link
+                    href={`/panel/pagos/alumno/${r.studentId}`}
+                    className="font-semibold text-slate-900 hover:underline"
+                  >
+                    {r.studentName}
+                  </Link>
+                  <span className="text-base font-semibold tabular-nums">
+                    {formatLempiras(r.amountCents)}
+                  </span>
+                </div>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+                  <dt className="text-slate-500">Cómo</dt>
+                  <dd>
+                    {PAYMENT_METHOD_LABELS[r.method]} · {r.bank}
+                  </dd>
+                  <dt className="text-slate-500">Referencia</dt>
+                  <dd className="font-mono">{r.reference}</dd>
+                  <dt className="text-slate-500">Fecha</dt>
+                  <dd>{r.paidOn ? formatDay(r.paidOn) : "—"}</dd>
+                  <dt className="text-slate-500">Cubre</dt>
+                  <dd>{r.items.map((i) => i.name).join(", ")}</dd>
+                  <dt className="text-slate-500">Avisó</dt>
+                  <dd>
+                    {r.byName}
+                    {r.sectionLabel && ` · ${r.sectionLabel}`}
+                  </dd>
+                </dl>
+                {r.hasProof ? (
+                  <a
+                    href={`/panel/pagos/comprobante/${r.id}`}
+                    target="_blank"
+                    rel="noopener"
+                    className="inline-block text-xs font-semibold text-brand-700 hover:underline"
+                  >
+                    Ver comprobante ↗
+                  </a>
+                ) : (
+                  <p className="text-xs text-amber-700">No subió comprobante.</p>
+                )}
+                <ReviewReportForms id={r.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-3">
@@ -79,42 +151,53 @@ export default async function PaymentsPage() {
           {groups.length === 0 ? (
             <p className="card p-6 text-center text-sm text-slate-500">Nadie tiene cobros pendientes.</p>
           ) : (
-            groups.map(([label, list]) => {
-              const late = list.filter((b) => b.overdueCents > 0).length;
-              return (
-                <Fold
-                  key={label}
-                  title={label}
-                  summary={
-                    <>
-                      <FoldTag>{formatLempiras(list.reduce((s, b) => s + b.pendingCents, 0))}</FoldTag>
-                      {late > 0 && <FoldTag tone="alert">{late} con saldo vencido</FoldTag>}
-                    </>
-                  }
-                >
-                  <ul className="divide-y divide-slate-100">
-                    {list.map((b) => (
-                      <li key={b.studentId}>
-                        <Link
-                          href={`/panel/pagos/alumno/${b.studentId}`}
-                          className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-slate-50"
-                        >
-                          <span className="font-medium text-slate-900">{b.studentName}</span>
-                          <span className="text-right tabular-nums">
-                            {formatLempiras(b.pendingCents)}
-                            {b.overdueCents > 0 && (
-                              <span className="block text-xs text-amber-700">
-                                vencido {formatLempiras(b.overdueCents)}
-                              </span>
-                            )}
+            <FilterScope items={balances.map((b) => ({ text: b.studentName }))}>
+              <div className="card overflow-hidden">
+                <div className="p-3">
+                  <FilterBar placeholder="Buscar alumno para registrar su pago" />
+                </div>
+                {groups.map(([label, list]) => {
+                  const late = list.filter((b) => b.overdueCents > 0).length;
+                  return (
+                    <FilterFold
+                      key={label}
+                      title={
+                        <span>
+                          {label}{" "}
+                          <span className="font-normal text-slate-500">
+                            · {formatLempiras(list.reduce((s, b) => s + b.pendingCents, 0))}
+                            {late > 0 && ` · ${late} con saldo vencido`}
                           </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </Fold>
-              );
-            })
+                        </span>
+                      }
+                      items={list.map((b) => ({ text: b.studentName }))}
+                    >
+                      <ul className="divide-y divide-slate-100">
+                        {list.map((b) => (
+                          <FilterRow key={b.studentId} as="li" text={b.studentName}>
+                            <Link
+                              href={`/panel/pagos/alumno/${b.studentId}`}
+                              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-slate-50"
+                            >
+                              <span className="font-medium text-slate-900">{b.studentName}</span>
+                              <span className="text-right tabular-nums">
+                                {formatLempiras(b.pendingCents)}
+                                {b.overdueCents > 0 && (
+                                  <span className="block text-xs text-amber-700">
+                                    vencido {formatLempiras(b.overdueCents)}
+                                  </span>
+                                )}
+                              </span>
+                            </Link>
+                          </FilterRow>
+                        ))}
+                      </ul>
+                    </FilterFold>
+                  );
+                })}
+                <FilterEmpty message="Ningún alumno con saldo coincide." />
+              </div>
+            </FilterScope>
           )}
 
           <h2 className="pt-4 font-semibold text-slate-900">Cobros</h2>
@@ -175,7 +258,10 @@ export default async function PaymentsPage() {
                           Recibo {p.receiptNumber} · {p.studentName}
                         </span>
                         <span className="text-xs text-slate-500">
-                          {PAYMENT_METHOD_LABELS[p.method]} · {p.byName}
+                          {PAYMENT_METHOD_LABELS[p.method]}
+                          {p.bank && ` · ${p.bank}`}
+                          {p.reference && !p.reference.startsWith("PAGO") && ` · Ref. ${p.reference}`} ·{" "}
+                          {p.reviewedByName ? `avisó ${p.byName}, confirmó ${p.reviewedByName}` : p.byName}
                           {p.status === "anulado" && " · ANULADO"}
                         </span>
                         {p.reference?.startsWith("PAGO DOBLE") && p.status !== "anulado" && (

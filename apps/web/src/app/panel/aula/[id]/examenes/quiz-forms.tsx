@@ -6,15 +6,17 @@ import {
   QUESTION_KIND_LABELS,
   QUESTION_KINDS,
   type QuestionKind,
+  type QuizAssistantStatusDto,
   type QuizAttemptDto,
   type QuizQuestionDto,
 } from "@escolar/shared";
 import { useRouter } from "next/navigation";
-import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
 import { Field, FormAlert, SelectField, TextAreaField } from "@/components/form-controls";
 import type { FormState } from "@/lib/form-state";
 import {
+  aiReviewAction,
   publishQuizAction,
   reviewQuizAction,
   saveQuestionAction,
@@ -323,9 +325,20 @@ export function QuestionForm({
         </fieldset>
       )}
       {kind === "abierta" && (
-        <p className="text-xs text-slate-500">
-          El alumno escribe su respuesta; tú le pones los puntos al revisar.
-        </p>
+        <>
+          <TextAreaField
+            idPrefix={id}
+            name="guide"
+            label="Respuesta esperada (opcional, solo la ves tú)"
+            rows={2}
+            placeholder="Lo que debe incluir una buena respuesta. Te sirve al revisar y al asistente para sugerir la nota."
+            defaultValue={v?.guide ?? question?.guide ?? ""}
+            state={state}
+          />
+          <p className="text-xs text-slate-500">
+            El alumno escribe su respuesta; tú le pones los puntos al revisar.
+          </p>
+        </>
       )}
       <Submit pending="Guardando…">{question ? "Guardar pregunta" : "Agregar pregunta"}</Submit>
     </form>
@@ -354,20 +367,82 @@ export function ReviewForm({
   quizId,
   attempt,
   questions,
+  assistant,
 }: {
   assignmentId: string;
   quizId: string;
   attempt: QuizAttemptDto;
   questions: QuizQuestionDto[];
+  /** Asistente con IA para sugerir la calificación de las abiertas (null: no hay). */
+  assistant: QuizAssistantStatusDto | null;
 }) {
   const id = useId();
+  const form = useRef<HTMLFormElement>(null);
   const [state, action] = useActionState<FormState, FormData>(reviewQuizAction, {});
+  const [suggesting, startSuggesting] = useTransition();
+  const [suggested, setSuggested] = useState<Set<string>>(new Set());
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [left, setLeft] = useState(assistant?.reviewsLeftToday ?? 0);
+  const answeredOpen = questions.filter((q) => {
+    const a = attempt.answers.find((x) => x.questionId === q.id)?.answer;
+    return q.kind === "abierta" && typeof a === "string" && a.trim() !== "";
+  });
+
+  /** Llena los puntos y comentarios con lo que sugiere el asistente; no se guarda hasta que el maestro guarde. */
+  function suggest() {
+    setAiError(null);
+    startSuggesting(async () => {
+      const res = await aiReviewAction(quizId, attempt.studentId);
+      if (!res.ok || !res.suggestions) {
+        setAiError(res.error ?? "El asistente no respondió. Intenta de nuevo.");
+        return;
+      }
+      const fields = form.current?.elements;
+      for (const s of res.suggestions) {
+        const points = fields?.namedItem(`q-${s.questionId}`);
+        const comment = fields?.namedItem(`c-${s.questionId}`);
+        if (points instanceof HTMLInputElement) points.value = String(s.points);
+        if (comment instanceof HTMLTextAreaElement && s.comment) comment.value = s.comment;
+      }
+      setSuggested(new Set(res.suggestions.map((s) => s.questionId)));
+      setLeft(res.remainingToday ?? 0);
+    });
+  }
+
   return (
-    <form action={action} className="space-y-3 rounded-xl border border-brand-100 bg-brand-50/40 p-3">
+    <form
+      ref={form}
+      action={action}
+      className="space-y-3 rounded-xl border border-brand-100 bg-brand-50/40 p-3"
+    >
       <input type="hidden" name="assignmentId" value={assignmentId} />
       <input type="hidden" name="quizId" value={quizId} />
       <input type="hidden" name="studentId" value={attempt.studentId} />
-      <p className="text-sm font-semibold text-slate-800">Revisión y comentarios para el alumno</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-800">Revisión y comentarios para el alumno</p>
+        {assistant?.enabled && answeredOpen.length > 0 && (
+          <button
+            type="button"
+            className="btn-secondary px-3 py-1.5 text-sm"
+            disabled={suggesting || left === 0}
+            onClick={suggest}
+            title={left === 0 ? "Ya usaste las sugerencias de hoy" : undefined}
+          >
+            {suggesting ? "Revisando…" : "✨ Sugerir calificación con IA"}
+          </button>
+        )}
+      </div>
+      {aiError && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {aiError}
+        </p>
+      )}
+      {suggested.size > 0 && (
+        <p className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          El asistente llenó los puntos y comentarios de las respuestas abiertas. Revísalos y cámbialos si
+          hace falta: la nota la decides tú y no se guarda hasta que pulses «Guardar revisión».
+        </p>
+      )}
       <FormAlert state={state} />
       {questions.map((q, i) => {
         const answer = attempt.answers.find((a) => a.questionId === q.id);
@@ -381,8 +456,18 @@ export function ReviewForm({
                 <p className="whitespace-pre-wrap rounded bg-slate-50 px-2 py-1 text-sm text-slate-800">
                   {typeof answer?.answer === "string" && answer.answer ? answer.answer : "(en blanco)"}
                 </p>
+                {q.guide && (
+                  <p className="text-xs text-slate-500">
+                    <span className="font-semibold">Respuesta esperada:</span> {q.guide}
+                  </p>
+                )}
                 <label htmlFor={`${id}-${q.id}`} className="label">
                   Puntos (de {q.points})
+                  {suggested.has(q.id) && (
+                    <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">
+                      sugerido por IA
+                    </span>
+                  )}
                 </label>
                 <input
                   id={`${id}-${q.id}`}

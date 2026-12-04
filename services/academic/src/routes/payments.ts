@@ -3,6 +3,7 @@ import {
   ApiError,
   badRequest,
   conflict,
+  contentDispositionFor,
   forbidden,
   notFound,
   parseOrThrow,
@@ -11,10 +12,12 @@ import {
 } from "@escolar/service-kit";
 import {
   type BalanceRowDto,
+  bankInfoInputSchema,
   type ChargeDto,
   type FeeDto,
   type FeeScope,
   feeInputSchema,
+  isBankMethod,
   type OnlinePaymentStartDto,
   officePaymentInputSchema,
   onlinePaymentInputSchema,
@@ -22,7 +25,11 @@ import {
   type PaymentMethod,
   type PaymentSettingsDto,
   type PaymentStatus,
+  paymentReportInputSchema,
   paymentSettingsInputSchema,
+  type ReceivedReportDto,
+  receivedQuerySchema,
+  rejectPaymentSchema,
   type StudentAccountDto,
   voidPaymentSchema,
 } from "@escolar/shared";
@@ -49,6 +56,7 @@ import { childrenOf, studentOf } from "../lib/family";
 import { findCurrentYear, sectionLabel } from "../lib/queries";
 import { openSecret, sealSecret } from "../lib/secret-box";
 import { consultOrder, createPaymentLink, type TilopayAccount, TilopayError } from "../lib/tilopay";
+import { storeUpload } from "../lib/uploads";
 
 const idParams = z.object({ id: z.uuid() });
 const schoolParams = z.object({ schoolId: z.uuid() });
@@ -66,13 +74,21 @@ const completeSchema = z.object({
 const todayIso = (today: () => string) => today();
 /** Minutos que un pago con tarjeta abierto «aparta» sus cobros (la persona está en la página de pago). */
 const ONLINE_HOLD_MINUTES = 30;
+/** Foto o PDF del comprobante de un depósito. */
+const PROOF_MAX_BYTES = 10 * 1024 * 1024;
+/** Días que la familia sigue viendo un aviso rechazado (con su motivo). */
+const REJECTED_VISIBLE_DAYS = 60;
+/** Máximo de pagos en el reporte de lo recibido (más que eso: un rango más corto). */
+const RECEIVED_MAX = 3000;
+/** Número de referencia sin espacios, guiones ni mayúsculas/minúsculas, para hallar repetidos. */
+const referenceKey = (reference: string) => reference.toUpperCase().replace(/[^0-9A-Z]/g, "");
 
 /**
  * Pagos de las familias al centro: cobros (por centro, grado, sección o alumno), estado de cuenta, pagos
  * en la oficina y con tarjeta en línea (página de pago de Tilopay), recibos numerados.
  */
 export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
-  const { db, paymentsKey } = deps;
+  const { db, paymentsKey, files } = deps;
   const office = { preHandler: [app.authenticate, requireRole("admin", "secretaria")] };
   const director = { preHandler: [app.authenticate, requireRole("admin")] };
   const family = { preHandler: [app.authenticate, requireRole("padre")] };
@@ -139,6 +155,13 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       items: items
         .filter((i) => i.paymentId === p.id)
         .map((i) => ({ name: i.name, amountCents: i.amountCents })),
+      bank: p.bank,
+      paidOn: p.paidOn,
+      hasProof: Boolean(p.proofKey),
+      reviewedByName: p.reviewedByName,
+      reviewedAt: p.reviewedAt?.toISOString() ?? null,
+      rejectReason: p.rejectReason,
+      reported: p.reviewedByUserId !== null || p.status === "reportado" || p.status === "rechazado",
     }));
   }
 
@@ -177,7 +200,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
   async function account(tx: DbOrTx, schoolId: string, studentId: string): Promise<StudentAccountDto> {
     const student = await studentOrThrow(tx, schoolId, studentId);
     const today = todayIso(deps.today);
-    const [charges, paymentRows, sectionsOf, gateway] = await Promise.all([
+    const [charges, paymentRows, sectionsOf, gateway, reportRows, settings] = await Promise.all([
       tx
         .select({ charge: studentCharges, name: feeItems.name })
         .from(studentCharges)
@@ -199,7 +222,33 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       currentSections(tx, schoolId, [studentId]),
       // Solo se ofrece la tarjeta si la cuenta de Tilopay del centro está completa (con su contraseña).
       gatewayAccount(tx, schoolId).catch(() => null),
+      // Avisos de depósito por confirmar, y los rechazados recientes (la familia ve el motivo).
+      tx
+        .select()
+        .from(payments)
+        .where(
+          and(
+            eq(payments.schoolId, schoolId),
+            eq(payments.studentId, studentId),
+            sql`(${payments.status} = 'reportado' or (${payments.status} = 'rechazado' and ${payments.reviewedAt} > now() - interval '${sql.raw(String(REJECTED_VISIBLE_DAYS))} days'))`,
+          ),
+        )
+        .orderBy(desc(payments.createdAt))
+        .limit(20),
+      settingsOf(tx, schoolId),
     ]);
+    const reportItems = reportRows.length
+      ? await tx
+          .select({ chargeId: paymentItems.chargeId, paymentId: paymentItems.paymentId })
+          .from(paymentItems)
+          .where(
+            inArray(
+              paymentItems.paymentId,
+              reportRows.filter((r) => r.status === "reportado").map((r) => r.id),
+            ),
+          )
+      : [];
+    const inReview = new Set(reportItems.map((i) => i.chargeId));
     const chargeDtos: ChargeDto[] = charges.map(({ charge, name }) => ({
       id: charge.id,
       feeId: charge.feeItemId,
@@ -210,6 +259,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       overdue: charge.status === "pendiente" && charge.dueOn < today,
       paidAt: charge.paidAt?.toISOString() ?? null,
       paymentId: charge.paymentId,
+      inReview: charge.status === "pendiente" && inReview.has(charge.id),
     }));
     const pending = chargeDtos.filter((c) => c.status === "pendiente");
     return {
@@ -221,7 +271,74 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       pendingCents: pending.reduce((sum, c) => sum + c.amountCents, 0),
       overdueCents: pending.filter((c) => c.overdue).reduce((sum, c) => sum + c.amountCents, 0),
       onlinePayments: gateway !== null,
+      reports: await paymentDtos(tx, schoolId, reportRows),
+      bankInfo: settings?.bankInfo ?? "",
     };
+  }
+
+  /** Avisos de depósito o transferencia todavía por confirmar que incluyen alguno de esos cobros. */
+  async function reportsInFlight(tx: DbOrTx, schoolId: string, chargeIds: string[]) {
+    if (!chargeIds.length) return [];
+    return tx
+      .select({ id: payments.id, byName: payments.byName })
+      .from(payments)
+      .innerJoin(paymentItems, eq(paymentItems.paymentId, payments.id))
+      .where(
+        and(
+          eq(payments.schoolId, schoolId),
+          eq(payments.status, "reportado"),
+          inArray(paymentItems.chargeId, chargeIds),
+        ),
+      );
+  }
+
+  /**
+   * El mismo número de depósito o transferencia del mismo banco ya está en otro pago confirmado o en
+   * otro aviso por confirmar: casi siempre es el mismo dinero registrado dos veces. Se revisa con un
+   * candado por centro para que dos registros a la vez no se cuelen.
+   */
+  async function assertNewReference(
+    tx: DbOrTx,
+    schoolId: string,
+    input: { method: string; bank?: string | null; reference?: string | null },
+    exceptId?: string,
+  ) {
+    if (!isBankMethod(input.method) || !input.reference) return;
+    const key = referenceKey(input.reference);
+    if (key.length < 3) return;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`referencia:${schoolId}`}))`);
+    const rows = await tx
+      .select({
+        id: payments.id,
+        status: payments.status,
+        receiptNumber: payments.receiptNumber,
+        bank: payments.bank,
+        studentId: payments.studentId,
+      })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.schoolId, schoolId),
+          inArray(payments.method, ["deposito", "transferencia"]),
+          inArray(payments.status, ["reportado", "confirmado"]),
+          sql`regexp_replace(upper(${payments.reference}), '[^0-9A-Z]', '', 'g') = ${key}`,
+        ),
+      );
+    const bank = (input.bank ?? "").trim().toLowerCase();
+    const same = rows.find(
+      (r) => r.id !== exceptId && (!r.bank || !bank || r.bank.trim().toLowerCase() === bank),
+    );
+    if (!same) return;
+    const [who] = await tx
+      .select({ firstNames: students.firstNames, lastNames: students.lastNames })
+      .from(students)
+      .where(eq(students.id, same.studentId));
+    const name = who ? studentName(who) : "otro alumno";
+    throw conflict(
+      same.status === "confirmado"
+        ? `Ese número de referencia ya está registrado en el recibo ${same.receiptNumber} (${name}). Revisa que no sea el mismo depósito.`
+        : `Ese número de referencia ya está en un aviso de pago por confirmar (${name}). Revisa que no sea el mismo depósito.`,
+    );
   }
 
   /**
@@ -500,6 +617,17 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
           `${inFlight[0]?.byName ?? "La familia"} está pagando ese cobro con tarjeta en este momento. Espera unos minutos y vuelve a abrir el estado de cuenta para no cobrarlo dos veces.`,
         );
       }
+      const reported = await reportsInFlight(tx, schoolId, input.chargeIds);
+      if (reported.length) {
+        throw conflict(
+          `${reported[0]?.byName ?? "La familia"} ya avisó que pagó ese cobro por depósito o transferencia. Confírmalo o recházalo en «Pagos por confirmar».`,
+        );
+      }
+      const bankData = isBankMethod(input.method);
+      if (bankData) await assertNewReference(tx, schoolId, input);
+      const paidOn = bankData ? (input.paidOn ?? todayIso(deps.today)) : null;
+      if (paidOn && paidOn > todayIso(deps.today))
+        throw badRequest("La fecha del depósito no puede ser futura");
       const receiptNumber = await nextReceipt(tx, schoolId);
       const [created] = await tx
         .insert(payments)
@@ -510,6 +638,8 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
           amountCents: charges.reduce((sum, r) => sum + r.charge.amountCents, 0),
           method: input.method,
           reference: input.reference ?? null,
+          bank: bankData ? (input.bank ?? null) : null,
+          paidOn,
           status: "confirmado",
           byUserId: request.auth.userId,
           byName: request.auth.name,
@@ -546,7 +676,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       .select()
       .from(payments)
       .where(and(eq(payments.schoolId, schoolId), eq(payments.id, id)));
-    if (!row || row.status === "pendiente" || row.status === "fallido")
+    if (!row || (row.status !== "confirmado" && row.status !== "anulado"))
       throw notFound("Recibo no encontrado");
     if (
       request.auth.role === "padre" &&
@@ -641,6 +771,315 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     return startOnline(request, schoolId, studentId);
   });
 
+  // ── Avisos de pago por depósito o transferencia (familia o alumno) ──
+  app.post("/family/children/:id/report", family, async (request, reply): Promise<PaymentDto> => {
+    const { id } = parseOrThrow(idParams, request.params);
+    return reply.status(201).send(await reportPayment(request, await childOrThrow(request, id), id));
+  });
+
+  app.post("/student/me/report", student, async (request, reply): Promise<PaymentDto> => {
+    const { schoolId, studentId } = await selfOrThrow(request);
+    return reply.status(201).send(await reportPayment(request, schoolId, studentId));
+  });
+
+  /** Quitar un aviso propio que la oficina todavía no revisó (se equivocó de cobro o de número). */
+  app.post("/payments/:id/withdraw", anyone, async (request, reply) => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const [row] = await db
+      .delete(payments)
+      .where(
+        and(
+          eq(payments.schoolId, schoolId),
+          eq(payments.id, id),
+          eq(payments.status, "reportado"),
+          eq(payments.byUserId, request.auth.userId),
+        ),
+      )
+      .returning();
+    if (!row) throw notFound("Aviso por confirmar no encontrado");
+    if (row.proofKey) await files.delete(row.proofKey).catch(() => {});
+    return reply.status(204).send();
+  });
+
+  async function reportPayment(request: FastifyRequest, schoolId: string, studentId: string) {
+    const input = parseOrThrow(paymentReportInputSchema, request.body);
+    const today = todayIso(deps.today);
+    if (input.paidOn > today) throw badRequest("La fecha del pago no puede ser futura");
+    const created = await db.transaction(async (tx) => {
+      const charges = await pendingCharges(tx, schoolId, studentId, input.chargeIds);
+      if ((await reportsInFlight(tx, schoolId, input.chargeIds)).length) {
+        throw conflict("Ya hay un aviso de pago por confirmar para ese cobro.");
+      }
+      if ((await onlineInFlight(tx, schoolId, input.chargeIds)).length) {
+        throw conflict("Ese cobro se está pagando con tarjeta en este momento. Espera unos minutos.");
+      }
+      await assertNewReference(tx, schoolId, input);
+      const [row] = await tx
+        .insert(payments)
+        .values({
+          schoolId,
+          studentId,
+          amountCents: charges.reduce((sum, r) => sum + r.charge.amountCents, 0),
+          method: input.method,
+          reference: input.reference ?? null,
+          bank: input.bank ?? null,
+          paidOn: input.paidOn,
+          status: "reportado",
+          byUserId: request.auth.userId,
+          byName: request.auth.name,
+        })
+        .returning();
+      if (!row) throw new Error("No se guardó el aviso");
+      await tx.insert(paymentItems).values(
+        charges.map((r) => ({
+          paymentId: row.id,
+          chargeId: r.charge.id,
+          name: r.name,
+          amountCents: r.charge.amountCents,
+        })),
+      );
+      await audit(tx, request, {
+        action: "payment.reported",
+        entityType: "payment",
+        entityId: row.id,
+        data: { amountCents: row.amountCents, method: input.method, bank: input.bank },
+      });
+      return row;
+    });
+    const [dto] = await paymentDtos(db, schoolId, [created]);
+    if (!dto) throw new Error("No se encontró el aviso");
+    return dto;
+  }
+
+  // ── La oficina revisa los avisos ──
+  app.get("/payments/reported", office, async (request): Promise<PaymentDto[]> => {
+    const schoolId = tenantOf(request);
+    const rows = await db
+      .select()
+      .from(payments)
+      .where(and(eq(payments.schoolId, schoolId), eq(payments.status, "reportado")))
+      .orderBy(asc(payments.createdAt))
+      .limit(200);
+    return paymentDtos(db, schoolId, rows);
+  });
+
+  /** El dinero está en el banco: el aviso pasa a pago confirmado con su número de recibo. */
+  app.post("/payments/:id/confirm", office, async (request): Promise<PaymentDto> => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const confirmed = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(payments)
+        .where(and(eq(payments.schoolId, schoolId), eq(payments.id, id), eq(payments.status, "reportado")))
+        .for("update");
+      if (!row) throw notFound("Aviso por confirmar no encontrado");
+      const items = await tx.select().from(paymentItems).where(eq(paymentItems.paymentId, id));
+      await pendingCharges(
+        tx,
+        schoolId,
+        row.studentId,
+        items.map((i) => i.chargeId),
+      ).catch((err) => {
+        if (err instanceof ApiError && err.statusCode === 409) {
+          throw conflict(
+            "Alguno de esos cobros ya se pagó por otro lado: rechaza este aviso con ese motivo.",
+          );
+        }
+        throw err;
+      });
+      const receiptNumber = await nextReceipt(tx, schoolId);
+      const [done] = await tx
+        .update(payments)
+        .set({
+          status: "confirmado",
+          receiptNumber,
+          confirmedAt: new Date(),
+          reviewedByUserId: request.auth.userId,
+          reviewedByName: request.auth.name,
+          reviewedAt: new Date(),
+        })
+        .where(eq(payments.id, id))
+        .returning();
+      if (!done) throw new Error("No se confirmó el pago");
+      await markPaid(tx, done);
+      await audit(tx, request, {
+        action: "payment.report_confirmed",
+        entityType: "payment",
+        entityId: id,
+        data: { receiptNumber, amountCents: done.amountCents },
+      });
+      return done;
+    });
+    const [dto] = await paymentDtos(db, schoolId, [confirmed]);
+    if (!dto) throw new Error("No se encontró el pago");
+    return dto;
+  });
+
+  /** No se encontró el dinero (o el número no coincide): la familia ve el motivo y los cobros se liberan. */
+  app.post("/payments/:id/reject", office, async (request): Promise<PaymentDto> => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const { reason } = parseOrThrow(rejectPaymentSchema, request.body);
+    const rejected = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(payments)
+        .set({
+          status: "rechazado",
+          rejectReason: reason,
+          reviewedByUserId: request.auth.userId,
+          reviewedByName: request.auth.name,
+          reviewedAt: new Date(),
+        })
+        .where(and(eq(payments.schoolId, schoolId), eq(payments.id, id), eq(payments.status, "reportado")))
+        .returning();
+      if (!row) throw notFound("Aviso por confirmar no encontrado");
+      await audit(tx, request, {
+        action: "payment.report_rejected",
+        entityType: "payment",
+        entityId: id,
+        data: { amountCents: row.amountCents, reason },
+      });
+      return row;
+    });
+    const [dto] = await paymentDtos(db, schoolId, [rejected]);
+    if (!dto) throw new Error("No se encontró el aviso");
+    return dto;
+  });
+
+  // ── Comprobante (foto o PDF de la boleta o de la transferencia) ──
+  async function proofAccess(request: FastifyRequest, id: string) {
+    const schoolId = tenantOf(request);
+    const [row] = await db
+      .select()
+      .from(payments)
+      .where(and(eq(payments.schoolId, schoolId), eq(payments.id, id)));
+    if (!row || !isBankMethod(row.method)) throw notFound("Pago no encontrado");
+    const role = request.auth.role;
+    const officeRole = role === "admin" || role === "secretaria";
+    if (!officeRole) {
+      const mine =
+        role === "padre"
+          ? (await childrenOf(db, schoolId, request.auth.userId)).includes(row.studentId)
+          : role === "estudiante" && (await studentOf(db, schoolId, request.auth.userId)) === row.studentId;
+      if (!mine) throw notFound("Pago no encontrado");
+    }
+    return { row, officeRole };
+  }
+
+  await app.register(async (scope) => {
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
+    /**
+     * Subir el comprobante: quien avisó, mientras esté por confirmar; la oficina, en cualquier depósito o
+     * transferencia que no esté anulado. Reemplaza al anterior.
+     */
+    scope.post("/payments/:id/proof", anyone, async (request, reply) => {
+      const { id } = parseOrThrow(idParams, request.params);
+      const { row, officeRole } = await proofAccess(request, id).catch((err) => {
+        request.raw.resume();
+        throw err;
+      });
+      const allowed = officeRole
+        ? row.status === "reportado" || row.status === "confirmado"
+        : row.status === "reportado" && row.byUserId === request.auth.userId;
+      if (!allowed) {
+        request.raw.resume();
+        throw conflict("Este pago ya no admite cambiar el comprobante");
+      }
+      const stored = await storeUpload(request, files, {
+        folder: `pagos/${row.schoolId}/comprobantes`,
+        max: PROOF_MAX_BYTES,
+      });
+      try {
+        await db
+          .update(payments)
+          .set({
+            proofKey: stored.key,
+            proofName: stored.fileName,
+            proofType: stored.contentType,
+            proofSize: stored.size,
+          })
+          .where(eq(payments.id, row.id));
+      } catch (err) {
+        await files.delete(stored.key).catch(() => {});
+        throw err;
+      }
+      if (row.proofKey) await files.delete(row.proofKey).catch(() => {});
+      return reply.status(201).send({ ok: true, name: stored.fileName });
+    });
+  });
+
+  app.get("/payments/:id/proof", anyone, async (request, reply) => {
+    const { id } = parseOrThrow(idParams, request.params);
+    const { row } = await proofAccess(request, id);
+    if (!row.proofKey || !row.proofType) throw notFound("Este pago no tiene comprobante");
+    const stream = await files.get(row.proofKey);
+    const inline = row.proofType === "application/pdf" || row.proofType.startsWith("image/");
+    reply
+      .header("content-type", row.proofType)
+      .header("content-disposition", contentDispositionFor(inline, row.proofName ?? "comprobante"))
+      .header("cache-control", "private, no-store")
+      .header("x-content-type-options", "nosniff")
+      .header("content-security-policy", "default-src 'none'; sandbox");
+    if (row.proofSize) reply.header("content-length", String(row.proofSize));
+    return reply.send(stream);
+  });
+
+  // ── Reporte de lo recibido (para cuadrar con el banco) ──
+  app.get("/payments/received", office, async (request): Promise<ReceivedReportDto> => {
+    const schoolId = tenantOf(request);
+    const query = parseOrThrow(receivedQuerySchema, request.query);
+    const [from, to] = query.from <= query.to ? [query.from, query.to] : [query.to, query.from];
+    // Fecha en Honduras en que se confirmó (lo que entró ese día a la caja o al banco del centro).
+    const day = sql`(${payments.confirmedAt} at time zone 'America/Tegucigalpa')::date`;
+    const rows = await db
+      .select()
+      .from(payments)
+      .where(
+        and(
+          eq(payments.schoolId, schoolId),
+          inArray(payments.status, ["confirmado", "anulado"]),
+          sql`${day} between ${from}::date and ${to}::date`,
+          query.method ? eq(payments.method, query.method) : undefined,
+        ),
+      )
+      .orderBy(asc(payments.confirmedAt))
+      .limit(RECEIVED_MAX + 1);
+    const truncated = rows.length > RECEIVED_MAX;
+    const list = await paymentDtos(db, schoolId, rows.slice(0, RECEIVED_MAX));
+    const valid = list.filter((p) => p.status === "confirmado");
+    const group = <K extends string>(keyOf: (p: PaymentDto) => K) => {
+      const map = new Map<K, { totalCents: number; count: number }>();
+      for (const p of valid) {
+        const key = keyOf(p);
+        const acc = map.get(key) ?? { totalCents: 0, count: 0 };
+        acc.totalCents += p.amountCents;
+        acc.count += 1;
+        map.set(key, acc);
+      }
+      return [...map.entries()].sort((a, b) => b[1].totalCents - a[1].totalCents);
+    };
+    return {
+      from,
+      to,
+      payments: list,
+      totalCents: valid.reduce((sum, p) => sum + p.amountCents, 0),
+      count: valid.length,
+      byMethod: group((p) => p.method).map(([method, v]) => ({ method, ...v })),
+      byBank: group((p) =>
+        p.method === "tarjeta"
+          ? "Tarjeta (Tilopay)"
+          : p.method === "efectivo"
+            ? "Efectivo"
+            : (p.bank ?? "Sin banco"),
+      ).map(([bank, v]) => ({ bank, ...v })),
+      voidedCents: list.filter((p) => p.status === "anulado").reduce((sum, p) => sum + p.amountCents, 0),
+      truncated,
+    };
+  });
+
   async function startOnline(
     request: FastifyRequest,
     schoolId: string,
@@ -652,6 +1091,11 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     const orderId = `CN${Date.now().toString(36)}${randomBytes(3).toString("hex")}`.toUpperCase();
     const { payment, items } = await db.transaction(async (tx) => {
       const charges = await pendingCharges(tx, schoolId, id, input.chargeIds);
+      if ((await reportsInFlight(tx, schoolId, input.chargeIds)).length) {
+        throw conflict(
+          "Ya avisaste que pagaste ese cobro por depósito o transferencia: espera a que el centro lo confirme.",
+        );
+      }
       // Un intento anterior que quedó abierto (cerró la página de pago sin terminar) se da por
       // abandonado. Si aun así se pagara, al confirmarse se marca como pago doble.
       const previous = await onlineInFlight(tx, schoolId, input.chargeIds);
@@ -877,6 +1321,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     apiUser: row?.apiUser ?? "",
     hasPassword: Boolean(row?.passwordEncrypted),
     canStoreSecrets: Boolean(paymentsKey),
+    bankInfo: row?.bankInfo ?? "",
   });
 
   app.get("/payment-settings", director, async (request): Promise<PaymentSettingsDto> => {
@@ -928,6 +1373,23 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         },
       });
     });
-    return settingsDto({ schoolId, ...values });
+    return settingsDto({ schoolId, bankInfo: current?.bankInfo ?? "", ...values });
+  });
+
+  /** Las cuentas del centro para depósitos y transferencias, que ven las familias al avisar un pago. */
+  app.put("/payment-settings/bank-info", director, async (request): Promise<PaymentSettingsDto> => {
+    const schoolId = tenantOf(request);
+    const { bankInfo } = parseOrThrow(bankInfoInputSchema, request.body);
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(paymentSettings)
+        .values({ schoolId, bankInfo, updatedByUserId: request.auth.userId })
+        .onConflictDoUpdate({
+          target: paymentSettings.schoolId,
+          set: { bankInfo, updatedByUserId: request.auth.userId, updatedAt: new Date() },
+        });
+      await audit(tx, request, { action: "payment_settings.bank_info", data: { length: bankInfo.length } });
+    });
+    return settingsDto(await settingsOf(db, schoolId));
   });
 }

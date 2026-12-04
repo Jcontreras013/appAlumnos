@@ -17,6 +17,7 @@ import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
 import { deleteQuestionAction, deleteQuizAction, startQuizAction } from "../../../actions";
 import { ConfirmButton } from "../../class-editor";
+import { QuizAssistantPanel } from "../quiz-assistant";
 import { AddQuestion, EditQuestion, EditQuiz, PublishButton, QuizTaker, ReviewForm } from "../quiz-forms";
 
 export const metadata: Metadata = { title: "Examen" };
@@ -153,6 +154,17 @@ function TeacherView({ detail, assignmentId }: { detail: ClassQuizDetailDto; ass
         </section>
       )}
 
+      {detail.canEdit && !started && detail.assistant && (
+        <QuizAssistantPanel
+          assignmentId={assignmentId}
+          quizId={quiz.id}
+          quizTitle={quiz.title}
+          status={detail.assistant}
+          language={detail.subjectLanguage}
+          empty={detail.questions.length === 0}
+        />
+      )}
+
       <Card
         title={`Preguntas · ${detail.questions.length}`}
         action={
@@ -226,6 +238,7 @@ function TeacherView({ detail, assignmentId }: { detail: ClassQuizDetailDto; ass
                           quizId={quiz.id}
                           attempt={a}
                           questions={detail.questions}
+                          assistant={detail.assistant}
                         />
                       )}
                     </div>
@@ -358,6 +371,11 @@ function QuestionView({ question: q, index }: { question: QuizQuestionDto; index
       )}
       {q.kind === "vf" && q.correct !== null && (
         <p className="pl-5 text-sm font-semibold text-brand-700">✓ {q.correct ? "Verdadero" : "Falso"}</p>
+      )}
+      {q.kind === "abierta" && q.guide && (
+        <p className="pl-5 text-sm text-slate-600">
+          <span className="font-semibold">Respuesta esperada:</span> {q.guide}
+        </p>
       )}
     </div>
   );

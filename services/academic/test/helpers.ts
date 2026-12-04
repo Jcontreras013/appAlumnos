@@ -17,6 +17,7 @@ import { type Db, migrationsFolder } from "../src/db/client";
 import * as schema from "../src/db/schema";
 import type { IdentityClient } from "../src/lib/identity-client";
 import type { PlanDrafter } from "../src/lib/plan-assistant";
+import type { QuizAssistant } from "../src/lib/quiz-assistant";
 
 export interface TestUser {
   id: string;
@@ -35,6 +36,7 @@ export async function setupAcademic(
   options: {
     today?: string;
     planDrafter?: PlanDrafter | null;
+    quizAssistant?: QuizAssistant | null;
     files?: FileStore;
     paymentsKey?: string | null;
   } = {},
@@ -148,6 +150,7 @@ export async function setupAcademic(
     today: () => today,
     logger: false,
     planDrafter: options.planDrafter ?? null,
+    quizAssistant: options.quizAssistant ?? null,
     // Los archivos (la biblioteca) quedan en memoria: las pruebas no escriben en disco.
     files: options.files ?? memoryFileStore(),
     paymentsKey:

@@ -130,13 +130,15 @@ export function orderFor(
   return shuffled;
 }
 
-export const questionDto = (q: QuizQuestion, withAnswer: boolean): QuizQuestionDto => ({
+/** `withGuide`: la respuesta esperada de las abiertas, solo para quien da la clase. */
+export const questionDto = (q: QuizQuestion, withAnswer: boolean, withGuide = false): QuizQuestionDto => ({
   id: q.id,
   kind: q.kind,
   prompt: q.prompt,
   options: q.options,
   points: q.points,
   correct: withAnswer ? (q.correct ?? null) : null,
+  guide: withGuide ? q.guide : null,
 });
 
 export function attemptDto(

@@ -1,27 +1,91 @@
 "use client";
 
 import {
+  BANK_PAYMENT_METHODS,
   type ChargeDto,
+  classFileTypeOf,
   formatDay,
+  formatFileSize,
   formatLempiras,
+  HONDURAS_BANKS,
+  isBankMethod,
   OFFICE_PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   type PaymentSettingsDto,
+  todayInHonduras,
 } from "@escolar/shared";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useState } from "react";
-import { Field, FormAlert, SelectField, SubmitButton } from "@/components/form-controls";
-import { initialFormState } from "@/lib/form-state";
+import {
+  createContext,
+  type ReactNode,
+  useActionState,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { Field, FormAlert, SelectField, SubmitButton, TextAreaField } from "@/components/form-controls";
+import { type FormState, initialFormState } from "@/lib/form-state";
+import { toast } from "@/lib/toast";
+import { uploadError, uploadFile } from "@/lib/upload-client";
 import {
   type CheckoutState,
+  confirmReportAction,
   createFeeAction,
+  type PaymentFormState,
   payOnlineAction,
   recordPaymentAction,
+  rejectReportAction,
+  reportPaymentAction,
+  saveBankInfoAction,
   savePaymentSettingsAction,
   voidPaymentAction,
 } from "./actions";
 
 type Option = { value: string; label: string };
+
+const KeepPending = createContext(false);
+
+/**
+ * Formulario que conserva lo marcado y lo escrito si vuelve con un error. Con `<form action>`, React
+ * vacía el formulario al terminar la acción: las casillas de los cobros y la forma de pago se veían
+ * en blanco aunque el total seguía contando lo marcado.
+ */
+function KeepForm({
+  action,
+  className,
+  children,
+}: {
+  action: (formData: FormData) => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [pending, start] = useTransition();
+  return (
+    <form
+      className={className}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        start(() => action(formData));
+      }}
+    >
+      <KeepPending.Provider value={pending}>{children}</KeepPending.Provider>
+    </form>
+  );
+}
+
+function KeepSubmit({ children, pendingText }: { children: ReactNode; pendingText: string }) {
+  const pending = useContext(KeepPending);
+  return (
+    <button type="submit" className="btn-primary w-full sm:w-auto" disabled={pending} aria-busy={pending}>
+      {pending ? pendingText : children}
+    </button>
+  );
+}
 
 /** Nuevo cobro: para todo el centro, un grado o una sección (o un alumno, desde su estado de cuenta). */
 export function FeeForm({
@@ -95,8 +159,17 @@ export function FeeForm({
 }
 
 /** Lista de cobros pendientes con casillas (para pagar en la oficina o con tarjeta). */
-function PendingCharges({ charges }: { charges: ChargeDto[] }) {
-  const [picked, setPicked] = useState<string[]>(charges.filter((c) => c.overdue).map((c) => c.id));
+function PendingCharges({
+  charges,
+  all = false,
+  error,
+}: {
+  charges: ChargeDto[];
+  /** Todos marcados al llegar (al avisar un depósito); si no, solo los vencidos. */
+  all?: boolean;
+  error?: string;
+}) {
+  const [picked, setPicked] = useState<string[]>(charges.filter((c) => all || c.overdue).map((c) => c.id));
   const total = charges.filter((c) => picked.includes(c.id)).reduce((sum, c) => sum + c.amountCents, 0);
   return (
     <div className="space-y-2">
@@ -126,6 +199,7 @@ function PendingCharges({ charges }: { charges: ChargeDto[] }) {
           </li>
         ))}
       </ul>
+      {error && <p className="text-xs text-red-600">{error}</p>}
       <p className="text-right text-sm">
         Total: <strong className="tabular-nums">{formatLempiras(total)}</strong>
       </p>
@@ -133,25 +207,360 @@ function PendingCharges({ charges }: { charges: ChargeDto[] }) {
   );
 }
 
+const PROOF_MAX = 10 * 1024 * 1024;
+const PROOF_ACCEPT = "image/*,.pdf,application/pdf";
+
+/** Sube la foto o el PDF del comprobante de un pago. Devuelve el mensaje de error, o null si subió. */
+async function sendProof(paymentId: string, file: File): Promise<string | null> {
+  const type = classFileTypeOf(file.name, file.type);
+  if (!type) return "El comprobante debe ser una foto o un PDF.";
+  const res = await uploadFile(`/api/pagos/${paymentId}/comprobante`, file, type);
+  return res.status === 201 ? null : uploadError(res);
+}
+
+/** Revisa el archivo elegido antes de enviar (tipo y peso). */
+function proofProblem(file: File | undefined): string | null {
+  if (!file) return null;
+  const type = classFileTypeOf(file.name, file.type);
+  if (!type || !(type.startsWith("image/") || type === "application/pdf"))
+    return `«${file.name}» no sirve: sube una foto o un PDF del comprobante.`;
+  if (file.size > PROOF_MAX)
+    return `«${file.name}» pesa ${formatFileSize(file.size)}: el máximo es ${formatFileSize(PROOF_MAX)}.`;
+  return null;
+}
+
+/**
+ * Foto o PDF del comprobante. El campo no tiene `name`: el archivo no va con el formulario (las
+ * acciones del servidor tienen tope de tamaño), se sube aparte cuando el pago ya existe.
+ */
+function ProofPicker({
+  fileRef,
+  label,
+}: {
+  fileRef: React.RefObject<HTMLInputElement | null>;
+  label: string;
+}) {
+  const id = useId();
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <div className="space-y-1">
+      <label htmlFor={`${id}-comprobante`} className="label">
+        {label}
+      </label>
+      <input
+        ref={fileRef}
+        id={`${id}-comprobante`}
+        type="file"
+        accept={PROOF_ACCEPT}
+        className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-medium file:text-brand-700"
+        onChange={(e) => {
+          const p = proofProblem(e.target.files?.[0]);
+          setProblem(p);
+          if (p) e.target.value = "";
+        }}
+      />
+      {problem ? (
+        <p role="alert" className="text-xs text-red-700">
+          {problem}
+        </p>
+      ) : (
+        <p className="text-xs text-slate-500">
+          Foto de la boleta o captura de la transferencia (hasta {formatFileSize(PROOF_MAX)}).
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Banco, número de referencia y fecha (solo en depósito o transferencia). */
+function BankFields({ state, show }: { state: PaymentFormState; show: boolean }) {
+  const id = useId();
+  if (!show) return null;
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <div>
+        <Field
+          idPrefix={id}
+          name="bank"
+          label="Banco"
+          list={`${id}-bancos`}
+          placeholder="Banco Atlántida"
+          autoComplete="off"
+          required
+          state={state}
+        />
+        <datalist id={`${id}-bancos`}>
+          {HONDURAS_BANKS.map((b) => (
+            <option key={b} value={b} />
+          ))}
+        </datalist>
+      </div>
+      <Field
+        idPrefix={id}
+        name="reference"
+        label="Número de referencia o boleta"
+        autoComplete="off"
+        required
+        state={state}
+      />
+      <Field
+        idPrefix={id}
+        name="paidOn"
+        label="Fecha del depósito"
+        type="date"
+        max={todayInHonduras()}
+        defaultValue={state.values?.paidOn || todayInHonduras()}
+        required
+        state={state}
+      />
+    </div>
+  );
+}
+
+/**
+ * Envía el formulario y, si el pago quedó guardado, sube el comprobante elegido en el mismo paso (el
+ * formulario puede desaparecer al guardarse: los cobros ya no están pendientes). `proofError` dice por
+ * qué no subió la foto; el pago queda igual.
+ */
+type ProofState = PaymentFormState & { proofError?: string };
+
+function withProof(
+  action: (prev: PaymentFormState, formData: FormData) => Promise<PaymentFormState>,
+  fileRef: React.RefObject<HTMLInputElement | null>,
+  /** Al terminar de subir (por ejemplo, volver a pedir la página para ver «Ver comprobante»). */
+  after?: () => void,
+) {
+  return async (prev: PaymentFormState, formData: FormData): Promise<ProofState> => {
+    const file = fileRef.current?.files?.[0];
+    const result = await action(prev, formData);
+    if (!result.paymentId || !file) return result;
+    const proofError = await sendProof(result.paymentId, file);
+    if (fileRef.current) fileRef.current.value = "";
+    after?.();
+    return proofError ? { ...result, proofError } : result;
+  };
+}
+
 /** La oficina registra un pago en efectivo, depósito o transferencia. */
 export function RecordPaymentForm({ studentId, charges }: { studentId: string; charges: ChargeDto[] }) {
-  const [state, action] = useActionState(recordPaymentAction, initialFormState);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [state, action] = useActionState<ProofState, FormData>(
+    withProof(recordPaymentAction, fileRef),
+    initialFormState,
+  );
+  const [method, setMethod] = useState(state.values?.method || "efectivo");
+  const router = useRouter();
+  // Guardado: se abre el recibo (avisando si la foto no subió, para subirla ahí).
+  useEffect(() => {
+    if (state.paymentId)
+      router.push(`/panel/pagos/recibo/${state.paymentId}?nuevo=1${state.proofError ? "&sinfoto=1" : ""}`);
+  }, [state.paymentId, state.proofError, router]);
+  const free = charges.filter((c) => !c.inReview);
+  const inReview = charges.filter((c) => c.inReview);
+  return (
+    <KeepForm action={action} className="space-y-3">
+      <FormAlert state={state} />
+      <input type="hidden" name="studentId" value={studentId} />
+      {inReview.length > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          La familia avisó que ya pagó {inReview.map((c) => c.name).join(", ")}: revísalo en «Pagos por
+          confirmar».
+        </p>
+      )}
+      {free.length === 0 ? (
+        <p className="text-sm text-slate-500">Todo lo pendiente está en revisión.</p>
+      ) : (
+        <>
+          <PendingCharges charges={free} error={state.fields?.chargeIds} />
+          <div>
+            <label htmlFor="campo-method" className="label">
+              Cómo pagó
+            </label>
+            <select
+              id="campo-method"
+              name="method"
+              className="input"
+              value={method}
+              onChange={(e) => setMethod(e.target.value)}
+            >
+              {OFFICE_PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {PAYMENT_METHOD_LABELS[m]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <BankFields state={state} show={isBankMethod(method)} />
+          {isBankMethod(method) && <ProofPicker fileRef={fileRef} label="Foto del comprobante (opcional)" />}
+          <KeepSubmit pendingText="Registrando…">Registrar pago y ver recibo</KeepSubmit>
+        </>
+      )}
+    </KeepForm>
+  );
+}
+
+/**
+ * La familia (o el alumno que responde por sí mismo) avisa que ya pagó en el banco. Los cobros quedan
+ * «en revisión» hasta que la oficina lo confirma con el estado de cuenta del banco.
+ */
+export function ReportPaymentForm({
+  studentId,
+  charges,
+  bankInfo,
+}: {
+  studentId: string;
+  charges: ChargeDto[];
+  bankInfo: string;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const [state, action] = useActionState<ProofState, FormData>(
+    withProof(reportPaymentAction, fileRef, () => router.refresh()),
+    initialFormState,
+  );
+  // Al guardarse, el formulario suele desaparecer (los cobros pasan a «en revisión») y el aviso se ve
+  // en «Avisos de pago», con «Subir comprobante» si la foto no subió.
+  return (
+    <KeepForm action={action} className="space-y-3">
+      <FormAlert state={state} />
+      {bankInfo && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Cuentas del centro</p>
+          <p className="whitespace-pre-line">{bankInfo}</p>
+        </div>
+      )}
+      <input type="hidden" name="studentId" value={studentId} />
+      <PendingCharges charges={charges} all error={state.fields?.chargeIds} />
+      <SelectField
+        name="method"
+        label="¿Cómo pagaste?"
+        defaultValue="deposito"
+        options={BANK_PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }))}
+        state={state}
+      />
+      <BankFields state={state} show />
+      <ProofPicker fileRef={fileRef} label="Foto o captura del comprobante" />
+      <KeepSubmit pendingText="Enviando…">Avisar al centro que ya pagué</KeepSubmit>
+      <p className="text-xs text-slate-500">
+        La secretaría revisa el depósito en el banco y te deja el recibo aquí. Mientras tanto, esos cobros
+        quedan «en revisión».
+      </p>
+    </KeepForm>
+  );
+}
+
+/** Subir o cambiar el comprobante de un aviso en revisión (o la oficina, de un pago ya registrado). */
+export function ProofUpload({ paymentId, label }: { paymentId: string; label: string }) {
+  const id = useId();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function pick(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    const problem = proofProblem(file);
+    if (problem || !file) {
+      setError(problem);
+      input.value = "";
+      return;
+    }
+    setBusy(true);
+    setError(await sendProof(paymentId, file));
+    setBusy(false);
+    input.value = "";
+    router.refresh();
+  }
+  return (
+    <div className="space-y-1">
+      <label
+        htmlFor={`${id}-subir`}
+        className="cursor-pointer text-xs font-semibold text-brand-700 hover:underline"
+      >
+        {busy ? "Subiendo…" : label}
+      </label>
+      <input
+        id={`${id}-subir`}
+        type="file"
+        accept={PROOF_ACCEPT}
+        disabled={busy}
+        className="sr-only"
+        onChange={(e) => void pick(e.target)}
+      />
+      {error && (
+        <p role="alert" className="text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** La oficina confirma el aviso (encontró el dinero) o lo rechaza diciendo por qué. */
+export function ReviewReportForms({ id }: { id: string }) {
+  // Al confirmar o rechazar, la tarjeta sale de la lista: el aviso flotante se lanza aquí mismo.
+  const announce =
+    (act: (prev: FormState, formData: FormData) => Promise<FormState>) =>
+    async (prev: FormState, formData: FormData) => {
+      const result = await act(prev, formData);
+      if (result.ok && result.message) toast(result.message, "ok");
+      return result.ok ? { ...result, message: undefined } : result;
+    };
+  const [confirmState, confirm] = useActionState(announce(confirmReportAction), initialFormState);
+  const [rejectState, reject] = useActionState(announce(rejectReportAction), initialFormState);
+  const [rejecting, setRejecting] = useState(false);
+  const fieldId = useId();
+  return (
+    <div className="space-y-2">
+      <FormAlert state={confirmState} />
+      <FormAlert state={rejectState} />
+      {!rejecting ? (
+        <div className="flex flex-wrap gap-2">
+          <form action={confirm}>
+            <input type="hidden" name="id" value={id} />
+            <SubmitButton pendingText="Confirmando…">✓ Ya está en el banco: confirmar</SubmitButton>
+          </form>
+          <button type="button" className="btn-secondary" onClick={() => setRejecting(true)}>
+            No aparece: rechazar
+          </button>
+        </div>
+      ) : (
+        <form action={reject} className="space-y-2" noValidate>
+          <input type="hidden" name="id" value={id} />
+          <Field
+            idPrefix={fieldId}
+            name="reason"
+            label="Por qué no se confirma (lo ve la familia)"
+            placeholder="No aparece en el estado de cuenta del banco"
+            required
+            state={rejectState}
+          />
+          <div className="flex flex-wrap gap-2">
+            <SubmitButton pendingText="Rechazando…">Rechazar aviso</SubmitButton>
+            <button type="button" className="btn-secondary" onClick={() => setRejecting(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** La dirección escribe las cuentas del centro donde las familias depositan o transfieren. */
+export function BankInfoForm({ bankInfo }: { bankInfo: string }) {
+  const [state, action] = useActionState(saveBankInfoAction, initialFormState);
   return (
     <form action={action} className="space-y-3" noValidate>
       <FormAlert state={state} />
-      <input type="hidden" name="studentId" value={studentId} />
-      <PendingCharges charges={charges} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField
-          name="method"
-          label="Cómo pagó"
-          defaultValue="efectivo"
-          options={OFFICE_PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }))}
-          state={state}
-        />
-        <Field name="reference" label="Número de depósito o referencia (opcional)" state={state} />
-      </div>
-      <SubmitButton pendingText="Registrando…">Registrar pago y ver recibo</SubmitButton>
+      <TextAreaField
+        name="bankInfo"
+        label="Cuentas para depósitos y transferencias"
+        rows={4}
+        defaultValue={state.values?.bankInfo ?? bankInfo}
+        placeholder={"BAC Credomatic · cuenta de ahorro 123456789\nA nombre de: Centro Educativo …"}
+        hint="Las familias lo ven cuando avisan que ya pagaron. No escribas contraseñas ni datos de acceso."
+        state={state}
+      />
+      <SubmitButton pendingText="Guardando…">Guardar cuentas</SubmitButton>
     </form>
   );
 }
@@ -224,7 +633,7 @@ export function PayOnlineForm({
     );
   }
   return (
-    <form action={action} className="space-y-3" noValidate>
+    <KeepForm action={action} className="space-y-3">
       <FormAlert state={state} />
       <input type="hidden" name="studentId" value={studentId} />
       <PendingCharges charges={charges} />
@@ -236,12 +645,12 @@ export function PayOnlineForm({
         required
         state={shown}
       />
-      <SubmitButton pendingText="Abriendo el pago seguro…">Pagar con tarjeta</SubmitButton>
+      <KeepSubmit pendingText="Abriendo el pago seguro…">Pagar con tarjeta</KeepSubmit>
       <p className="text-xs text-slate-500">
         Pagas en la página segura de Tilopay (Visa y Mastercard, con verificación de tu banco). CONECTA no ve
         los datos de tu tarjeta.
       </p>
-    </form>
+    </KeepForm>
   );
 }
 

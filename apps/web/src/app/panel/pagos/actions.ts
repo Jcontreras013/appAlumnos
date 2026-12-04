@@ -1,14 +1,16 @@
 "use server";
 
 import {
+  bankInfoInputSchema,
   feeInputSchema,
   officePaymentInputSchema,
+  paymentReportInputSchema,
   paymentSettingsInputSchema,
+  rejectPaymentSchema,
   voidPaymentSchema,
 } from "@escolar/shared";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -41,24 +43,116 @@ export async function cancelFeeAction(formData: FormData) {
   revalidatePath("/panel/pagos", "layout");
 }
 
-/** Registrar en la oficina el pago de los cobros marcados; al terminar se abre el recibo. */
-export async function recordPaymentAction(_prev: FormState, formData: FormData): Promise<FormState> {
+/** Lo que vuelve de registrar o avisar un pago: con su id, la página sube el comprobante (si hay). */
+export type PaymentFormState = FormState & { paymentId?: string };
+
+const text = (formData: FormData, name: string) => {
+  const v = formData.get(name);
+  return typeof v === "string" ? v : undefined;
+};
+const bankValues = (formData: FormData) => ({
+  method: text(formData, "method") ?? "",
+  bank: text(formData, "bank") ?? "",
+  reference: text(formData, "reference") ?? "",
+  paidOn: text(formData, "paidOn") ?? "",
+});
+
+/**
+ * Registrar en la oficina el pago de los cobros marcados. Devuelve el id: la página sube la foto de la
+ * boleta (si se eligió) y abre el recibo.
+ */
+export async function recordPaymentAction(
+  _prev: PaymentFormState,
+  formData: FormData,
+): Promise<PaymentFormState> {
   const { accessToken } = await office();
+  const values = bankValues(formData);
   const parsed = officePaymentInputSchema.safeParse({
     studentId: formData.get("studentId"),
     chargeIds: formData.getAll("chargeIds"),
-    method: formData.get("method"),
-    reference: formData.get("reference") ?? undefined,
+    ...values,
   });
-  if (!parsed.success) return fromZodError(parsed.error);
-  let id: string;
+  if (!parsed.success) return { ...fromZodError(parsed.error), values };
   try {
-    id = (await academic.recordPayment(accessToken, parsed.data)).id;
+    const payment = await academic.recordPayment(accessToken, parsed.data);
+    revalidatePath("/panel/pagos", "layout");
+    return { ok: true, paymentId: payment.id };
+  } catch (err) {
+    return { ...fromServiceError(err), values };
+  }
+}
+
+/** La familia (o el alumno que responde por sí mismo) avisa que ya depositó o transfirió. */
+export async function reportPaymentAction(
+  _prev: PaymentFormState,
+  formData: FormData,
+): Promise<PaymentFormState> {
+  const { accessToken, user } = await requireRole("padre", "estudiante");
+  const values = bankValues(formData);
+  const parsed = paymentReportInputSchema.safeParse({ chargeIds: formData.getAll("chargeIds"), ...values });
+  if (!parsed.success) return { ...fromZodError(parsed.error), values };
+  try {
+    const payment =
+      user.role === "estudiante"
+        ? await academic.reportMyPayment(accessToken, parsed.data)
+        : await academic.reportChildPayment(
+            accessToken,
+            z.uuid().parse(formData.get("studentId")),
+            parsed.data,
+          );
+    revalidatePath("/panel/pagos", "layout");
+    return {
+      ok: true,
+      paymentId: payment.id,
+      message: "Aviso enviado. El centro lo revisa en el banco y te deja el recibo aquí.",
+    };
+  } catch (err) {
+    return { ...fromServiceError(err), values };
+  }
+}
+
+export async function withdrawReportAction(formData: FormData) {
+  const { accessToken } = await requireRole("padre", "estudiante");
+  await academic.withdrawReport(accessToken, z.uuid().parse(formData.get("id")));
+  revalidatePath("/panel/pagos", "layout");
+}
+
+/** La oficina encontró el dinero en el banco: se confirma y se numera el recibo. */
+export async function confirmReportAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { accessToken } = await office();
+  try {
+    const p = await academic.confirmReport(accessToken, z.uuid().parse(formData.get("id")));
+    revalidatePath("/panel/pagos", "layout");
+    return { ok: true, message: `Confirmado: recibo ${p.receiptNumber} de ${p.studentName}.` };
+  } catch (err) {
+    return fromServiceError(err);
+  }
+}
+
+export async function rejectReportAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { accessToken } = await office();
+  const parsed = rejectPaymentSchema.safeParse({ reason: formData.get("reason") });
+  if (!parsed.success) return fromZodError(parsed.error);
+  try {
+    await academic.rejectReport(accessToken, z.uuid().parse(formData.get("id")), parsed.data.reason);
+    revalidatePath("/panel/pagos", "layout");
+    return { ok: true, message: "Aviso rechazado. La familia ve el motivo en su estado de cuenta." };
+  } catch (err) {
+    return fromServiceError(err);
+  }
+}
+
+export async function saveBankInfoAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { accessToken } = await requireRole("admin");
+  const parsed = bankInfoInputSchema.safeParse({ bankInfo: formData.get("bankInfo") ?? "" });
+  if (!parsed.success) return fromZodError(parsed.error);
+  try {
+    await academic.saveBankInfo(accessToken, parsed.data.bankInfo);
   } catch (err) {
     return fromServiceError(err);
   }
   revalidatePath("/panel/pagos", "layout");
-  redirect(`/panel/pagos/recibo/${id}?nuevo=1`);
+  return { ok: true, message: "Guardado. Las familias ven estas cuentas al avisar un pago." };
 }
 
 export async function voidPaymentAction(_prev: FormState, formData: FormData): Promise<FormState> {

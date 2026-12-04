@@ -2,6 +2,7 @@ import type { FileStore } from "@escolar/service-kit";
 import type { Db } from "./db/client";
 import type { IdentityClient } from "./lib/identity-client";
 import type { PlanDrafter } from "./lib/plan-assistant";
+import type { QuizAssistant } from "./lib/quiz-assistant";
 
 export interface AcademicDeps {
   db: Db;
@@ -10,6 +11,8 @@ export interface AcademicDeps {
   today: () => string;
   /** Asistente de planificación con IA; null si la instalación no lo tiene configurado. */
   planDrafter: PlanDrafter | null;
+  /** Asistente de exámenes con IA (preguntas y calificación de abiertas); null si no hay proveedor. */
+  quizAssistant: QuizAssistant | null;
   /** Dónde se guardan los libros y documentos de la biblioteca (S3 en AWS, una carpeta en la demo). */
   files: FileStore;
   /** Llave de la instalación para cifrar las llaves secretas de la pasarela de cada centro. */
