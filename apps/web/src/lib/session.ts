@@ -50,12 +50,17 @@ export async function clearMfaChallenge() {
   jar.delete({ name: accountCookie(MFA_COOKIE, account), path: "/login" });
 }
 
-/** Un lugar libre para otra cuenta en este navegador, o null si ya están todos ocupados. */
-export async function freeAccount(): Promise<number | null> {
-  const open = new Set(
-    ((await headers()).get(OPEN_ACCOUNTS_HEADER) ?? "").split(",").filter(Boolean).map(Number),
-  );
-  open.add(await currentAccount());
-  for (let n = 0; n < MAX_ACCOUNTS; n++) if (!open.has(n)) return n;
-  return null;
+/** Las cuentas con sesión guardada en este navegador (las anota el proxy). */
+export async function openAccounts(): Promise<number[]> {
+  return ((await headers()).get(OPEN_ACCOUNTS_HEADER) ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n >= 0 && n < MAX_ACCOUNTS);
+}
+
+/** El `nonce` de esta respuesta (lo pone el proxy en producción), para un script propio en la página. */
+export async function scriptNonce(): Promise<string | undefined> {
+  const policy = (await headers()).get("content-security-policy") ?? "";
+  return /'nonce-([^']+)'/.exec(policy)?.[1];
 }

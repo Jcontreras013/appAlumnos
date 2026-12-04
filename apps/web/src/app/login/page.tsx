@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { Icon, type IconName } from "@/components/icons";
 import { ClearOfflinePages } from "@/components/offline";
-import { TabAccount } from "@/components/tab-account";
+import { NEW_TAB_SCRIPT, TabAccount } from "@/components/tab-account";
 import { APP_MARK, APP_NAME, APP_TAGLINE } from "@/lib/brand";
-import { currentAccount } from "@/lib/session";
+import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { LastSchoolBadge } from "./last-school";
 import { LoginForm } from "./login-form";
 
@@ -29,12 +29,19 @@ const FUNCIONES: Array<{ icon: IconName; title: string; text: string }> = [
 ];
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const [{ expirada, inactiva }, account] = await Promise.all([searchParams, currentAccount()]);
+  const [{ expirada, inactiva }, account, open, nonce] = await Promise.all([
+    searchParams,
+    currentAccount(),
+    openAccounts(),
+    scriptNonce(),
+  ]);
   const hola = saludo();
 
   return (
     <main className="min-h-dvh bg-slate-50 lg:grid lg:grid-cols-[1.05fr_1fr] lg:bg-white">
-      <TabAccount rendered={account} />
+      {/* biome-ignore lint/security/noDangerouslySetInnerHtml: texto fijo del propio código, con nonce. */}
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: NEW_TAB_SCRIPT }} />
+      <TabAccount rendered={account} open={open} login />
       {/* En un dispositivo compartido, las páginas guardadas del maestro anterior no quedan a la vista
           (no al abrir otra cuenta: la de las otras pestañas sigue en uso). */}
       {account === 0 && <ClearOfflinePages />}

@@ -168,3 +168,8 @@
     animation: none;
   }
 }
+
+/* Pestaña nueva con la dirección escrita: no se muestra mientras va a la pantalla de entrada (tab-account.tsx). */
+html[data-cuenta-nueva] body {
+  visibility: hidden;
+}

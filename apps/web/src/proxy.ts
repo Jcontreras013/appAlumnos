@@ -154,6 +154,18 @@ export async function proxy(request: NextRequest) {
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
 
   if (pathname.startsWith("/login")) {
+    // Pestaña nueva: este lugar empieza en blanco. Si guardaba la sesión de una pestaña que ya se cerró,
+    // esa sesión se cierra (nadie la está usando).
+    if (request.method === "GET" && request.nextUrl.searchParams.get("nueva") === "1") {
+      await revoke(refreshToken);
+      const url = request.nextUrl.clone();
+      url.searchParams.delete("nueva");
+      const response = NextResponse.redirect(url);
+      response.cookies.delete(accountCookie(ACCESS_COOKIE, account));
+      response.cookies.delete(accountCookie(REFRESH_COOKIE, account));
+      response.cookies.delete(accountCookie(ACTIVITY_COOKIE, account));
+      return response;
+    }
     const now = Date.now();
     const { known } = lastActivity(request, now);
     const idle = known > 0 && now - known > idleMinutes() * 60_000;

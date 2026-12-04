@@ -66,3 +66,54 @@ export function sendAccountWithFetch() {
     return original(input, { ...init, headers });
   };
 }
+
+/*
+ * Qué cuentas usan las pestañas abiertas: cada página anota su cuenta cada tanto en localStorage
+ * (compartido entre pestañas) y la borra al cerrarse. Una anotación vieja es de una pestaña cerrada.
+ */
+const ALIVE_KEY = "conecta-cuentas-abiertas";
+/** Las pestañas en segundo plano pueden anotar solo una vez por minuto (el navegador las frena). */
+const ALIVE_MS = 90_000;
+
+type AliveMap = Record<string, { account: number; at: number }>;
+
+function readAlive(): AliveMap {
+  try {
+    const value = JSON.parse(localStorage.getItem(ALIVE_KEY) ?? "{}");
+    return value && typeof value === "object" ? (value as AliveMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeAlive(map: AliveMap) {
+  try {
+    const now = Date.now();
+    for (const [id, entry] of Object.entries(map)) if (now - entry.at > ALIVE_MS) delete map[id];
+    localStorage.setItem(ALIVE_KEY, JSON.stringify(map));
+  } catch {
+    // Sin almacenamiento: cada pestaña nueva elige como si no hubiera otras.
+  }
+}
+
+export function markAlive(page: string, account: number) {
+  const map = readAlive();
+  map[page] = { account, at: Date.now() };
+  writeAlive(map);
+}
+
+export function dropAlive(page: string) {
+  const map = readAlive();
+  delete map[page];
+  writeAlive(map);
+}
+
+/** Las cuentas que usa alguna otra pestaña abierta. */
+export function aliveAccounts(exceptPage: string): Set<number> {
+  const now = Date.now();
+  const alive = new Set<number>();
+  for (const [id, entry] of Object.entries(readAlive())) {
+    if (id !== exceptPage && now - entry.at <= ALIVE_MS) alive.add(entry.account);
+  }
+  return alive;
+}
