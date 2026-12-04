@@ -40,7 +40,9 @@ export default async function StudentAccountPage({ params }: PageProps<"/panel/p
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-6">
           <section className="card p-5">
-            <h2 className="mb-3 font-semibold text-slate-900">Registrar un pago en la oficina</h2>
+            <h2 className="mb-3 font-semibold text-slate-900">
+              Registrar un pago (caja, depósito o transferencia)
+            </h2>
             {pending.length === 0 ? (
               <p className="text-sm text-slate-500">No debe nada.</p>
             ) : (
@@ -72,7 +74,11 @@ export default async function StudentAccountPage({ params }: PageProps<"/panel/p
                       </span>
                     </div>
                     <p className="text-xs text-slate-500">
-                      {PAYMENT_METHOD_LABELS[p.method]} · {p.items.map((i) => i.name).join(", ")} · {p.byName}
+                      {PAYMENT_METHOD_LABELS[p.method]}
+                      {p.bank && ` · ${p.bank}`}
+                      {p.reference && !p.reference.startsWith("PAGO") && ` · Ref. ${p.reference}`} ·{" "}
+                      {p.items.map((i) => i.name).join(", ")} ·{" "}
+                      {p.reviewedByName ? `avisó ${p.byName}, confirmó ${p.reviewedByName}` : p.byName}
                       {p.status === "anulado" && ` · ANULADO: ${p.voidReason}`}
                     </p>
                     {p.reference?.startsWith("PAGO DOBLE") && p.status !== "anulado" && (

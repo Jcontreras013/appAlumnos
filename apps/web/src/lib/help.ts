@@ -221,9 +221,10 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
-        title: "Pago con tarjeta (Tilopay)",
+        title: "Configurar pagos: cuentas del banco y tarjeta (Tilopay)",
         steps: [
-          "En «Pagos» → «Pago con tarjeta (Tilopay)», escribe el API Key, el API User y el API Password de la cuenta Tilopay del centro (admin.tilopay.com → Integraciones de plataforma). El dinero llega directo al centro.",
+          "En «Pagos» → «Configurar pagos», escribe las cuentas del centro para depósitos y transferencias (banco, número de cuenta y a nombre de quién). Las familias las ven cuando avisan que ya pagaron.",
+          "Para la tarjeta, en la misma página escribe el API Key, el API User y el API Password de la cuenta Tilopay del centro (admin.tilopay.com → Integraciones de plataforma). El dinero llega directo al centro.",
           "Mientras la cuenta de Tilopay esté en modo de prueba, elige «En modo de prueba»: se paga con tarjetas de prueba y el recibo dice «PAGO DE PRUEBA». Cuando Tilopay active los cobros reales, cambia a «En producción».",
           "Solo la dirección anula un pago mal registrado (los cobros vuelven a quedar pendientes). Si fue con tarjeta, la devolución del dinero se hace en Tilopay.",
         ],
@@ -422,7 +423,10 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En «Pagos», «Nuevo cobro»: concepto, monto, vencimiento y a quiénes (todo el centro, un grado o una sección). Se crea un cobro para cada alumno.",
           "«Quién debe» muestra el saldo de cada alumno por sección. Toca un alumno para ver su estado de cuenta.",
-          "Cuando una familia paga en la oficina: marca los cobros, elige efectivo, depósito o transferencia y toca «Registrar pago y ver recibo». El recibo se numera solo y se puede imprimir.",
+          "Para registrar un pago, busca al alumno en «Quién debe» (hay buscador), marca los cobros y elige efectivo, depósito o transferencia. En depósito y transferencia escribe el banco, el número de referencia y la fecha, y si quieres sube la foto de la boleta. Toca «Registrar pago y ver recibo»: el recibo se numera solo y se puede imprimir.",
+          "CONECTA no deja registrar dos veces el mismo número de referencia del mismo banco: así no se cuenta dos veces el mismo depósito.",
+          "Cuando una familia avisa desde su cuenta que ya depositó o transfirió, aparece en «Pagos por confirmar» con el banco, la referencia, la fecha y la foto del comprobante. Búscalo en el estado de cuenta del banco: si está, toca «Confirmar» (se genera el recibo); si no, «Rechazar» y escribe por qué (la familia lo ve).",
+          "«Reporte de lo recibido» muestra lo que entró entre dos fechas, con totales por forma de pago y por banco. «Descargar para Excel» sirve para cuadrar con la caja y con el estado de cuenta del banco.",
           "Los pagos con tarjeta de las familias llegan solos, con su recibo.",
         ],
       },
@@ -548,7 +552,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En «Mis notas» ves tus notas por materia y parcial, tu asistencia, las tareas de la semana y tu horario.",
           "Si aparece «Pide apoyo a tus maestros», todavía hay tiempo de mejorar: habla con ellos.",
-          "Si respondes por ti mismo (eres mayor de edad o pagas tu colegiatura), en «Mis pagos» ves lo que debes, pagas con tarjeta y descargas tus recibos.",
+          "Si respondes por ti mismo (eres mayor de edad o pagas tu colegiatura), en «Mis pagos» ves lo que debes, pagas con tarjeta o avisas que depositaste, y descargas tus recibos.",
           "En «Biblioteca» están los libros y guías de tu grado; los puedes guardar para leer sin internet.",
         ],
       },
@@ -574,6 +578,8 @@ export const HELP_GUIDES: HelpGuide[] = [
           "En «Pagos» ves lo que debe cada hijo (mensualidades, matrícula…) y cuándo vence.",
           "Si el centro recibe tarjeta: marca lo que quieres pagar y toca «Pagar con tarjeta». Pagas en la página segura de Tilopay; CONECTA no ve los datos de tu tarjeta.",
           "Al terminar vuelves a CONECTA con tu recibo. También quedan todos tus recibos en «Pagos».",
+          "Si pagaste en el banco (depósito o transferencia), abre «¿Ya pagaste por depósito o transferencia? Avisa al centro»: marca lo que pagaste, escribe el banco, el número de referencia y la fecha, y sube la foto o captura del comprobante.",
+          "Mientras el centro lo revisa, esos cobros dicen «En revisión». Cuando lo confirma, te aparece el recibo; si no lo encuentra, ves el motivo y puedes volver a avisar.",
         ],
       },
       {

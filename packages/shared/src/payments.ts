@@ -29,8 +29,38 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
 /** Los que registra la oficina a mano (la tarjeta llega sola desde la pasarela). */
 export const OFFICE_PAYMENT_METHODS = ["efectivo", "deposito", "transferencia"] as const;
 
+/** Depósito y transferencia: llevan banco, fecha y número de referencia (para cuadrar con el banco). */
+export const BANK_PAYMENT_METHODS = ["deposito", "transferencia"] as const;
+export type BankPaymentMethod = (typeof BANK_PAYMENT_METHODS)[number];
+export const isBankMethod = (m: string): m is BankPaymentMethod =>
+  (BANK_PAYMENT_METHODS as readonly string[]).includes(m);
+
+/** Bancos más comunes en Honduras (sugerencias: se puede escribir otro). */
+export const HONDURAS_BANKS = [
+  "Banco Atlántida",
+  "BAC Credomatic",
+  "Banco Ficohsa",
+  "Banco de Occidente",
+  "Banpaís",
+  "Davivienda",
+  "Banrural",
+  "Banco Lafise",
+  "Banco Promerica",
+  "Banco Cuscatlán",
+  "Banco Azteca",
+  "Banco Popular",
+  "Banhcafé",
+  "Banco de los Trabajadores",
+  "Banadesa",
+  "Cooperativa",
+] as const;
+
 export type ChargeStatus = "pendiente" | "pagado" | "anulado";
-export type PaymentStatus = "pendiente" | "confirmado" | "fallido" | "anulado";
+/**
+ * «reportado»: la familia avisó que depositó o transfirió y la oficina todavía no lo confirma
+ * (aparta esos cobros); «rechazado»: la oficina no encontró el dinero y dijo por qué.
+ */
+export type PaymentStatus = "pendiente" | "reportado" | "confirmado" | "rechazado" | "fallido" | "anulado";
 
 /** Lempiras escritos («1,250.50», «L 300») a centavos enteros (ver money.ts). */
 export const moneySchema = z
@@ -66,14 +96,93 @@ export type FeeInput = z.infer<typeof feeInputSchema>;
 /** Lo que se envía al servicio: el monto tal como se escribió (el servicio lo pasa a centavos). */
 export type FeeRequest = z.input<typeof feeInputSchema>;
 
-export const officePaymentInputSchema = z.object({
-  studentId: z.uuid(),
-  chargeIds: z.array(z.uuid()).min(1, { error: "Marca al menos un cobro" }).max(50),
-  method: z.enum(OFFICE_PAYMENT_METHODS, { error: "Elige cómo pagó" }),
-  /** Número de depósito o de transferencia (opcional en efectivo). */
-  reference: z.preprocess((v) => (v === "" ? undefined : v), z.string().trim().max(80).optional()),
-});
+const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+/** «banco atlantida» → «Banco Atlántida»: los bancos conocidos se guardan siempre igual (para los totales). */
+export function canonicalBank(name: string): string {
+  const key = (v: string) =>
+    v
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim()
+      // «Ficohsa» y «Banco Ficohsa» son el mismo.
+      .replace(/^banco (de )?/, "");
+  const typed = key(name);
+  return HONDURAS_BANKS.find((b) => key(b) === typed) ?? name.trim().replace(/\s+/g, " ");
+}
+const bankSchema = z.preprocess(
+  blankToUndefined,
+  z.string().trim().min(2).max(60).transform(canonicalBank).optional(),
+);
+const referenceSchema = z.preprocess(blankToUndefined, z.string().trim().max(80).optional());
+const paidOnSchema = z.preprocess(
+  blankToUndefined,
+  z.iso.date({ error: "Elige la fecha en que se hizo el depósito" }).optional(),
+);
+
+/** En depósito y transferencia el banco y el número de referencia son obligatorios. */
+function requireBankData(
+  v: { method: string; bank?: string; reference?: string },
+  ctx: z.RefinementCtx<unknown>,
+) {
+  if (!isBankMethod(v.method)) return;
+  if (!v.bank) ctx.addIssue({ code: "custom", path: ["bank"], message: "Escribe el banco" });
+  if (!v.reference || v.reference.length < 3)
+    ctx.addIssue({
+      code: "custom",
+      path: ["reference"],
+      message: "Escribe el número de referencia o de la boleta",
+    });
+}
+
+export const officePaymentInputSchema = z
+  .object({
+    studentId: z.uuid(),
+    chargeIds: z.array(z.uuid()).min(1, { error: "Marca al menos un cobro" }).max(50),
+    method: z.enum(OFFICE_PAYMENT_METHODS, { error: "Elige cómo pagó" }),
+    /** Banco del depósito o de la transferencia. */
+    bank: bankSchema,
+    /** Número de la boleta de depósito o de la transferencia (obligatorio si no es efectivo). */
+    reference: referenceSchema,
+    /** Fecha del depósito o la transferencia (si no se dice, hoy). */
+    paidOn: paidOnSchema,
+  })
+  .superRefine(requireBankData);
 export type OfficePaymentInput = z.infer<typeof officePaymentInputSchema>;
+
+/**
+ * La familia (o el alumno que responde por sí mismo) avisa que ya pagó por depósito o transferencia.
+ * Queda «por confirmar» hasta que la oficina lo revisa en el banco.
+ */
+export const paymentReportInputSchema = z
+  .object({
+    chargeIds: z.array(z.uuid()).min(1, { error: "Marca lo que pagaste" }).max(50),
+    method: z.enum(BANK_PAYMENT_METHODS, { error: "Elige si fue depósito o transferencia" }),
+    bank: bankSchema,
+    reference: referenceSchema,
+    paidOn: z.iso.date({ error: "Elige la fecha en que pagaste" }),
+  })
+  .superRefine(requireBankData);
+export type PaymentReportInput = z.infer<typeof paymentReportInputSchema>;
+
+/** La oficina no encontró el depósito: la familia ve el motivo. */
+export const rejectPaymentSchema = z.object({
+  reason: z.string().trim().min(5, { error: "Escribe por qué no se confirma" }).max(300),
+});
+
+/** Cuentas del centro para depósitos y transferencias (texto libre que ven las familias). */
+export const bankInfoInputSchema = z.object({
+  bankInfo: z.string().trim().max(1000, { error: "Máximo 1,000 letras" }),
+});
+
+/** Reporte de lo recibido (fechas en hora de Honduras, ambas incluidas). */
+export const receivedQuerySchema = z.object({
+  from: z.iso.date(),
+  to: z.iso.date(),
+  method: z.preprocess(blankToUndefined, z.enum(PAYMENT_METHODS).optional()),
+});
+export type ReceivedQuery = z.infer<typeof receivedQuerySchema>;
 
 export const voidPaymentSchema = z.object({
   reason: z.string().trim().min(3, { error: "Escribe por qué se anula" }).max(300),
@@ -131,6 +240,8 @@ export interface ChargeDto {
   overdue: boolean;
   paidAt: string | null;
   paymentId: string | null;
+  /** La familia avisó que lo pagó por depósito o transferencia y la oficina lo está revisando. */
+  inReview: boolean;
 }
 
 export interface PaymentDto {
@@ -143,12 +254,39 @@ export interface PaymentDto {
   method: PaymentMethod;
   reference: string | null;
   status: PaymentStatus;
-  /** Quién lo registró en la oficina, o quién pagó en línea. */
+  /** Quién lo registró en la oficina, quién pagó en línea o quién avisó del depósito. */
   byName: string;
   createdAt: string;
   confirmedAt: string | null;
   voidReason: string | null;
   items: Array<{ name: string; amountCents: number }>;
+  /** Banco del depósito o la transferencia. */
+  bank: string | null;
+  /** Fecha del depósito o la transferencia. */
+  paidOn: string | null;
+  /** Hay foto o PDF del comprobante (se abre en /payments/:id/proof). */
+  hasProof: boolean;
+  /** Quién de la oficina confirmó o rechazó el aviso de la familia. */
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  /** Por qué la oficina no confirmó el aviso. */
+  rejectReason: string | null;
+  /** Lo registró la familia (aviso), no la oficina ni la pasarela. */
+  reported: boolean;
+}
+
+/** Lo recibido entre dos fechas, con totales para cuadrar con el estado de cuenta del banco. */
+export interface ReceivedReportDto {
+  from: string;
+  to: string;
+  payments: PaymentDto[];
+  totalCents: number;
+  count: number;
+  byMethod: Array<{ method: PaymentMethod; totalCents: number; count: number }>;
+  byBank: Array<{ bank: string; totalCents: number; count: number }>;
+  voidedCents: number;
+  /** Se cortó la lista (hay más pagos que los mostrados): conviene un rango más corto. */
+  truncated: boolean;
 }
 
 export interface StudentAccountDto {
@@ -161,6 +299,10 @@ export interface StudentAccountDto {
   overdueCents: number;
   /** El centro cobra con tarjeta en línea. */
   onlinePayments: boolean;
+  /** Avisos de depósito o transferencia por confirmar y los rechazados de los últimos 60 días. */
+  reports: PaymentDto[];
+  /** Cuentas del centro para depositar o transferir (lo escribe la dirección). */
+  bankInfo: string;
 }
 
 /** Quién debe: un renglón por alumno con cobros pendientes. */
@@ -183,6 +325,8 @@ export interface PaymentSettingsDto {
   hasPassword: boolean;
   /** La instalación tiene con qué cifrar las contraseñas (si no, no se pueden guardar). */
   canStoreSecrets: boolean;
+  /** Cuentas del centro para depósitos y transferencias. */
+  bankInfo: string;
 }
 
 /** Lo que devuelve CONECTA al empezar un pago con tarjeta: la página de pago de Tilopay. */

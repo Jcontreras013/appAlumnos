@@ -1040,13 +1040,30 @@ export const payments = pgTable(
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),
+    /** Depósito o transferencia: banco y fecha en que se hizo (la referencia va en `reference`). */
+    bank: text("bank"),
+    paidOn: date("paid_on", { mode: "string" }),
+    /** Foto o PDF del comprobante, en el almacenamiento de archivos. */
+    proofKey: text("proof_key"),
+    proofName: text("proof_name"),
+    proofType: text("proof_type"),
+    proofSize: integer("proof_size"),
+    /** Aviso de la familia: quién de la oficina lo confirmó o rechazó, y por qué se rechazó. */
+    reviewedByUserId: uuid("reviewed_by_user_id"),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    rejectReason: text("reject_reason"),
     createdAt: createdAt(),
   },
   (t) => [
     unique("payments_receipt_unique").on(t.schoolId, t.receiptNumber),
     index("payments_school_idx").on(t.schoolId, t.createdAt),
     index("payments_student_idx").on(t.studentId),
-    check("payments_status", sql`${t.status} in ('pendiente', 'confirmado', 'fallido', 'anulado')`),
+    index("payments_status_idx").on(t.schoolId, t.status),
+    check(
+      "payments_status",
+      sql`${t.status} in ('pendiente', 'reportado', 'confirmado', 'rechazado', 'fallido', 'anulado')`,
+    ),
     check("payments_method", sql`${t.method} in ('efectivo', 'deposito', 'transferencia', 'tarjeta')`),
   ],
 );
@@ -1077,11 +1094,13 @@ export const paymentSettings = pgTable("payment_settings", {
   enabled: boolean("enabled").notNull().default(false),
   mode: text("mode").notNull().default("sandbox"),
   /** API Key de Tilopay. */
-  apiKey: text("api_key").notNull(),
+  apiKey: text("api_key").notNull().default(""),
   /** API User de Tilopay. */
-  apiUser: text("api_user").notNull(),
+  apiUser: text("api_user").notNull().default(""),
   /** API Password de Tilopay, cifrada. */
   passwordEncrypted: text("password_encrypted"),
+  /** Cuentas del centro para depósitos y transferencias, tal como las ven las familias. */
+  bankInfo: text("bank_info").notNull().default(""),
   updatedByUserId: uuid("updated_by_user_id").notNull(),
   updatedAt: updatedAt(),
 });

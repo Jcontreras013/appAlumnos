@@ -1,4 +1,4 @@
-import { formatDate, formatLempiras, PAYMENT_METHOD_LABELS } from "@escolar/shared";
+import { formatDate, formatDay, formatLempiras, isBankMethod, PAYMENT_METHOD_LABELS } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,6 +6,7 @@ import { PrintButton } from "@/components/print-button";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
+import { ProofUpload } from "../../forms";
 
 export const metadata: Metadata = { title: "Recibo" };
 
@@ -13,13 +14,14 @@ export const metadata: Metadata = { title: "Recibo" };
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/panel/pagos/recibo/[id]">) {
   const session = await requireRole("admin", "secretaria", "padre", "estudiante");
   const { id } = await params;
-  const { nuevo } = await searchParams;
+  const { nuevo, sinfoto } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const p = await academic.payment(session.accessToken, id).catch((err) => {
     if (err instanceof ServiceError && err.status === 404) notFound();
     throw err;
   });
   const family = session.user.role === "padre";
+  const office = session.user.role === "admin" || session.user.role === "secretaria";
   const when = p.confirmedAt ?? p.createdAt;
 
   return (
@@ -45,6 +47,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           className="rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-sm text-brand-900 print:hidden"
         >
           Pago registrado.
+          {sinfoto && " La foto del comprobante no subió: puedes subirla otra vez aquí abajo."}
         </p>
       )}
       <article className="card space-y-5 p-6 print:border-0 print:shadow-none">
@@ -80,9 +83,23 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
             <dt className="text-slate-500">Forma de pago</dt>
             <dd className="font-medium text-slate-900">
               {PAYMENT_METHOD_LABELS[p.method]}
-              {p.reference && ` · ${p.reference}`}
+              {p.bank && ` · ${p.bank}`}
             </dd>
           </div>
+          {p.reference && (
+            <div>
+              <dt className="text-slate-500">Referencia</dt>
+              <dd className="font-medium text-slate-900">{p.reference}</dd>
+            </div>
+          )}
+          {p.paidOn && (
+            <div>
+              <dt className="text-slate-500">
+                {p.method === "transferencia" ? "Transferido el" : "Depositado el"}
+              </dt>
+              <dd className="font-medium text-slate-900">{formatDay(p.paidOn)}</dd>
+            </div>
+          )}
         </dl>
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -109,9 +126,33 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           </tfoot>
         </table>
         <p className="text-xs text-slate-500">
-          {p.method === "tarjeta" ? `Pagado en línea por ${p.byName}.` : `Recibió: ${p.byName}.`}
+          {p.method === "tarjeta"
+            ? `Pagado en línea por ${p.byName}.`
+            : p.reviewedByName
+              ? `Avisó: ${p.byName}. Confirmó en el banco: ${p.reviewedByName}.`
+              : `Recibió: ${p.byName}.`}
         </p>
       </article>
+      {isBankMethod(p.method) && (
+        <div className="flex flex-wrap items-center gap-4 text-sm print:hidden">
+          {p.hasProof && (
+            <a
+              href={`/panel/pagos/comprobante/${p.id}`}
+              target="_blank"
+              rel="noopener"
+              className="font-semibold text-brand-700 hover:underline"
+            >
+              Ver comprobante del banco ↗
+            </a>
+          )}
+          {office && p.status === "confirmado" && (
+            <ProofUpload
+              paymentId={p.id}
+              label={p.hasProof ? "Cambiar comprobante" : "Adjuntar foto del comprobante"}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
