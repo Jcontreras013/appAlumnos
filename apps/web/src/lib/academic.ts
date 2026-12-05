@@ -331,6 +331,8 @@ export const academic = {
     call<AnnouncementDto>("/announcements", { method: "POST", token, body: input }),
   removeAnnouncement: (token: string, id: string) =>
     call<void>(`/announcements/${id}`, { method: "DELETE", token }),
+  removeAnnouncementFile: (token: string, fileId: string) =>
+    call<void>(`/announcement-files/${fileId}`, { method: "DELETE", token }),
   announcementAcks: (token: string, id: string) =>
     call<AnnouncementAcksDto>(`/announcements/${id}/acks`, { token }),
   ackAnnouncement: (token: string, id: string) =>

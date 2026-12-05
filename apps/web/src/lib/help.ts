@@ -182,6 +182,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "En «Avisos» ves lo que la dirección publica para el personal.",
           "También puedes avisar a las familias de tus secciones: escribe el aviso, elige la sección y toca «Publicar aviso». A las familias les llega al teléfono.",
           "Si marcas la casilla para pedir que las familias confirmen «Enterado», debajo del aviso verás cuántas lo confirmaron; «Ver quién falta» muestra a quién llamar.",
+          "Después de publicarlo, debajo del aviso puedes agregar hasta 5 fotos o archivos (la circular en PDF, la foto del evento).",
         ],
       },
       FAMILY_INQUIRIES,
@@ -324,6 +325,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Elige si es para el personal, para las familias o para ambos, y si es solo para una sección. Vence solo (30 días si no dices otra fecha).",
           "Las familias lo ven en «Mis hijos» y les llega un aviso al teléfono.",
           "Para algo importante, marca la casilla para pedir que las familias confirmen «Enterado» y revisa con «Ver quién falta».",
+          "Debajo de cada aviso que publicaste puedes agregar hasta 5 fotos o archivos (PDF, Word, Excel o PowerPoint).",
         ],
       },
       FAMILY_INQUIRIES,
@@ -520,7 +522,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "Si un alumno se va a otro centro: en su ficha, «Trasladar a otro centro». Si ese centro no usa CONECTA, imprime la constancia de traslado.",
           "Los alumnos que llegan aparecen en «Traslados» (con un número en el menú): elige la sección y «Recibir», o «No recibirlo» con el motivo.",
-          "En «Avisos» puedes publicar avisos para las familias o el personal.",
+          "En «Avisos» puedes publicar avisos para las familias o el personal, con hasta 5 fotos o archivos.",
         ],
       },
     ],
@@ -612,7 +614,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Si el centro decidió una medida de conducta (por ejemplo, una citación o una suspensión), aparece en «Conducta» con la nota de la dirección.",
           "Más abajo está el horario de clases de su sección.",
           "Si el centro registró un llamado de atención o una medida y te la avisó, aparece en «Llamados de atención y medidas».",
-          "Arriba de «Mis hijos» aparecen los avisos del centro. Si un aviso tiene el botón «Enterado», tócalo para que el centro sepa que lo leíste.",
+          "Arriba de «Mis hijos» aparecen los avisos del centro. Si un aviso tiene el botón «Enterado», tócalo para que el centro sepa que lo leíste. Toca una foto o un archivo del aviso para verlo grande o descargarlo.",
         ],
       },
       {

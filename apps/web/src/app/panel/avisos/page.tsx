@@ -53,6 +53,7 @@ export default async function AnnouncementsPage() {
             <AnnouncementList
               items={current}
               showAudience={!teacher}
+              manageFiles
               action={(a) =>
                 a.canDelete ? (
                   <form action={removeAnnouncementAction}>
