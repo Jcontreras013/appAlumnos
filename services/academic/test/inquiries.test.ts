@@ -91,6 +91,8 @@ describe("avisos con «Enterado»", () => {
     expect(res.status).toBe(201);
     notice = res.body;
     expect(notice).toMatchObject({ requiresAck: true, canDelete: true, ackStats: { acked: 0, expected: 1 } });
+    // Al teléfono de las familias de esa sección (y de nadie más).
+    expect(ctx.notices.at(-1)).toEqual({ kind: "aviso", userIds: [mom.id] });
 
     const other = await ctx.call(ana, "POST", "/announcements", {
       title: "Otra sección",
@@ -176,6 +178,7 @@ describe("consultas de las familias", () => {
       familyName: "Mamá de Luis",
       canCancel: true,
     });
+    expect(ctx.notices.at(-1)).toEqual({ kind: "consulta_nueva", userIds: [ana.id] });
   });
 
   it("no se puede escribir a quien no le da clases al hijo ni por el hijo de otro", async () => {
@@ -228,6 +231,7 @@ describe("consultas de las familias", () => {
       answer: "Que practique 15 minutos diarios con la guía.",
     });
     expect(res.status).toBe(200);
+    expect(ctx.notices.at(-1)).toEqual({ kind: "consulta_respondida", userIds: [mom.id] });
     expect(res.body).toMatchObject({
       status: "respondida",
       answeredByName: "Ana Martínez",
@@ -288,6 +292,8 @@ describe("consultas de las familias", () => {
       cancelledByFamily: true,
       cancelReason: "Me surgió un viaje.",
     });
+    // La maestra que dio la cita se entera.
+    expect(ctx.notices.at(-1)).toEqual({ kind: "cita_cancelada", userIds: [ana.id] });
   });
 
   it("el maestro la pasa a la dirección; la dirección (o la coordinación) responde", async () => {
@@ -303,6 +309,7 @@ describe("consultas de las familias", () => {
     const fwd = await ctx.call<InquiryDto>(ana, "POST", `/inquiries/${q.id}/forward`, {
       note: "Esto lo decide la dirección.",
     });
+    expect(ctx.notices.at(-1)).toEqual({ kind: "consulta_nueva", direction: true });
     expect(fwd.body).toMatchObject({
       withDirection: true,
       forwardedByName: "Ana Martínez",
@@ -338,7 +345,8 @@ describe("consultas de las familias", () => {
   });
 
   it("la maestra que da varias materias al grado sale una sola vez", async () => {
-    const science = (await ctx.call<{ id: string }>(director, "POST", "/subjects", { name: "Ciencias" })).body;
+    const science = (await ctx.call<{ id: string }>(director, "POST", "/subjects", { name: "Ciencias" }))
+      .body;
     await ctx.call(director, "POST", "/assignments", {
       sectionId: structure.sectionA.id,
       subjectId: science.id,

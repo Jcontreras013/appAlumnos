@@ -1,4 +1,4 @@
-import { ROLES, SCHOOL_SECTORS } from "@escolar/shared";
+import { type NoticeKind, ROLES, SCHOOL_SECTORS } from "@escolar/shared";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -356,6 +356,34 @@ export const pushDevices = pgTable(
   (t) => [
     index("push_devices_user_idx").on(t.userId),
     check("push_devices_platform_check", sql`${t.platform} in ('android')`),
+  ],
+);
+
+/**
+ * Avisos al teléfono que pidió el servicio académico (consultas, avisos del centro). Los que caen fuera
+ * del horario de atención esperan aquí y salen al empezar la jornada, uno por persona y tipo.
+ */
+export const pushNotices = pgTable(
+  "push_notices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: uuid("school_id")
+      .notNull()
+      .references(() => schools.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<NoticeKind>().notNull(),
+    createdAt: createdAt(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("push_notices_pending_idx").on(t.sentAt, t.userId),
+    // Los mismos valores que NOTICE_KINDS.
+    check(
+      "push_notices_kind_check",
+      sql`${t.kind} in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso')`,
+    ),
   ],
 );
 

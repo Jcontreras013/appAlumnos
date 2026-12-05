@@ -1,4 +1,11 @@
-import { brandCssVariables, isRegionalRole, MESSAGING_ROLES, ROLE_LABELS, type Role } from "@escolar/shared";
+import {
+  brandCssVariables,
+  isRegionalRole,
+  MESSAGING_ROLES,
+  PUSH_ROLES,
+  ROLE_LABELS,
+  type Role,
+} from "@escolar/shared";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -220,7 +227,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           }}
         />
       )}
-      <NativeAppBridge messaging={messaging} />
+      <NativeAppBridge notify={!gated && is(...PUSH_ROLES)} />
       {/* En el celular la barra va escondida (botón ☰ del encabezado); en la computadora se ve, y el botón
           del encabezado la esconde o la muestra. */}
       <aside className="hidden border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:group-data-[barra=oculta]/panel:hidden print:hidden">

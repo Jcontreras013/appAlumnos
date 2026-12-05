@@ -5,6 +5,7 @@ import {
   addDays,
   announcementInputSchema,
   isIsoDate,
+  MAX_NOTICE_TARGETS,
 } from "@escolar/shared";
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -25,6 +26,7 @@ import {
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { childrenOf } from "../lib/family";
+import { bearerOf } from "../lib/identity-client";
 import { findCurrentYear, sectionLabel } from "../lib/queries";
 
 const idParams = z.object({ id: z.uuid() });
@@ -75,7 +77,7 @@ async function familiesOf(db: DbOrTx, schoolId: string, sectionId: string | null
  * y secretaría los publican para el personal o las familias; el maestro, para las familias de una de
  * sus secciones. Un aviso puede pedir que cada familia confirme con «Enterado».
  */
-export async function announcementRoutes(app: FastifyInstance, { db, today }: AcademicDeps) {
+export async function announcementRoutes(app: FastifyInstance, { db, today, identity }: AcademicDeps) {
   const office = ["admin", "coordinador", "secretaria"] as const;
   const staff = {
     preHandler: [app.authenticate, requireRole(...office, "docente")],
@@ -330,6 +332,15 @@ export async function announcementRoutes(app: FastifyInstance, { db, today }: Ac
       });
       return row;
     });
+    // A las familias les llega un aviso al teléfono (identity respeta el horario de atención).
+    if (created.audience !== "personal") {
+      const families = [...(await familiesOf(db, schoolId, created.sectionId)).keys()];
+      if (families.length > 0) {
+        void identity
+          .notify(bearerOf(request), { kind: "aviso", userIds: families.slice(0, MAX_NOTICE_TARGETS) })
+          .catch(() => undefined);
+      }
+    }
     const [dto] = (await list(schoolId, eq(announcements.id, created.id), request, "personal")) as [
       AnnouncementDto,
     ];

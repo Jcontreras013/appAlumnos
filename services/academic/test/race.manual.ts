@@ -35,6 +35,7 @@ const app = await buildApp({
     },
     revokeStudentAccount: async () => {},
     setWeekendNotices: async () => {},
+    notify: async () => {},
   },
   verifier: await createAccessTokenVerifier({ publicKey: keys.publicKey }),
   today: () => "2026-11-09",

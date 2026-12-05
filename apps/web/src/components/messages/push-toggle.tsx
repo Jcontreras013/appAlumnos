@@ -97,13 +97,16 @@ export async function forgetPushOnThisDevice(): Promise<void> {
   }
 }
 
-/** Tarjeta para activar los avisos de mensajes en este teléfono o computadora. */
+/** Tarjeta para activar los avisos (mensajes, consultas, avisos del centro) en este teléfono o computadora. */
 export function PushToggle({
   publicKey,
   nativeAvailable,
+  about = "cuando te escriban",
 }: {
   publicKey: string | null;
   nativeAvailable: boolean;
+  /** De qué se avisa: «cuando te escriban», «cuando te respondan o haya un aviso del centro». */
+  about?: string;
 }) {
   const [state, setState] = useState<State>("cargando");
   const [error, setError] = useState<string | null>(null);
@@ -222,8 +225,8 @@ export function PushToggle({
         <p className="font-medium text-slate-900">Avisos en este teléfono</p>
         {state === "encendidos" ? (
           <p className="mt-0.5 text-slate-500">
-            Activados. Te avisamos cuando te escriban, {hours}. Lo que llegue fuera de ese horario te lo
-            avisamos al empezar la jornada.
+            Activados. Te avisamos {about}, {hours}. Lo que llegue fuera de ese horario te lo avisamos al
+            empezar la jornada.
           </p>
         ) : state === "iphone" ? (
           <p className="mt-0.5 text-slate-500">

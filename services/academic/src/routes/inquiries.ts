@@ -20,6 +20,7 @@ import {
   inquiryInputSchema,
   MAX_MEETING_DAYS_AHEAD,
   MAX_OPEN_INQUIRIES,
+  type NoticeRequest,
 } from "@escolar/shared";
 import { and, asc, count, desc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -37,6 +38,7 @@ import {
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { childrenOf } from "../lib/family";
+import { bearerOf } from "../lib/identity-client";
 import { findCurrentYear, sectionLabel } from "../lib/queries";
 import { hondurasParts } from "../lib/tasks";
 
@@ -49,7 +51,10 @@ const DIRECTION = "Dirección del centro";
  * maestro de una materia de su hijo o a la dirección; el maestro responde o la pasa a la dirección; la
  * dirección y la coordinación ven todas (son el registro del centro) y responden las que tienen.
  */
-export async function inquiryRoutes(app: FastifyInstance, { db, today }: AcademicDeps) {
+export async function inquiryRoutes(app: FastifyInstance, { db, today, identity }: AcademicDeps) {
+  /** Aviso al teléfono (identity respeta el horario de atención). Nunca detiene la respuesta. */
+  const notify = (request: FastifyRequest, notice: NoticeRequest) =>
+    void identity.notify(bearerOf(request), notice).catch(() => undefined);
   const family = { preHandler: [app.authenticate, requireRole("padre")] };
   const staff = { preHandler: [app.authenticate, requireRole("admin", "coordinador", "docente")] };
   const isDirection = (request: FastifyRequest) => ["admin", "coordinador"].includes(request.auth.role);
@@ -311,7 +316,9 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
         assignmentId: klass.id,
         // Si le da varias materias al grado, la consulta es para ella, no para una materia.
         subjectName:
-          classes.filter((c) => c.teacherUserId === klass.teacherUserId).length > 1 ? null : klass.subjectName,
+          classes.filter((c) => c.teacherUserId === klass.teacherUserId).length > 1
+            ? null
+            : klass.subjectName,
       };
     }
     const [open] = await db
@@ -356,6 +363,12 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
       });
       return row;
     });
+    notify(
+      request,
+      created.staffUserId
+        ? { kind: "consulta_nueva", userIds: [created.staffUserId] }
+        : { kind: "consulta_nueva", direction: true },
+    );
     const [dto] = (await toDtos(request, [created])) as [InquiryDto];
     return reply.status(201).send(dto);
   });
@@ -385,6 +398,9 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
       });
       return result;
     });
+    // Si ya tenía cita, quien la dio se entera; si nadie había respondido, solo sale de su lista.
+    const host = row.meetingAt ? (row.answeredByUserId ?? row.staffUserId) : null;
+    if (host) notify(request, { kind: "cita_cancelada", userIds: [host] });
     return (await toDtos(request, updated))[0];
   });
 
@@ -482,6 +498,7 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
       });
       return result;
     });
+    notify(request, { kind: "consulta_respondida", userIds: [row.familyUserId] });
     return (await toDtos(request, updated))[0];
   });
 
@@ -510,6 +527,7 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
       });
       return result;
     });
+    notify(request, { kind: "consulta_nueva", direction: true });
     return (await toDtos(request, updated))[0];
   });
 }

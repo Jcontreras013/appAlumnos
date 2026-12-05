@@ -1,8 +1,10 @@
 import { addDays, MAX_MEETING_DAYS_AHEAD, todayInHonduras } from "@escolar/shared";
 import type { Metadata } from "next";
 import { EmptyState } from "@/components/empty-state";
+import { PushToggle } from "@/components/messages/push-toggle";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
+import { identity } from "@/lib/identity";
 import { CancelInquiryForm, MarkSeen, NewInquiryForm } from "./family-forms";
 import { InquiryCard } from "./inquiry-card";
 import { AnswerForm, ForwardForm } from "./staff-forms";
@@ -20,9 +22,10 @@ export default async function InquiriesPage() {
 
 /** La familia: escribir a un maestro de su hijo o a la dirección, y ver las respuestas. */
 async function FamilyInquiries({ token }: { token: string }) {
-  const [targets, items] = await Promise.all([
+  const [targets, items, push] = await Promise.all([
     academic.inquiryTargets(token),
     academic.familyInquiries(token),
+    identity.pushKey(token).catch(() => null),
   ]);
   const open = items.filter((q) => q.status === "pendiente" || q.canCancel);
   const closed = items.filter((q) => !open.includes(q));
@@ -41,6 +44,13 @@ async function FamilyInquiries({ token }: { token: string }) {
           </a>
         )}
       </div>
+      {push && (
+        <PushToggle
+          publicKey={push.publicKey}
+          nativeAvailable={push.nativeAvailable}
+          about="cuando te respondan o haya un aviso del centro"
+        />
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <section className="space-y-6">
           {items.length === 0 ? (
@@ -94,7 +104,10 @@ async function FamilyInquiries({ token }: { token: string }) {
  * tanto) y responden las que les escribieron o les pasaron.
  */
 async function StaffInquiries({ token, direction }: { token: string; direction: boolean }) {
-  const items = await academic.staffInquiries(token, true);
+  const [items, push] = await Promise.all([
+    academic.staffInquiries(token, true),
+    identity.pushKey(token).catch(() => null),
+  ]);
   const today = todayInHonduras();
   const maxDay = addDays(today, MAX_MEETING_DAYS_AHEAD);
   // Lo más viejo primero: la familia que lleva más tiempo esperando.
@@ -112,6 +125,13 @@ async function StaffInquiries({ token, direction }: { token: string; direction: 
             : "Preguntas y pedidos de cita de las familias de tus alumnos. Se responden una vez, en un máximo de 2 días hábiles. Si no te corresponde, pásala a la dirección."}
         </p>
       </div>
+      {push && (
+        <PushToggle
+          publicKey={push.publicKey}
+          nativeAvailable={push.nativeAvailable}
+          about="cuando una familia te escriba"
+        />
+      )}
       <section className="space-y-3">
         <h2 className="font-semibold text-slate-900">Esperan tu respuesta ({mine.length})</h2>
         {mine.length === 0 ? (

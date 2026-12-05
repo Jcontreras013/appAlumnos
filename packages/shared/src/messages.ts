@@ -243,3 +243,64 @@ export interface PushPayload {
   /** Avisos con la misma etiqueta se reemplazan en vez de amontonarse. */
   tag: string;
 }
+
+/**
+ * Quiénes pueden activar los avisos en el teléfono: los que usan los mensajes y, para las consultas y
+ * los avisos del centro, la coordinación y las familias.
+ */
+export const PUSH_ROLES = [
+  ...MESSAGING_ROLES,
+  "coordinador",
+  "padre",
+] as const satisfies readonly SchoolRole[];
+
+/**
+ * Avisos al teléfono que pide el servicio académico (consultas de familias y avisos del centro). El
+ * texto es siempre el mismo y no dice nombres ni detalles: se lee en la pantalla bloqueada.
+ */
+export const NOTICE_KINDS = ["consulta_nueva", "consulta_respondida", "cita_cancelada", "aviso"] as const;
+export type NoticeKind = (typeof NOTICE_KINDS)[number];
+
+export const NOTICE_TEXTS: Record<NoticeKind, Omit<PushPayload, "tag">> = {
+  consulta_nueva: {
+    title: "Consulta de una familia",
+    body: "Una familia te escribió. Respóndele en CONECTA.",
+    url: "/panel/consultas",
+  },
+  consulta_respondida: {
+    title: "Te respondieron",
+    body: "Tu consulta ya tiene respuesta. Ábrela en CONECTA.",
+    url: "/panel/consultas",
+  },
+  cita_cancelada: {
+    title: "Cita cancelada",
+    body: "Una familia canceló una cita. Mira los detalles en CONECTA.",
+    url: "/panel/consultas",
+  },
+  aviso: {
+    title: "Aviso del centro",
+    body: "Tienes un aviso nuevo. Ábrelo en CONECTA.",
+    url: "/panel/familia",
+  },
+};
+
+/** Quién puede pedir cada aviso (lo revisa identity). */
+export const NOTICE_SENDERS: Record<NoticeKind, readonly SchoolRole[]> = {
+  consulta_nueva: ["padre", "docente"],
+  consulta_respondida: ["admin", "coordinador", "docente"],
+  cita_cancelada: ["padre"],
+  aviso: ["admin", "coordinador", "secretaria", "docente"],
+};
+
+/** Máximo de personas por pedido (todas las familias de un centro grande). */
+export const MAX_NOTICE_TARGETS = 3000;
+
+export const noticeRequestSchema = z
+  .object({
+    kind: z.enum(NOTICE_KINDS),
+    userIds: z.array(z.uuid()).max(MAX_NOTICE_TARGETS).default([]),
+    /** Además (o en vez), a la dirección y la coordinación del centro. */
+    direction: z.boolean().default(false),
+  })
+  .refine((v) => v.userIds.length > 0 || v.direction, { error: "¿A quién se avisa?" });
+export type NoticeRequest = z.input<typeof noticeRequestSchema>;

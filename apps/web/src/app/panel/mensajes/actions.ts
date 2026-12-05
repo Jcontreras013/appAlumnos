@@ -5,6 +5,7 @@ import {
   MESSAGING_ROLES,
   type MessageDto,
   messageInputSchema,
+  PUSH_ROLES,
   pushDeviceSchema,
   pushSubscriptionSchema,
   startConversationSchema,
@@ -38,7 +39,7 @@ export async function sendMessageAction(conversationId: string, body: string): P
 
 /** Este teléfono avisa de los mensajes de quien tiene la sesión abierta. */
 export async function savePushAction(subscription: unknown): Promise<{ ok: boolean; error?: string }> {
-  const { accessToken } = await requireRole(...MESSAGING_ROLES);
+  const { accessToken } = await requireRole(...PUSH_ROLES);
   const parsed = pushSubscriptionSchema.safeParse(subscription);
   if (!parsed.success) return { ok: false, error: "Este navegador no entregó una suscripción válida" };
   try {
@@ -54,14 +55,14 @@ export async function savePushAction(subscription: unknown): Promise<{ ok: boole
 export async function removePushAction(endpoint: string): Promise<void> {
   const session = await getSession().catch(() => null);
   if (!session || !isRole(session.user.role)) return;
-  if (!(MESSAGING_ROLES as readonly string[]).includes(session.user.role)) return;
+  if (!(PUSH_ROLES as readonly string[]).includes(session.user.role)) return;
   await identity.removePushSubscription(session.accessToken, endpoint).catch(() => {});
 }
 
 /** La app de Android en este teléfono avisa de los mensajes de quien tiene la sesión abierta. */
 export async function saveNativePushAction(deviceToken: string): Promise<{ ok: boolean; error?: string }> {
   const session = await getSession().catch(() => null);
-  if (!session || !(MESSAGING_ROLES as readonly string[]).includes(session.user.role)) return { ok: false };
+  if (!session || !(PUSH_ROLES as readonly string[]).includes(session.user.role)) return { ok: false };
   const parsed = pushDeviceSchema.safeParse({ token: deviceToken, platform: "android" });
   if (!parsed.success) return { ok: false, error: "La app no entregó un identificador válido" };
   try {
@@ -76,6 +77,6 @@ export async function saveNativePushAction(deviceToken: string): Promise<{ ok: b
 /** Al desactivar los avisos de la app o al cerrar sesión. Nunca falla. */
 export async function removeNativePushAction(deviceToken: string): Promise<void> {
   const session = await getSession().catch(() => null);
-  if (!session || !(MESSAGING_ROLES as readonly string[]).includes(session.user.role)) return;
+  if (!session || !(PUSH_ROLES as readonly string[]).includes(session.user.role)) return;
   await identity.removePushDevice(session.accessToken, deviceToken).catch(() => {});
 }
