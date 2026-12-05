@@ -785,6 +785,29 @@ export const announcementAcks = pgTable(
   ],
 );
 
+/** Fotos y archivos de un aviso (la circular en PDF, la foto del evento). Los ve quien ve el aviso. */
+export const announcementFiles = pgTable(
+  "announcement_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    announcementId: uuid("announcement_id").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("announcement_files_announcement_idx").on(t.announcementId),
+    foreignKey({
+      name: "announcement_files_announcement_fk",
+      columns: [t.schoolId, t.announcementId],
+      foreignColumns: [announcements.schoolId, announcements.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 /**
  * Consultas de las familias al maestro de una materia o a la dirección: una pregunta que se responde una
  * vez, o el pedido de una cita (la respuesta lleva el día, la hora y dónde). El maestro puede pasarla a
