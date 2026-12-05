@@ -59,6 +59,12 @@ export function BottomNav({ items, unreadMessages }: { items: NavItem[]; unreadM
                   <Icon name={iconForHref(item.href as string)} className="size-[22px]" />
                 </span>
                 <span className="max-w-full truncate">{SHORT[item.href as string] ?? item.label}</span>
+                {Boolean(item.badge) && (
+                  <span className="absolute right-[22%] top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">
+                    {(item.badge ?? 0) > 9 ? "9+" : item.badge}
+                    <span className="sr-only"> pendientes</span>
+                  </span>
+                )}
                 {item.unreadBadge && unread > 0 && (
                   <span className="absolute right-[22%] top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">
                     {unread > 9 ? "9+" : unread}

@@ -2,6 +2,7 @@ import { ApiError } from "@escolar/service-kit";
 import type {
   FamilyAccountDto,
   FamilyAccountInput,
+  NoticeRequest,
   ScopeActivityDto,
   ScopedPersonDto,
   ScopedSchoolDto,
@@ -37,6 +38,11 @@ export interface IdentityClient {
    * llegan esos días. Lo pide la dirección al guardar las jornadas.
    */
   setWeekendNotices(bearerToken: string, enabled: boolean): Promise<void>;
+  /**
+   * Aviso al teléfono (consulta nueva, respuesta, aviso del centro). Identity decide a quién llega y
+   * cuándo (horario de atención). Si falla, no pasa nada: lo importante ya quedó guardado.
+   */
+  notify(bearerToken: string, request: NoticeRequest): Promise<void>;
 }
 
 export const bearerOf = (request: FastifyRequest) =>
@@ -139,5 +145,7 @@ export function httpIdentityClient(baseUrl: string): IdentityClient {
       send<void>(`${baseUrl}/student-accounts/${userId}`, bearerToken, "DELETE"),
     setWeekendNotices: (bearerToken, enabled) =>
       send<void>(`${baseUrl}/schools/current/weekend-notices`, bearerToken, "PUT", { enabled }),
+    notify: (bearerToken, request) =>
+      send<void>(`${baseUrl}/notices`, bearerToken, "POST", request).catch(() => undefined),
   };
 }

@@ -12,9 +12,13 @@ import {
   type DocumentTemplate,
   type DocumentVisibility,
   FOLLOW_UP_KINDS,
+  type InquiryKind,
+  type InquiryStatus,
+  type InquiryTopic,
   LEAVE_TYPES,
   type LibraryAudience,
   type LibraryKind,
+  type MeetingPlace,
   PLAN_STATUSES,
   type PlanContent,
   type PlanField,
@@ -747,6 +751,8 @@ export const announcements = pgTable(
     authorUserId: uuid("author_user_id").notNull(),
     authorName: text("author_name").notNull(),
     expiresOn: date("expires_on", { mode: "string" }).notNull(),
+    /** Las familias confirman con «Enterado». */
+    requiresAck: boolean("requires_ack").notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -756,6 +762,86 @@ export const announcements = pgTable(
       name: "announcements_section_fk",
       columns: [t.schoolId, t.sectionId],
       foreignColumns: [sections.schoolId, sections.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Quién de las familias tocó «Enterado» en un aviso que lo pide. Una fila por cuenta de familia. */
+export const announcementAcks = pgTable(
+  "announcement_acks",
+  {
+    schoolId: schoolId(),
+    announcementId: uuid("announcement_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    ackedAt: timestamp("acked_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "announcement_acks_pk", columns: [t.announcementId, t.userId] }),
+    foreignKey({
+      name: "announcement_acks_announcement_fk",
+      columns: [t.schoolId, t.announcementId],
+      foreignColumns: [announcements.schoolId, announcements.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * Consultas de las familias al maestro de una materia o a la dirección: una pregunta que se responde una
+ * vez, o el pedido de una cita (la respuesta lleva el día, la hora y dónde). El maestro puede pasarla a
+ * la dirección. No se borran: quedan como registro del centro.
+ */
+export const familyInquiries = pgTable(
+  "family_inquiries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    kind: text("kind").$type<InquiryKind>().notNull(),
+    topic: text("topic").$type<InquiryTopic>().notNull(),
+    body: text("body").notNull(),
+    familyUserId: uuid("family_user_id").notNull(),
+    familyName: text("family_name").notNull(),
+    /** El maestro al que se le escribió (null si fue directo a la dirección). */
+    staffUserId: uuid("staff_user_id"),
+    staffName: text("staff_name"),
+    /** Clase y materia de esa consulta (copia del nombre: la clase puede cambiar de maestro). */
+    assignmentId: uuid("assignment_id"),
+    subjectName: text("subject_name"),
+    /** La tiene la dirección (y la coordinación): la familia le escribió a ella o el maestro la pasó. */
+    withDirection: boolean("with_direction").notNull().default(false),
+    forwardedAt: timestamp("forwarded_at", { withTimezone: true }),
+    forwardedByName: text("forwarded_by_name"),
+    forwardNote: text("forward_note"),
+    status: text("status").$type<InquiryStatus>().notNull().default("pendiente"),
+    answer: text("answer"),
+    answeredByUserId: uuid("answered_by_user_id"),
+    answeredByName: text("answered_by_name"),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+    meetingAt: timestamp("meeting_at", { withTimezone: true }),
+    meetingPlace: text("meeting_place").$type<MeetingPlace>(),
+    /** Cuándo vio la familia la respuesta (para el número del menú). */
+    familySeenAt: timestamp("family_seen_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    cancelledByFamily: boolean("cancelled_by_family").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("family_inquiries_staff_idx").on(t.schoolId, t.staffUserId, t.status),
+    index("family_inquiries_family_idx").on(t.schoolId, t.familyUserId, t.createdAt),
+    index("family_inquiries_direction_idx").on(t.schoolId, t.withDirection, t.status),
+    check("family_inquiries_kind", sql`${t.kind} in ('pregunta', 'cita')`),
+    check("family_inquiries_topic", sql`${t.topic} in ('notas', 'tareas', 'asistencia', 'conducta', 'otro')`),
+    check("family_inquiries_status", sql`${t.status} in ('pendiente', 'respondida', 'cancelada')`),
+    check(
+      "family_inquiries_place",
+      sql`${t.meetingPlace} is null or ${t.meetingPlace} in ('centro', 'llamada', 'videollamada')`,
+    ),
+    check("family_inquiries_target", sql`${t.staffUserId} is not null or ${t.withDirection}`),
+    foreignKey({
+      name: "family_inquiries_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
     }).onDelete("cascade"),
   ],
 );
@@ -1486,6 +1572,7 @@ export type GradingPeriod = typeof gradingPeriods.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
 export type StudentFollowUp = typeof studentFollowUps.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
+export type FamilyInquiry = typeof familyInquiries.$inferSelect;
 export type StudentTransfer = typeof studentTransfers.$inferSelect;
 export type SchoolDayOff = typeof schoolDaysOff.$inferSelect;
 export type SchoolDocument = typeof documents.$inferSelect;

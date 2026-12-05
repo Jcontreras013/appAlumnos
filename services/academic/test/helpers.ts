@@ -8,7 +8,14 @@ import {
   JWT_ALGORITHM,
   memoryFileStore,
 } from "@escolar/service-kit";
-import type { Role, ScopeActivityDto, ScopedSchoolDto, TransferTargetDto, UserDto } from "@escolar/shared";
+import type {
+  NoticeRequest,
+  Role,
+  ScopeActivityDto,
+  ScopedSchoolDto,
+  TransferTargetDto,
+  UserDto,
+} from "@escolar/shared";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { generateKeyPair, SignJWT } from "jose";
@@ -59,6 +66,8 @@ export async function setupAcademic(
   const studentAccounts = new Map<string, { userId: string; password: string; active: boolean }>();
   /** Lo que academic le pidió a identity sobre los avisos de fin de semana (en orden). */
   const weekendNotices: boolean[] = [];
+  /** Avisos al teléfono que academic le pidió a identity (en orden). */
+  const notices: NoticeRequest[] = [];
   const identity: IdentityClient = {
     async getUser(_token, userId) {
       return directory.get(userId) ?? null;
@@ -139,6 +148,9 @@ export async function setupAcademic(
     },
     async setWeekendNotices(_token, enabled) {
       weekendNotices.push(enabled);
+    },
+    async notify(_token, request) {
+      notices.push(request);
     },
   };
 
@@ -290,6 +302,7 @@ export async function setupAcademic(
     familyAccounts,
     studentAccounts,
     weekendNotices,
+    notices,
     activity,
     scopes,
     transferTargets,

@@ -4,6 +4,7 @@ import {
   ApiError,
   badRequest,
   conflict,
+  forbidden,
   notFound,
   parseOrThrow,
   requireRole,
@@ -23,11 +24,15 @@ import {
   type MessageContactDto,
   type MessageDto,
   messageInputSchema,
+  NOTICE_SENDERS,
+  noticeRequestSchema,
+  PUSH_ROLES,
   type PushKeyDto,
   pushDeviceSchema,
   pushDeviceTokenSchema,
   pushEndpointSchema,
   pushSubscriptionSchema,
+  type SchoolRole,
   startConversationSchema,
   type UnreadMessagesDto,
   withinNotifyHours,
@@ -51,6 +56,7 @@ import {
 import type { IdentityDeps } from "../deps";
 import { checkedUpload, contentDisposition, parseRange } from "../lib/attachments";
 import { messagePayload, messagingStaff, pairKeyOf, pushToUsers } from "../lib/messages";
+import { requestNotices } from "../lib/notices";
 
 const idParams = z.object({ id: z.uuid() });
 const conversationQuery = z.object({
@@ -74,6 +80,8 @@ export async function messageRoutes(
   const notifier = { web: push, native: nativePush };
   const canNotify = push !== null || nativePush !== null;
   const guard = { preHandler: [app.authenticate, requireRole(...MESSAGING_ROLES)] };
+  // Los avisos en el teléfono también son para la coordinación y las familias (consultas, avisos).
+  const pushGuard = { preHandler: [app.authenticate, requireRole(...PUSH_ROLES)] };
   const other = alias(conversationMembers, "other");
 
   /** La conversación con mi lugar en ella y el del otro; 404 si no es mía o es de otro centro. */
@@ -497,9 +505,30 @@ export async function messageRoutes(
 
   // ───────────────────────────── Avisos en el celular ─────────────────────────────
 
+  /**
+   * El servicio académico pide avisar de una consulta o de un aviso del centro, con la sesión de quien
+   * lo hizo. El texto es fijo; solo llega a personas de su centro (y a una familia solo si escribe al
+   * personal). Si los avisos no están configurados, no hace nada.
+   */
+  app.post("/notices", pushGuard, async (request, reply) => {
+    const input = parseOrThrow(noticeRequestSchema, request.body);
+    if (!NOTICE_SENDERS[input.kind].includes(request.auth.role as SchoolRole)) {
+      throw forbidden("No puedes enviar este aviso");
+    }
+    if (!canNotify) return reply.status(204).send();
+    await requestNotices(
+      db,
+      notifier,
+      { userId: request.auth.userId, schoolId: tenantOf(request), role: request.auth.role as SchoolRole },
+      { kind: input.kind, userIds: input.userIds, direction: input.direction },
+      now(),
+    );
+    return reply.status(204).send();
+  });
+
   app.get(
     "/push/key",
-    guard,
+    pushGuard,
     async (): Promise<PushKeyDto> => ({
       publicKey: push?.publicKey ?? null,
       nativeAvailable: nativePush !== null,
@@ -507,7 +536,7 @@ export async function messageRoutes(
   );
 
   /** Este teléfono avisa de los mensajes de quien inició sesión (si era de otra persona, cambia de dueño). */
-  app.post("/push/subscriptions", guard, async (request, reply) => {
+  app.post("/push/subscriptions", pushGuard, async (request, reply) => {
     if (!push) throw conflict("Los avisos en el celular no están configurados en esta instalación");
     const input = parseOrThrow(pushSubscriptionSchema, request.body);
     const me = request.auth.userId;
@@ -539,7 +568,7 @@ export async function messageRoutes(
   });
 
   /** Al desactivar los avisos o cerrar sesión en ese teléfono. */
-  app.post("/push/subscriptions/remove", guard, async (request, reply) => {
+  app.post("/push/subscriptions/remove", pushGuard, async (request, reply) => {
     const { endpoint } = parseOrThrow(pushEndpointSchema, request.body);
     await db
       .delete(pushSubscriptions)
@@ -550,7 +579,7 @@ export async function messageRoutes(
   });
 
   /** La app de Android en este teléfono avisa a quien inició sesión (si era de otra persona, cambia de dueño). */
-  app.post("/push/devices", guard, async (request, reply) => {
+  app.post("/push/devices", pushGuard, async (request, reply) => {
     if (!nativePush) throw conflict("Los avisos de la app no están configurados en esta instalación");
     const input = parseOrThrow(pushDeviceSchema, request.body);
     const me = request.auth.userId;
@@ -582,7 +611,7 @@ export async function messageRoutes(
   });
 
   /** Al desactivar los avisos o cerrar sesión en la app. */
-  app.post("/push/devices/remove", guard, async (request, reply) => {
+  app.post("/push/devices/remove", pushGuard, async (request, reply) => {
     const { token } = parseOrThrow(pushDeviceTokenSchema, request.body);
     await db
       .delete(pushDevices)

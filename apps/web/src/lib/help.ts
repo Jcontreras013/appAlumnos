@@ -97,6 +97,19 @@ const MESSAGES: HelpSection = {
   tip: "Los avisos llegan de lunes a viernes de 6:00 a. m. a 7:00 p. m. (y también sábado y domingo si el centro tiene jornada de fin de semana); lo que te escriban de noche te lo avisamos al empezar la jornada. Los mensajes y lo que se adjunta no se borran: quedan como registro del centro. Los videos pueden durar hasta un minuto; las fotos se achican solas para gastar menos datos.",
 };
 
+const FAMILY_INQUIRIES: HelpSection = {
+  title: "Consultas de familias y citas",
+  steps: [
+    "Las familias escriben a los maestros de sus hijos o a la dirección desde su panel. Te llegan en «Consultas de familias»; el número del menú dice cuántas esperan tu respuesta.",
+    "Escribe tu respuesta y toca «Enviar respuesta». Se responde una vez; a la familia le llega un aviso al teléfono.",
+    "Si es un pedido de cita, pon el día, la hora y dónde (en el centro, por llamada o videollamada). Si no puedes darla, deja la cita vacía y explícalo en la respuesta.",
+    "Si la consulta no te corresponde, «Pasarla a la dirección» con una nota (la familia no ve la nota).",
+    "Responde en un máximo de 2 días hábiles: es lo que se le dice a la familia.",
+    "La dirección y la coordinación ven todas las consultas del centro y responden las que les escribieron o les pasaron. Nada se borra: queda como registro del centro.",
+    "Los avisos al teléfono llegan solo de 6:00 a. m. a 7:00 p. m.; lo que llegue de noche se avisa al empezar la jornada.",
+  ],
+};
+
 export const HELP_GUIDES: HelpGuide[] = [
   {
     key: "docente",
@@ -167,8 +180,11 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En «Horario» ves tus clases de la semana, en todas tus secciones.",
           "En «Avisos» ves lo que la dirección publica para el personal.",
+          "También puedes avisar a las familias de tus secciones: escribe el aviso, elige la sección y toca «Publicar aviso». A las familias les llega al teléfono.",
+          "Si marcas la casilla para pedir que las familias confirmen «Enterado», debajo del aviso verás cuántas lo confirmaron; «Ver quién falta» muestra a quién llamar.",
         ],
       },
+      FAMILY_INQUIRIES,
       MESSAGES,
       DOCUMENTS,
       LIBRARY,
@@ -306,9 +322,11 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En «Avisos», publica reuniones, entrega de boletas o suspensiones de clase.",
           "Elige si es para el personal, para las familias o para ambos, y si es solo para una sección. Vence solo (30 días si no dices otra fecha).",
-          "Las familias lo ven en «Mis hijos».",
+          "Las familias lo ven en «Mis hijos» y les llega un aviso al teléfono.",
+          "Para algo importante, marca la casilla para pedir que las familias confirmen «Enterado» y revisa con «Ver quién falta».",
         ],
       },
+      FAMILY_INQUIRIES,
       MESSAGES,
       DOCUMENTS,
       LIBRARY,
@@ -399,6 +417,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "La suspensión y la expulsión las decide la dirección.",
         ],
       },
+      FAMILY_INQUIRIES,
     ],
   },
   {
@@ -593,7 +612,19 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Si el centro decidió una medida de conducta (por ejemplo, una citación o una suspensión), aparece en «Conducta» con la nota de la dirección.",
           "Más abajo está el horario de clases de su sección.",
           "Si el centro registró un llamado de atención o una medida y te la avisó, aparece en «Llamados de atención y medidas».",
-          "Arriba de «Mis hijos» aparecen los avisos del centro.",
+          "Arriba de «Mis hijos» aparecen los avisos del centro. Si un aviso tiene el botón «Enterado», tócalo para que el centro sepa que lo leíste.",
+        ],
+      },
+      {
+        title: "Escribir al maestro o pedir una cita",
+        steps: [
+          "En «Consultas», elige a tu hijo y a quién le escribes: uno de sus maestros o la dirección del centro.",
+          "Elige si es una pregunta o un pedido de cita, el tema, y escribe tu consulta. Si pides cita, di qué días y horas te quedan bien.",
+          "Te responden en un máximo de 2 días hábiles. Cuando llegue la respuesta te avisamos al teléfono y la verás marcada como «Nueva».",
+          "Si te dieron una cita, la respuesta dice el día, la hora y el lugar (en el centro, por llamada o por videollamada). Si no puedes ir, toca «Cancelar la cita».",
+          "Cada consulta se responde una vez; para otra cosa, escribe otra. Puedes tener hasta 3 consultas sin responder con cada maestro.",
+          "Para algo urgente, llama al centro.",
+          "Activa «Avisos en este teléfono» en esa misma página para enterarte de las respuestas y de los avisos del centro.",
         ],
       },
       {

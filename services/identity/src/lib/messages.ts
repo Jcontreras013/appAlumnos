@@ -17,6 +17,7 @@ import {
   users,
 } from "../db/schema";
 import { noticeText } from "./attachments";
+import { sendQueuedNotices } from "./notices";
 import type { Notifier } from "./push";
 
 /** Personas del centro que usan los mensajes: cuenta y acceso activos, con un cargo habilitado. */
@@ -120,9 +121,10 @@ export async function sendPendingNotices(db: DbOrTx, notifier: Notifier, now: Da
       ),
     )
     .returning({ userId: conversationMembers.userId });
+  // Lo que pidió el servicio académico fuera de horario (consultas, avisos del centro).
+  let sent = await sendQueuedNotices(db, notifier, onlyWeekendSchools, now);
   const perUser = new Map<string, number>();
   for (const { userId } of claimed) perUser.set(userId, (perUser.get(userId) ?? 0) + 1);
-  let sent = 0;
   for (const [userId, count] of perUser) {
     sent += await pushToUsers(db, notifier, [userId], {
       title: "Mensajes nuevos",

@@ -13,6 +13,7 @@ export * from "./evaluation";
 export * from "./exports";
 export * from "./family";
 export * from "./format";
+export * from "./inquiries";
 export * from "./library";
 export * from "./license";
 export * from "./messages";
