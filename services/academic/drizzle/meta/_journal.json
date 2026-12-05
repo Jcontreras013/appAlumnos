@@ -218,6 +218,13 @@
       "when": 1796401896603,
       "tag": "0030_pagos_por_deposito",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796489527700,
+      "tag": "0031_consultas_y_enterado",
+      "breakpoints": true
     }
   ]
 }

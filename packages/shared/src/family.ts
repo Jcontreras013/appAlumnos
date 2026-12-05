@@ -172,6 +172,8 @@ export const announcementInputSchema = z.object({
       .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Fecha inválida" })
       .optional(),
   ),
+  /** Las familias confirman con «Enterado» que lo leyeron; quien publica ve quién falta. */
+  requiresAck: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()),
 });
 export type AnnouncementInput = z.infer<typeof announcementInputSchema>;
 
@@ -186,4 +188,9 @@ export interface AnnouncementDto {
   createdAt: string;
   expiresOn: string;
   canDelete: boolean;
+  requiresAck: boolean;
+  /** Familia: ya tocó «Enterado» (null si el aviso no lo pide). */
+  acked: boolean | null;
+  /** Quien lo publicó (o la dirección): cuántas familias confirmaron de cuántas. */
+  ackStats: { acked: number; expected: number } | null;
 }
