@@ -52,7 +52,7 @@ const notify = (token: string, payload: object) => call(token, "/notices", paylo
 const reached = () => sent.map((s) => phoneOf.get(s.target.endpoint)).sort();
 
 beforeAll(async () => {
-  ctx = await setupIdentity({}, { push: fakePush, nativePush: null, now: () => clock });
+  ctx = await setupIdentity({}, { push: fakePush, now: () => clock });
   const school = await ctx.createSchool("escuela-avisos");
   admin = school.adminToken;
   teacher = await staff("escuela-avisos", admin, "Ana Docente", "docente");
