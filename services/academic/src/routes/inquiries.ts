@@ -159,7 +159,7 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
       subjectName: q.subjectName,
       withDirection: q.withDirection,
       forwardedByName: q.forwardedByName,
-      forwardNote: q.forwardNote,
+      forwardNote: request.auth.role === "padre" ? null : q.forwardNote,
       answer: q.answer,
       answeredByName: q.answeredByName,
       answeredAt: q.answeredAt?.toISOString() ?? null,
@@ -211,10 +211,23 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
           .innerJoin(grades, eq(grades.id, sections.gradeId))
           .where(eq(sections.id, sectionId));
         label = s ? sectionLabel(s.grade, s.section) : null;
-        teachers = (await classesOf(schoolId, sectionId)).map((c) => ({
-          value: c.id,
-          label: `${c.subjectName} · ${c.teacherName}`,
-        }));
+        // Un renglón por maestro: en primaria una maestra da casi todas las materias de su grado.
+        const byTeacher = new Map<string, Awaited<ReturnType<typeof classesOf>>>();
+        for (const c of await classesOf(schoolId, sectionId)) {
+          byTeacher.set(c.teacherUserId, [...(byTeacher.get(c.teacherUserId) ?? []), c]);
+        }
+        teachers = [...byTeacher.values()]
+          .map((list) => {
+            const first = list[0] as (typeof list)[number];
+            return {
+              value: first.id,
+              label:
+                list.length === 1
+                  ? `${first.subjectName} · ${first.teacherName}`
+                  : `${first.teacherName} · ${list.length} materias`,
+            };
+          })
+          .sort((a, b) => a.label.localeCompare(b.label, "es"));
       }
       result.push({
         studentId,
@@ -285,9 +298,8 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
     if (input.to === INQUIRY_TO_DIRECTION) {
       target = { staffUserId: null, staffName: null, assignmentId: null, subjectName: null };
     } else {
-      const klass = sectionId
-        ? (await classesOf(schoolId, sectionId)).find((c) => c.id === input.to)
-        : undefined;
+      const classes = sectionId ? await classesOf(schoolId, sectionId) : [];
+      const klass = classes.find((c) => c.id === input.to);
       if (!klass) {
         throw badRequest("Ese maestro no le da clases a tu hijo", {
           fields: [{ path: "to", message: "Elige uno de sus maestros" }],
@@ -297,7 +309,9 @@ export async function inquiryRoutes(app: FastifyInstance, { db, today }: Academi
         staffUserId: klass.teacherUserId,
         staffName: klass.teacherName,
         assignmentId: klass.id,
-        subjectName: klass.subjectName,
+        // Si le da varias materias al grado, la consulta es para ella, no para una materia.
+        subjectName:
+          classes.filter((c) => c.teacherUserId === klass.teacherUserId).length > 1 ? null : klass.subjectName,
       };
     }
     const [open] = await db

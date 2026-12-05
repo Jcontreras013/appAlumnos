@@ -337,6 +337,25 @@ describe("consultas de las familias", () => {
     expect((await ctx.call<InquiryDto[]>(beto, "GET", "/inquiries")).body).toEqual([]);
   });
 
+  it("la maestra que da varias materias al grado sale una sola vez", async () => {
+    const science = (await ctx.call<{ id: string }>(director, "POST", "/subjects", { name: "Ciencias" })).body;
+    await ctx.call(director, "POST", "/assignments", {
+      sectionId: structure.sectionA.id,
+      subjectId: science.id,
+      teacherUserId: ana.id,
+    });
+    const [target] = (await ctx.call<InquiryTargetsDto[]>(mom, "GET", "/family/inquiries/targets")).body;
+    expect(target?.teachers).toEqual([{ value: expect.any(String), label: "Ana Martínez · 2 materias" }]);
+    const sent = await ask(mom, {
+      studentId: luis.id,
+      to: target?.teachers[0]?.value,
+      kind: "pregunta",
+      topic: "tareas",
+      body: "¿Qué tareas tiene esta semana?",
+    });
+    expect(sent.body).toMatchObject({ toName: "Ana Martínez", subjectName: null });
+  });
+
   it("otro centro no ve nada", async () => {
     const outsider = await ctx.user("admin", randomUUID());
     expect((await ctx.call<InquiryDto[]>(outsider, "GET", "/inquiries")).body).toEqual([]);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AnnouncementList } from "@/components/announcement-list";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
+import { ackAnnouncementAction } from "../avisos/actions";
 
 export const metadata: Metadata = { title: "Mis hijos" };
 
@@ -30,7 +31,23 @@ export default async function FamilyHomePage() {
           <h2 id="avisos" className="font-semibold text-slate-900">
             Avisos del centro
           </h2>
-          <AnnouncementList items={announcements} />
+          <AnnouncementList
+            items={announcements}
+            action={(a) =>
+              !a.requiresAck ? null : a.acked ? (
+                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                  ✓ Enterado
+                </span>
+              ) : (
+                <form action={ackAnnouncementAction}>
+                  <input type="hidden" name="id" value={a.id} />
+                  <button type="submit" className="btn-primary px-3 py-1 text-xs">
+                    Enterado
+                  </button>
+                </form>
+              )
+            }
+          />
         </section>
       )}
 

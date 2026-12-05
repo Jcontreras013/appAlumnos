@@ -1,6 +1,7 @@
 import "server-only";
 import type {
   ActivityInput,
+  AnnouncementAcksDto,
   AnnouncementDto,
   AnnouncementInput,
   AssignmentDto,
@@ -54,6 +55,11 @@ import type {
   GuardianUpdate,
   ImportResultDto,
   IncidentInput,
+  InquiryAnswerInput,
+  InquiryCountDto,
+  InquiryDto,
+  InquiryInput,
+  InquiryTargetsDto,
   LeaveDto,
   LeaveInput,
   LessonPlanDto,
@@ -325,6 +331,28 @@ export const academic = {
     call<AnnouncementDto>("/announcements", { method: "POST", token, body: input }),
   removeAnnouncement: (token: string, id: string) =>
     call<void>(`/announcements/${id}`, { method: "DELETE", token }),
+  announcementAcks: (token: string, id: string) =>
+    call<AnnouncementAcksDto>(`/announcements/${id}/acks`, { token }),
+  ackAnnouncement: (token: string, id: string) =>
+    call<void>(`/family/announcements/${id}/ack`, { method: "POST", token }),
+  pendingAcks: (token: string) => call<InquiryCountDto>("/family/announcements/pending", { token }),
+
+  // Consultas de las familias (preguntas y pedidos de cita)
+  inquiryTargets: (token: string) => call<InquiryTargetsDto[]>("/family/inquiries/targets", { token }),
+  familyInquiries: (token: string) => call<InquiryDto[]>("/family/inquiries", { token }),
+  unseenInquiryAnswers: (token: string) => call<InquiryCountDto>("/family/inquiries/unseen", { token }),
+  markInquiriesSeen: (token: string) => call<void>("/family/inquiries/seen", { method: "POST", token }),
+  askInquiry: (token: string, input: InquiryInput) =>
+    call<InquiryDto>("/family/inquiries", { method: "POST", token, body: input }),
+  cancelInquiry: (token: string, id: string, reason?: string) =>
+    call<InquiryDto>(`/family/inquiries/${id}/cancel`, { method: "POST", token, body: { reason } }),
+  staffInquiries: (token: string, all: boolean) =>
+    call<InquiryDto[]>(`/inquiries?estado=${all ? "todas" : "pendientes"}`, { token }),
+  pendingInquiries: (token: string) => call<InquiryCountDto>("/inquiries/count", { token }),
+  answerInquiry: (token: string, id: string, input: InquiryAnswerInput) =>
+    call<InquiryDto>(`/inquiries/${id}/answer`, { method: "POST", token, body: input }),
+  forwardInquiry: (token: string, id: string, note?: string) =>
+    call<InquiryDto>(`/inquiries/${id}/forward`, { method: "POST", token, body: { note } }),
 
   // Documentos del centro
   listDocuments: (token: string) => call<DocumentSummaryDto[]>("/documents", { token }),

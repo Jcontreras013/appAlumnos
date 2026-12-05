@@ -71,12 +71,32 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   // El alumno que responde por sí mismo ve «Mis pagos» (a los demás, los pagos los ve su familia).
   const ownPayments =
     !gated && is("estudiante") ? Boolean(await academic.myAccount(accessToken).catch(() => null)) : false;
+  // Consultas de familias: al personal, las que esperan su respuesta; a la familia, las respuestas que
+  // no ha visto y los avisos que piden «Enterado».
+  const pendingInquiries =
+    !gated && is("docente", "admin", "coordinador")
+      ? ((await academic.pendingInquiries(accessToken).catch(() => null))?.count ?? 0)
+      : 0;
+  const [unseenAnswers, pendingAcks] =
+    !gated && is("padre")
+      ? await Promise.all([
+          academic.unseenInquiryAnswers(accessToken).then(
+            (r) => r.count,
+            () => 0,
+          ),
+          academic.pendingAcks(accessToken).then(
+            (r) => r.count,
+            () => 0,
+          ),
+        ])
+      : [0, 0];
   const items: NavItem[] = [];
   if (isRegionalRole(user.role)) {
     items.push({ href: "/panel/region", label: "Tablero de centros" });
     items.push({ href: "/panel/region/indicadores", label: "Indicadores del piloto" });
   } else if (is("padre")) {
-    items.push({ href: "/panel/familia", label: "Mis hijos" });
+    items.push({ href: "/panel/familia", label: "Mis hijos", badge: pendingAcks });
+    items.push({ href: "/panel/consultas", label: "Consultas", badge: unseenAnswers });
     items.push({ href: "/panel/aula", label: "Clases" });
     items.push({ href: "/panel/pagos/familia", label: "Pagos" });
     items.push({ href: "/panel/biblioteca", label: "Biblioteca" });
@@ -101,6 +121,13 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   if (is("docente", "admin", "coordinador", "secretaria")) {
     add("Mis clases", "/panel/aula", "Aula virtual");
     if (!is("secretaria")) add("Mis clases", "/panel/chats", "Chats");
+    if (!is("secretaria"))
+      items.push({
+        href: "/panel/consultas",
+        label: "Consultas de familias",
+        group: "Mis clases",
+        badge: pendingInquiries,
+      });
     add("Mis clases", "/panel/planificacion", "Planificación");
   }
   if (is("admin", "coordinador", "secretaria", "docente")) {
@@ -142,7 +169,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   items.push({ href: "/panel/ayuda", label: "Ayuda" });
   // La barra de abajo del celular: lo que cada rol más usa (el resto, en «Más»).
   const BOTTOM: Partial<Record<Role, string[]>> = {
-    padre: ["/panel/familia", "/panel/aula", "/panel/pagos/familia", "/panel/biblioteca"],
+    padre: ["/panel/familia", "/panel/consultas", "/panel/aula", "/panel/pagos/familia"],
     estudiante: [
       "/panel/aula",
       "/panel/mis-notas",

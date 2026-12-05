@@ -1,4 +1,5 @@
 import { ANNOUNCEMENT_AUDIENCE_LABELS, type AnnouncementDto, formatDate, formatDay } from "@escolar/shared";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 /** Lista de avisos del centro (para el personal o para las familias). */
@@ -27,6 +28,23 @@ export function AnnouncementList({
             {showAudience &&
               ` · ${ANNOUNCEMENT_AUDIENCE_LABELS[a.audience]} · hasta el ${formatDay(a.expiresOn)}`}
           </p>
+          {a.ackStats && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <span
+                className={`rounded-full px-2 py-0.5 font-semibold ${
+                  a.ackStats.expected > 0 && a.ackStats.acked >= a.ackStats.expected
+                    ? "bg-brand-50 text-brand-700"
+                    : "bg-amber-50 text-amber-800"
+                }`}
+              >
+                «Enterado»: {a.ackStats.acked} de {a.ackStats.expected}{" "}
+                {a.ackStats.expected === 1 ? "familia" : "familias"}
+              </span>
+              <Link href={`/panel/avisos/${a.id}`} className="font-semibold text-brand-700 hover:underline">
+                Ver quién falta
+              </Link>
+            </p>
+          )}
         </li>
       ))}
     </ul>
