@@ -128,7 +128,11 @@ describe("avisos del centro", () => {
 });
 
 const PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(1000, 65), Buffer.from("\n%%EOF")]);
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(900, 7), Buffer.from([0xff, 0xd9])]);
+const JPEG = Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  Buffer.alloc(900, 7),
+  Buffer.from([0xff, 0xd9]),
+]);
 const attach = (who: TestUser, id: string, body: Buffer, name: string, type = "application/octet-stream") =>
   ctx.app
     .inject({
@@ -165,7 +169,9 @@ describe("fotos y archivos en los avisos", () => {
     // Otro del personal no puede agregar archivos a un aviso que no es suyo.
     expect((await attach(teacher, aviso.id, PDF, "otro.pdf")).status).toBe(404);
     // Solo fotos, PDF y Office.
-    expect((await attach(director, aviso.id, Buffer.from("hola"), "nota.txt", "text/plain")).status).toBe(415);
+    expect((await attach(director, aviso.id, Buffer.from("hola"), "nota.txt", "text/plain")).status).toBe(
+      415,
+    );
 
     const seen = (await ctx.call<AnnouncementDto[]>(mom, "GET", "/family/announcements")).body.find(
       (a) => a.id === aviso.id,
@@ -187,7 +193,11 @@ describe("fotos y archivos en los avisos", () => {
 
   it("hasta 5 por aviso; quitar un archivo o el aviso borra lo guardado", async () => {
     const aviso = (
-      await publish(secretary, { title: "Galería del desfile", body: "Fotos del desfile.", audience: "todos" })
+      await publish(secretary, {
+        title: "Galería del desfile",
+        body: "Fotos del desfile.",
+        audience: "todos",
+      })
     ).body;
     const before = store.files.size;
     for (let i = 1; i <= 5; i++) {
@@ -196,9 +206,9 @@ describe("fotos y archivos en los avisos", () => {
     expect((await attach(secretary, aviso.id, JPEG, "foto6.jpg", "image/jpeg")).status).toBe(409);
     expect(store.files.size).toBe(before + 5);
 
-    const [first] = (await ctx.call<AnnouncementDto[]>(secretary, "GET", "/announcements")).body.find(
+    const first = (await ctx.call<AnnouncementDto[]>(secretary, "GET", "/announcements")).body.find(
       (a) => a.id === aviso.id,
-    )?.files as AnnouncementDto["files"];
+    )?.files[0];
     expect((await ctx.call(teacher, "DELETE", `/announcement-files/${first?.id}`)).status).toBe(404);
     expect((await ctx.call(secretary, "DELETE", `/announcement-files/${first?.id}`)).status).toBe(204);
     expect(store.files.size).toBe(before + 4);
