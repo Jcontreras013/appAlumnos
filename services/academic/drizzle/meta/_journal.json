@@ -225,6 +225,27 @@
       "when": 1796489527700,
       "tag": "0031_consultas_y_enterado",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1796492882986,
+      "tag": "0032_avisos_con_archivos",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796656327387,
+      "tag": "0033_jornadas_con_logo_y_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796657521331,
+      "tag": "0034_desertores",
+      "breakpoints": true
     }
   ]
 }

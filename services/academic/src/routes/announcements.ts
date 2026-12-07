@@ -1,19 +1,33 @@
-import { badRequest, forbidden, notFound, parseOrThrow, requireRole, tenantOf } from "@escolar/service-kit";
 import {
+  badRequest,
+  conflict,
+  contentDispositionFor,
+  forbidden,
+  notFound,
+  parseOrThrow,
+  parseRange,
+  requireRole,
+  tenantOf,
+} from "@escolar/service-kit";
+import {
+  ANNOUNCEMENT_FILES_MAX,
   type AnnouncementAcksDto,
   type AnnouncementDto,
+  type AnnouncementFileDto,
   addDays,
   announcementInputSchema,
+  CLASS_FILE_MAX_BYTES,
   isIsoDate,
   MAX_NOTICE_TARGETS,
 } from "@escolar/shared";
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { DbOrTx } from "../db/client";
 import {
   type Announcement,
   announcementAcks,
+  announcementFiles,
   announcements,
   enrollments,
   grades,
@@ -28,6 +42,7 @@ import { audit } from "../lib/audit";
 import { childrenOf } from "../lib/family";
 import { bearerOf } from "../lib/identity-client";
 import { findCurrentYear, sectionLabel } from "../lib/queries";
+import { storeUpload } from "../lib/uploads";
 
 const idParams = z.object({ id: z.uuid() });
 /** Si no se dice hasta cuándo, el aviso se muestra 30 días. */
@@ -77,7 +92,7 @@ async function familiesOf(db: DbOrTx, schoolId: string, sectionId: string | null
  * y secretaría los publican para el personal o las familias; el maestro, para las familias de una de
  * sus secciones. Un aviso puede pedir que cada familia confirme con «Enterado».
  */
-export async function announcementRoutes(app: FastifyInstance, { db, today, identity }: AcademicDeps) {
+export async function announcementRoutes(app: FastifyInstance, { db, today, identity, files }: AcademicDeps) {
   const office = ["admin", "coordinador", "secretaria"] as const;
   const staff = {
     preHandler: [app.authenticate, requireRole(...office, "docente")],
@@ -138,8 +153,27 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
         if (expected.get(ack.id)?.has(ack.userId)) ackCounts.set(ack.id, (ackCounts.get(ack.id) ?? 0) + 1);
       }
     }
+    const filesOf = new Map<string, AnnouncementFileDto[]>();
+    if (rows.length) {
+      const attached = await db
+        .select()
+        .from(announcementFiles)
+        .where(
+          inArray(
+            announcementFiles.announcementId,
+            rows.map((r) => r.a.id),
+          ),
+        )
+        .orderBy(asc(announcementFiles.createdAt));
+      for (const f of attached) {
+        const list = filesOf.get(f.announcementId) ?? [];
+        list.push({ id: f.id, name: f.fileName, contentType: f.contentType, size: f.sizeBytes });
+        filesOf.set(f.announcementId, list);
+      }
+    }
     return rows.map(({ a, sectionName, gradeName }) =>
       toDto(request, a, sectionName, gradeName, {
+        files: filesOf.get(a.id) ?? [],
         acked: viewer === "familia" && a.requiresAck ? myAcks.has(a.id) : null,
         ackStats: expected.has(a.id)
           ? { acked: ackCounts.get(a.id) ?? 0, expected: expected.get(a.id)?.size ?? 0 }
@@ -157,7 +191,7 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
     a: Announcement,
     sectionName: string | null,
     gradeName: string | null,
-    acks: Pick<AnnouncementDto, "acked" | "ackStats">,
+    extra: Pick<AnnouncementDto, "acked" | "ackStats" | "files">,
   ): AnnouncementDto => ({
     id: a.id,
     title: a.title,
@@ -170,7 +204,7 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
     expiresOn: a.expiresOn,
     canDelete: canManage(request, a),
     requiresAck: a.requiresAck,
-    ...acks,
+    ...extra,
   });
 
   /**
@@ -223,6 +257,21 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
         ? or(isNull(announcements.sectionId), inArray(announcements.sectionId, sectionIds))
         : isNull(announcements.sectionId),
     );
+
+  /** Lo mismo que muestran las listas: si quien pide puede ver este aviso. */
+  async function canSeeAnnouncement(request: FastifyRequest, a: Announcement) {
+    const now = today();
+    if (request.auth.role === "padre") {
+      const sectionIds = await familySections(a.schoolId, request.auth.userId);
+      return (
+        a.expiresOn >= now &&
+        a.audience !== "personal" &&
+        (a.sectionId === null || sectionIds.includes(a.sectionId))
+      );
+    }
+    if (isOffice(request) || a.authorUserId === request.auth.userId) return true;
+    return a.expiresOn >= now && a.audience !== "familias";
+  }
 
   /** Familias: los vigentes para familias, del centro o de la sección de alguno de sus hijos. */
   app.get("/family/announcements", family, async (request): Promise<AnnouncementDto[]> => {
@@ -356,6 +405,10 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
       .where(and(eq(announcements.schoolId, schoolId), eq(announcements.id, id)));
     if (!row) throw notFound("Aviso no encontrado");
     if (!canManage(request, row)) throw forbidden("Solo quien lo publicó o la dirección lo puede quitar");
+    const stored = await db
+      .select({ key: announcementFiles.storageKey })
+      .from(announcementFiles)
+      .where(eq(announcementFiles.announcementId, id));
     await db.transaction(async (tx) => {
       await tx.delete(announcements).where(eq(announcements.id, id));
       await audit(tx, request, {
@@ -365,7 +418,113 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
         data: { title: row.title },
       });
     });
+    await Promise.all(stored.map((f) => files.delete(f.key).catch(() => {})));
     return reply.status(204).send();
+  });
+
+  /**
+   * Un archivo del aviso: lo ve quien ve el aviso. Las familias, mientras esté vigente y sea para
+   * ellas; el personal, como en la lista de avisos.
+   */
+  app.get(
+    "/announcement-files/:id/file",
+    { preHandler: [app.authenticate, requireRole(...office, "docente", "padre")] },
+    async (request, reply) => {
+      const schoolId = tenantOf(request);
+      const { id } = parseOrThrow(idParams, request.params);
+      const [found] = await db
+        .select({ file: announcementFiles, a: announcements })
+        .from(announcementFiles)
+        .innerJoin(announcements, eq(announcements.id, announcementFiles.announcementId))
+        .where(and(eq(announcementFiles.schoolId, schoolId), eq(announcementFiles.id, id)));
+      if (!found) throw notFound("Archivo no encontrado");
+      const { file, a } = found;
+      if (!(await canSeeAnnouncement(request, a))) throw notFound("Archivo no encontrado");
+      const range = parseRange(request.headers.range, file.sizeBytes);
+      if (range === "invalid") {
+        return reply.status(416).header("content-range", `bytes */${file.sizeBytes}`).send();
+      }
+      const stream = await files.get(file.storageKey, range ?? undefined);
+      const inline = file.contentType === "application/pdf" || file.contentType.startsWith("image/");
+      reply
+        .header("content-type", file.contentType)
+        .header("content-disposition", contentDispositionFor(inline, file.fileName))
+        .header("accept-ranges", "bytes")
+        .header("cache-control", "private, max-age=86400, immutable")
+        .header("x-content-type-options", "nosniff")
+        .header("content-security-policy", "default-src 'none'; sandbox");
+      if (range) {
+        reply
+          .status(206)
+          .header("content-range", `bytes ${range.start}-${range.end}/${file.sizeBytes}`)
+          .header("content-length", String(range.end - range.start + 1));
+      } else {
+        reply.header("content-length", String(file.sizeBytes));
+      }
+      return reply.send(stream);
+    },
+  );
+
+  /** Quitar un archivo del aviso: quien lo publicó o la dirección. */
+  app.delete("/announcement-files/:id", staff, async (request, reply) => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const [found] = await db
+      .select({ file: announcementFiles, a: announcements })
+      .from(announcementFiles)
+      .innerJoin(announcements, eq(announcements.id, announcementFiles.announcementId))
+      .where(and(eq(announcementFiles.schoolId, schoolId), eq(announcementFiles.id, id)));
+    if (!found || !canManage(request, found.a)) throw notFound("Archivo no encontrado");
+    await db.delete(announcementFiles).where(eq(announcementFiles.id, id));
+    await files.delete(found.file.storageKey).catch(() => {});
+    return reply.status(204).send();
+  });
+
+  /** Subir una foto o un archivo al aviso (quien lo publicó o la dirección), sin pasarlo por memoria. */
+  app.register(async (scope) => {
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
+    scope.post("/announcements/:id/files", staff, async (request, reply) => {
+      const schoolId = tenantOf(request);
+      const rejectBody = (err: unknown) => {
+        request.raw.resume();
+        throw err;
+      };
+      const { id } = parseOrThrow(idParams, request.params);
+      const [row] = await db
+        .select()
+        .from(announcements)
+        .where(and(eq(announcements.schoolId, schoolId), eq(announcements.id, id)));
+      if (!row || !canManage(request, row)) return rejectBody(notFound("Aviso no encontrado"));
+      const [already] = await db
+        .select({ n: count() })
+        .from(announcementFiles)
+        .where(eq(announcementFiles.announcementId, id));
+      if ((already?.n ?? 0) >= ANNOUNCEMENT_FILES_MAX) {
+        return rejectBody(conflict(`Un aviso lleva hasta ${ANNOUNCEMENT_FILES_MAX} fotos o archivos`));
+      }
+      const stored = await storeUpload(request, files, {
+        folder: `avisos/${schoolId}`,
+        max: CLASS_FILE_MAX_BYTES,
+      });
+      try {
+        const [file] = await db
+          .insert(announcementFiles)
+          .values({
+            schoolId,
+            announcementId: id,
+            fileName: stored.fileName,
+            contentType: stored.contentType,
+            sizeBytes: stored.size,
+            storageKey: stored.key,
+          })
+          .returning();
+        return reply.status(201).send({ id: file?.id, name: stored.fileName });
+      } catch (err) {
+        await files.delete(stored.key).catch(() => {});
+        throw err;
+      }
+    });
   });
 
   /** Familia: avisos que piden «Enterado» y todavía no confirmó (para el número del menú). */

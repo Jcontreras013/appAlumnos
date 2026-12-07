@@ -107,6 +107,12 @@ export default async function QuizPage({
           </div>
           {detail.canEdit && (
             <div className="flex flex-wrap items-start gap-2">
+              <Link
+                href={`/panel/aula/${id}/examenes/${quiz.id}/imprimir`}
+                className="btn-secondary px-3 py-1.5"
+              >
+                Imprimir / PDF
+              </Link>
               <EditQuiz
                 assignmentId={id}
                 periods={periods}

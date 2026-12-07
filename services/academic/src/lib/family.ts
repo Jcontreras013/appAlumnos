@@ -25,6 +25,8 @@ import {
   guardians,
   lessonPlans,
   scores,
+  sections,
+  shifts,
   studentGuardians,
   students,
 } from "../db/schema";
@@ -95,6 +97,19 @@ export async function familyChild(
         )
     : [];
   const section = enrollment ? await getSection(db, schoolId, enrollment.sectionId) : null;
+  // La jornada de la sección (si tiene logo o color propios, el documento los usa).
+  const [shiftRow] = enrollment
+    ? await db
+        .select({
+          id: shifts.id,
+          name: shifts.name,
+          brandColor: shifts.brandColor,
+          logoUpdatedAt: shifts.logoUpdatedAt,
+        })
+        .from(sections)
+        .innerJoin(shifts, eq(shifts.id, sections.shiftId))
+        .where(and(eq(sections.schoolId, schoolId), eq(sections.id, enrollment.sectionId)))
+    : [];
   const periods = year ? await ensureDefaultPeriods(db, year) : [];
   const period = currentPeriod(periods, today);
   const passingGrade = await passingGradeOf(db, schoolId);
@@ -233,6 +248,14 @@ export async function familyChild(
   const general = mean(averages);
 
   return {
+    shift: shiftRow
+      ? {
+          id: shiftRow.id,
+          name: shiftRow.name,
+          brandColor: shiftRow.brandColor,
+          logoVersion: shiftRow.logoUpdatedAt ? shiftRow.logoUpdatedAt.getTime() : null,
+        }
+      : null,
     student: {
       id: student.id,
       name: `${student.firstNames} ${student.lastNames}`,

@@ -59,6 +59,7 @@ const schoolId = () => uuid("school_id").notNull();
 export const sexEnum = pgEnum("sex", ["F", "M"]);
 export const relationshipEnum = pgEnum("relationship", ["madre", "padre", "tutor", "abuelo", "otro"]);
 export const enrollmentStatusEnum = pgEnum("enrollment_status", ["activa", "retirada"]);
+export const withdrawKindEnum = pgEnum("enrollment_withdraw_kind", ["retiro", "desertor"]);
 export const leaveTypeEnum = pgEnum("leave_type", LEAVE_TYPES);
 export const attendanceStatusEnum = pgEnum("attendance_status", ATTENDANCE_STATUSES);
 export const planStatusEnum = pgEnum("plan_status", PLAN_STATUSES);
@@ -132,6 +133,13 @@ export const shifts = pgTable(
     schoolId: schoolId(),
     name: text("name").notNull(),
     classDays: integer("class_days").array().notNull(),
+    /** Color de la jornada (clave de BRAND_COLORS); null = el del colegio. */
+    brandColor: text("brand_color"),
+    /** Logo de la jornada (archivo en el almacenamiento); null = el del colegio. */
+    logoKey: text("logo_key"),
+    logoType: text("logo_type"),
+    /** Cuándo cambió el logo (sirve para la caché del navegador). */
+    logoUpdatedAt: timestamp("logo_updated_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -329,6 +337,7 @@ export const enrollments = pgTable(
     enrolledOn: date("enrolled_on", { mode: "string" }).notNull(),
     withdrawnOn: date("withdrawn_on", { mode: "string" }),
     withdrawReason: text("withdraw_reason"),
+    withdrawKind: withdrawKindEnum("withdraw_kind").notNull().default("retiro"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -779,6 +788,29 @@ export const announcementAcks = pgTable(
     primaryKey({ name: "announcement_acks_pk", columns: [t.announcementId, t.userId] }),
     foreignKey({
       name: "announcement_acks_announcement_fk",
+      columns: [t.schoolId, t.announcementId],
+      foreignColumns: [announcements.schoolId, announcements.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Fotos y archivos de un aviso (la circular en PDF, la foto del evento). Los ve quien ve el aviso. */
+export const announcementFiles = pgTable(
+  "announcement_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    announcementId: uuid("announcement_id").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("announcement_files_announcement_idx").on(t.announcementId),
+    foreignKey({
+      name: "announcement_files_announcement_fk",
       columns: [t.schoolId, t.announcementId],
       foreignColumns: [announcements.schoolId, announcements.id],
     }).onDelete("cascade"),

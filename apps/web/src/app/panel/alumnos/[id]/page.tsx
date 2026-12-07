@@ -218,7 +218,8 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
             <div className="space-y-4">
               {current && (
                 <p className="text-sm text-slate-600">
-                  Retirado el {formatDay(current.withdrawnOn)}: {current.withdrawReason}
+                  {current.withdrawKind === "desertor" ? "Desertó el" : "Retirado el"}{" "}
+                  {formatDay(current.withdrawnOn)}: {current.withdrawReason}
                 </p>
               )}
               {leaving && (
@@ -286,7 +287,9 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
                       {e.schoolYearName} · {e.sectionLabel}
                     </span>
                     <span className={e.status === "activa" ? "text-brand-700" : "text-slate-400"}>
-                      {e.status === "activa" ? "Activa" : `Retirado el ${formatDay(e.withdrawnOn)}`}
+                      {e.status === "activa"
+                        ? "Activa"
+                        : `${e.withdrawKind === "desertor" ? "Desertó el" : "Retirado el"} ${formatDay(e.withdrawnOn)}`}
                     </span>
                   </li>
                 ))}

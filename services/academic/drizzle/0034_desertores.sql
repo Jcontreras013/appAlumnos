@@ -1,0 +1,2 @@
+CREATE TYPE "public"."enrollment_withdraw_kind" AS ENUM('retiro', 'desertor');--> statement-breakpoint
+ALTER TABLE "enrollments" ADD COLUMN "withdraw_kind" "enrollment_withdraw_kind" DEFAULT 'retiro' NOT NULL;

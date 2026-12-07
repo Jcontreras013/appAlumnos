@@ -47,6 +47,7 @@ export async function enrollStudent(
         enrolledOn: input.today,
         withdrawnOn: null,
         withdrawReason: null,
+        withdrawKind: "retiro",
       })
       .where(eq(enrollments.id, existing.id))
       .returning();

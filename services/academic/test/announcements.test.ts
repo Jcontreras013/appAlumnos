@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { memoryFileStore } from "@escolar/service-kit";
 import type { AnnouncementDto, PortalAccessDto, StudentDetailDto } from "@escolar/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type AcademicTestContext, guardian, setupAcademic, type TestUser } from "./helpers";
@@ -13,9 +14,10 @@ let teacher: TestUser;
 let mom: TestUser;
 let structure: Awaited<ReturnType<AcademicTestContext["seedStructure"]>>;
 const schoolId = randomUUID();
+const store = memoryFileStore();
 
 beforeAll(async () => {
-  ctx = await setupAcademic({ today: TODAY });
+  ctx = await setupAcademic({ today: TODAY, files: store });
   director = await ctx.user("admin", schoolId, "Directora");
   secretary = await ctx.user("secretaria", schoolId, "Secretaria Paz");
   teacher = await ctx.user("docente", schoolId);
@@ -122,5 +124,100 @@ describe("avisos del centro", () => {
         })
       ).status,
     ).toBe(404);
+  });
+});
+
+const PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(1000, 65), Buffer.from("\n%%EOF")]);
+const JPEG = Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+  Buffer.alloc(900, 7),
+  Buffer.from([0xff, 0xd9]),
+]);
+const attach = (who: TestUser, id: string, body: Buffer, name: string, type = "application/octet-stream") =>
+  ctx.app
+    .inject({
+      method: "POST",
+      url: `/announcements/${id}/files`,
+      headers: {
+        authorization: `Bearer ${who.token}`,
+        "content-type": type,
+        "x-file-name": encodeURIComponent(name),
+      },
+      payload: body,
+    })
+    .then((res) => ({ status: res.statusCode, body: res.json() as { id: string; name: string } }));
+const fetchFile = (who: TestUser, fileId: string) =>
+  ctx.app.inject({
+    method: "GET",
+    url: `/announcement-files/${fileId}/file`,
+    headers: { authorization: `Bearer ${who.token}` },
+  });
+
+describe("fotos y archivos en los avisos", () => {
+  it("quien publica adjunta la circular y una foto; la familia los ve y los abre", async () => {
+    const aviso = (
+      await publish(director, {
+        title: "Feria científica",
+        body: "Vean la circular y la foto del año pasado.",
+        audience: "familias",
+        sectionId: structure.sectionA.id,
+      })
+    ).body;
+    expect(aviso.files).toEqual([]);
+    expect((await attach(director, aviso.id, PDF, "circular.pdf", "application/pdf")).status).toBe(201);
+    expect((await attach(director, aviso.id, JPEG, "feria.jpg", "image/jpeg")).status).toBe(201);
+    // Otro del personal no puede agregar archivos a un aviso que no es suyo.
+    expect((await attach(teacher, aviso.id, PDF, "otro.pdf")).status).toBe(404);
+    // Solo fotos, PDF y Office.
+    expect((await attach(director, aviso.id, Buffer.from("hola"), "nota.txt", "text/plain")).status).toBe(
+      415,
+    );
+
+    const seen = (await ctx.call<AnnouncementDto[]>(mom, "GET", "/family/announcements")).body.find(
+      (a) => a.id === aviso.id,
+    ) as AnnouncementDto;
+    expect(seen.files.map((f) => [f.name, f.contentType])).toEqual([
+      ["circular.pdf", "application/pdf"],
+      ["feria.jpg", "image/jpeg"],
+    ]);
+    const pdf = seen.files[0]?.id as string;
+    const res = await fetchFile(mom, pdf);
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toBe("application/pdf");
+    expect(res.rawPayload.equals(PDF)).toBe(true);
+    // El aviso es para las familias: el maestro que no lo publicó no lo abre.
+    expect((await fetchFile(teacher, pdf)).statusCode).toBe(404);
+    const stranger = await ctx.user("padre", randomUUID());
+    expect((await fetchFile(stranger, pdf)).statusCode).toBe(404);
+  });
+
+  it("hasta 5 por aviso; quitar un archivo o el aviso borra lo guardado", async () => {
+    const aviso = (
+      await publish(secretary, {
+        title: "Galería del desfile",
+        body: "Fotos del desfile.",
+        audience: "todos",
+      })
+    ).body;
+    const before = store.files.size;
+    for (let i = 1; i <= 5; i++) {
+      expect((await attach(secretary, aviso.id, JPEG, `foto${i}.jpg`, "image/jpeg")).status).toBe(201);
+    }
+    expect((await attach(secretary, aviso.id, JPEG, "foto6.jpg", "image/jpeg")).status).toBe(409);
+    expect(store.files.size).toBe(before + 5);
+
+    const first = (await ctx.call<AnnouncementDto[]>(secretary, "GET", "/announcements")).body.find(
+      (a) => a.id === aviso.id,
+    )?.files[0];
+    expect((await ctx.call(teacher, "DELETE", `/announcement-files/${first?.id}`)).status).toBe(404);
+    expect((await ctx.call(secretary, "DELETE", `/announcement-files/${first?.id}`)).status).toBe(204);
+    expect(store.files.size).toBe(before + 4);
+    // Es para todos: el personal también lo abre.
+    const list = (await ctx.call<AnnouncementDto[]>(teacher, "GET", "/announcements")).body;
+    const second = list.find((a) => a.id === aviso.id)?.files[0]?.id as string;
+    expect((await fetchFile(teacher, second)).statusCode).toBe(200);
+
+    expect((await ctx.call(secretary, "DELETE", `/announcements/${aviso.id}`)).status).toBe(204);
+    expect(store.files.size).toBe(before);
   });
 });

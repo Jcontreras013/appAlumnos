@@ -51,7 +51,7 @@ const listQuery = z.object({
   sectionId: z.uuid().optional(),
   /** Jornada de la sección (o "regular": las secciones sin jornada). */
   shiftId: z.union([z.uuid(), z.literal("regular")]).optional(),
-  estado: z.enum(["todos", "matriculados", "sin_matricula", "retirados"]).default("todos"),
+  estado: z.enum(["todos", "matriculados", "sin_matricula", "retirados", "desertores"]).default("todos"),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -102,6 +102,8 @@ export async function studentRoutes(app: FastifyInstance, { db, today }: Academi
     else if (query.shiftId) filters.push(eq(sections.shiftId, query.shiftId));
     if (query.estado === "matriculados") filters.push(eq(enrollments.status, "activa"));
     if (query.estado === "retirados") filters.push(eq(enrollments.status, "retirada"));
+    if (query.estado === "desertores")
+      filters.push(and(eq(enrollments.status, "retirada"), eq(enrollments.withdrawKind, "desertor")));
     if (query.estado === "sin_matricula") filters.push(isNull(enrollments.id));
     // Un maestro ve los alumnos de sus secciones y los que todavía no tienen matrícula este año.
     if (scope.kind === "teacher") {
@@ -440,7 +442,12 @@ export async function studentRoutes(app: FastifyInstance, { db, today }: Academi
     const studentId = await db.transaction(async (tx) => {
       const [enrollment] = await tx
         .update(enrollments)
-        .set({ status: "retirada", withdrawnOn: input.withdrawnOn, withdrawReason: input.reason })
+        .set({
+          status: "retirada",
+          withdrawnOn: input.withdrawnOn,
+          withdrawReason: input.reason,
+          withdrawKind: input.kind,
+        })
         .where(
           and(eq(enrollments.schoolId, schoolId), eq(enrollments.id, id), eq(enrollments.status, "activa")),
         )
@@ -450,7 +457,7 @@ export async function studentRoutes(app: FastifyInstance, { db, today }: Academi
         action: "enrollment.withdrawn",
         entityType: "enrollment",
         entityId: id,
-        data: { reason: input.reason, withdrawnOn: input.withdrawnOn },
+        data: { reason: input.reason, withdrawnOn: input.withdrawnOn, kind: input.kind },
       });
       return enrollment.studentId;
     });

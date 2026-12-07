@@ -1,17 +1,21 @@
 import { ANNOUNCEMENT_AUDIENCE_LABELS, type AnnouncementDto, formatDate, formatDay } from "@escolar/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AnnouncementFiles } from "./announcement-files";
 
 /** Lista de avisos del centro (para el personal o para las familias). */
 export function AnnouncementList({
   items,
   showAudience = false,
   action,
+  manageFiles = false,
 }: {
   items: AnnouncementDto[];
   showAudience?: boolean;
   /** Botón por aviso (por ejemplo, «Quitar»). */
   action?: (item: AnnouncementDto) => ReactNode;
+  /** Quien publicó el aviso agrega y quita fotos o archivos. */
+  manageFiles?: boolean;
 }) {
   return (
     <ul className="space-y-3">
@@ -22,6 +26,7 @@ export function AnnouncementList({
             {action?.(a)}
           </div>
           <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.body}</p>
+          <AnnouncementFiles item={a} manage={manageFiles && a.canDelete} />
           <p className="mt-2 text-xs text-slate-500">
             {a.authorName} · {formatDate(a.createdAt)}
             {a.sectionLabel && ` · ${a.sectionLabel}`}

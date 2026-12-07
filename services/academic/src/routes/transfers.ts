@@ -63,7 +63,7 @@ async function restoreEnrollment(tx: DbOrTx, transfer: StudentTransfer) {
   if (!year) return false;
   const restored = await tx
     .update(enrollments)
-    .set({ status: "activa", withdrawnOn: null, withdrawReason: null })
+    .set({ status: "activa", withdrawnOn: null, withdrawReason: null, withdrawKind: "retiro" })
     .where(
       and(
         eq(enrollments.schoolId, transfer.fromSchoolId),

@@ -92,6 +92,14 @@ export interface FamilyHomeworkDto {
 }
 
 export interface FamilyChildDto {
+  /** La jornada del alumno (null si su sección no tiene jornada). Da el logo y el color de sus documentos. */
+  shift: {
+    id: string;
+    name: string;
+    brandColor: string | null;
+    /** Versión del logo de la jornada (ms); null = el del colegio. */
+    logoVersion: number | null;
+  } | null;
   student: {
     id: string;
     name: string;
@@ -177,6 +185,16 @@ export const announcementInputSchema = z.object({
 });
 export type AnnouncementInput = z.infer<typeof announcementInputSchema>;
 
+export interface AnnouncementFileDto {
+  id: string;
+  name: string;
+  contentType: string;
+  size: number;
+}
+
+/** Un aviso lleva hasta 5 fotos o archivos. */
+export const ANNOUNCEMENT_FILES_MAX = 5;
+
 export interface AnnouncementDto {
   id: string;
   title: string;
@@ -193,4 +211,6 @@ export interface AnnouncementDto {
   acked: boolean | null;
   /** Quien lo publicó (o la dirección): cuántas familias confirmaron de cuántas. */
   ackStats: { acked: number; expected: number } | null;
+  /** Fotos y archivos adjuntos (la circular en PDF, la foto del evento). */
+  files: AnnouncementFileDto[];
 }

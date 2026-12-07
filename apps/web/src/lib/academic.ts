@@ -135,6 +135,7 @@ import type {
   TeacherTodayDto,
   TransferDto,
   TransferInput,
+  WithdrawKind,
 } from "@escolar/shared";
 import { serviceCall } from "./api";
 import { academicUrl } from "./config";
@@ -154,7 +155,7 @@ export interface StudentFilters {
   sectionId?: string;
   /** Una jornada, o "regular" (las secciones sin jornada). */
   shiftId?: string;
-  estado?: "todos" | "matriculados" | "sin_matricula" | "retirados";
+  estado?: "todos" | "matriculados" | "sin_matricula" | "retirados" | "desertores";
   limit?: number;
   offset?: number;
 }
@@ -187,6 +188,10 @@ export const academic = {
   updateShift: (token: string, id: string, input: ShiftInput) =>
     call<ShiftDto>(`/shifts/${id}`, { method: "PUT", token, body: input }),
   deleteShift: (token: string, id: string) => call<void>(`/shifts/${id}`, { method: "DELETE", token }),
+  setShiftBrand: (token: string, id: string, color: string | null) =>
+    call<ShiftDto>(`/shifts/${id}/brand-color`, { method: "PUT", token, body: { color } }),
+  removeShiftLogo: (token: string, id: string) =>
+    call<void>(`/shifts/${id}/logo`, { method: "DELETE", token }),
 
   listSubjects: (token: string) => call<SubjectDto[]>("/subjects", { token }),
   createSubject: (token: string, input: SubjectInput) =>
@@ -230,11 +235,11 @@ export const academic = {
 
   enroll: (token: string, studentId: string, sectionId: string) =>
     call<StudentDetailDto>("/enrollments", { method: "POST", token, body: { studentId, sectionId } }),
-  withdraw: (token: string, enrollmentId: string, withdrawnOn: string, reason: string) =>
+  withdraw: (token: string, enrollmentId: string, withdrawnOn: string, reason: string, kind: WithdrawKind) =>
     call<StudentDetailDto>(`/enrollments/${enrollmentId}/withdraw`, {
       method: "POST",
       token,
-      body: { withdrawnOn, reason },
+      body: { withdrawnOn, reason, kind },
     }),
   transfer: (token: string, enrollmentId: string, sectionId: string) =>
     call<StudentDetailDto>(`/enrollments/${enrollmentId}/transfer`, {
@@ -331,6 +336,8 @@ export const academic = {
     call<AnnouncementDto>("/announcements", { method: "POST", token, body: input }),
   removeAnnouncement: (token: string, id: string) =>
     call<void>(`/announcements/${id}`, { method: "DELETE", token }),
+  removeAnnouncementFile: (token: string, fileId: string) =>
+    call<void>(`/announcement-files/${fileId}`, { method: "DELETE", token }),
   announcementAcks: (token: string, id: string) =>
     call<AnnouncementAcksDto>(`/announcements/${id}/acks`, { token }),
   ackAnnouncement: (token: string, id: string) =>

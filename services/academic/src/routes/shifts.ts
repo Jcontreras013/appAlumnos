@@ -1,4 +1,5 @@
 import {
+  ApiError,
   conflict,
   isUniqueViolation,
   notFound,
@@ -6,7 +7,13 @@ import {
   requireRole,
   tenantOf,
 } from "@escolar/service-kit";
-import { describeClassDays, type ShiftDto, shiftInputSchema } from "@escolar/shared";
+import {
+  describeClassDays,
+  LOGO_MAX_BYTES,
+  type ShiftDto,
+  shiftBrandInputSchema,
+  shiftInputSchema,
+} from "@escolar/shared";
 import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -15,6 +22,7 @@ import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { bearerOf } from "../lib/identity-client";
 import { findCurrentYear } from "../lib/queries";
+import { storeUpload } from "../lib/uploads";
 
 const idParams = z.object({ id: z.uuid() });
 
@@ -23,7 +31,7 @@ const idParams = z.object({ id: z.uuid() });
  * de clase (y, en el horario, sus horas). La dirección las define; cada sección pertenece a una. Un
  * centro sin jornadas trabaja de lunes a viernes, como siempre.
  */
-export async function shiftRoutes(app: FastifyInstance, { db, identity }: AcademicDeps) {
+export async function shiftRoutes(app: FastifyInstance, { db, identity, files }: AcademicDeps) {
   const read = {
     preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria", "docente")],
   };
@@ -48,6 +56,8 @@ export async function shiftRoutes(app: FastifyInstance, { db, identity }: Academ
       name: r.name,
       classDays: r.classDays,
       sections: counts.find((c) => c.shiftId === r.id)?.n ?? 0,
+      brandColor: r.brandColor,
+      logoVersion: r.logoUpdatedAt ? r.logoUpdatedAt.getTime() : null,
     }));
   }
 
@@ -177,7 +187,105 @@ export async function shiftRoutes(app: FastifyInstance, { db, identity }: Academ
         data: { name: row.name },
       });
     });
+    if (row.logoKey) await files.delete(row.logoKey).catch(() => {});
     await syncWeekendNotices(request);
+    return reply.status(204).send();
+  });
+
+  /** Color propio de la jornada (o null para volver al del colegio). */
+  app.put("/shifts/:id/brand-color", director, async (request): Promise<ShiftDto> => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const { color } = parseOrThrow(shiftBrandInputSchema, request.body);
+    await get(schoolId, id);
+    await db.transaction(async (tx) => {
+      await tx.update(shifts).set({ brandColor: color }).where(eq(shifts.id, id));
+      await audit(tx, request, {
+        action: "shift.brand_color_updated",
+        entityType: "shift",
+        entityId: id,
+        data: { color },
+      });
+    });
+    const updated = (await list(schoolId)).find((s) => s.id === id);
+    if (!updated) throw notFound("Jornada no encontrada");
+    return updated;
+  });
+
+  /** La imagen de la jornada (la ve cualquiera del colegio: también aparece en los documentos). */
+  app.get("/shifts/:id/logo", { preHandler: app.authenticate }, async (request, reply) => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const row = await get(schoolId, id);
+    if (!row.logoKey || !row.logoType) throw notFound("La jornada no tiene logo propio");
+    const stream = await files.get(row.logoKey);
+    return reply
+      .header("content-type", row.logoType)
+      .header("cache-control", "private, max-age=86400")
+      .header("x-content-type-options", "nosniff")
+      .send(stream);
+  });
+
+  /** Subir o cambiar el logo de la jornada: una imagen PNG, JPG o WebP de hasta 300 KB. */
+  app.register(async (scope) => {
+    scope.removeAllContentTypeParsers();
+    scope.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
+
+    scope.post("/shifts/:id/logo", director, async (request, reply) => {
+      const schoolId = tenantOf(request);
+      const { id } = parseOrThrow(idParams, request.params);
+      const before = await get(schoolId, id).catch((err) => {
+        request.raw.resume();
+        throw err;
+      });
+      const stored = await storeUpload(request, files, {
+        folder: `jornadas/${schoolId}`,
+        max: LOGO_MAX_BYTES,
+      });
+      if (!stored.contentType.startsWith("image/")) {
+        await files.delete(stored.key).catch(() => {});
+        throw new ApiError(415, "unsupported_media", "El logo debe ser una imagen PNG, JPG o WebP");
+      }
+      try {
+        await db.transaction(async (tx) => {
+          await tx
+            .update(shifts)
+            .set({ logoKey: stored.key, logoType: stored.contentType, logoUpdatedAt: new Date() })
+            .where(and(eq(shifts.schoolId, schoolId), eq(shifts.id, id)));
+          await audit(tx, request, {
+            action: "shift.logo_updated",
+            entityType: "shift",
+            entityId: id,
+            data: { name: before.name, bytes: stored.size },
+          });
+        });
+      } catch (err) {
+        await files.delete(stored.key).catch(() => {});
+        throw err;
+      }
+      if (before.logoKey) await files.delete(before.logoKey).catch(() => {});
+      const updated = (await list(schoolId)).find((s) => s.id === id);
+      return reply.status(201).send(updated);
+    });
+  });
+
+  app.delete("/shifts/:id/logo", director, async (request, reply) => {
+    const schoolId = tenantOf(request);
+    const { id } = parseOrThrow(idParams, request.params);
+    const row = await get(schoolId, id);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(shifts)
+        .set({ logoKey: null, logoType: null, logoUpdatedAt: null })
+        .where(eq(shifts.id, id));
+      await audit(tx, request, {
+        action: "shift.logo_removed",
+        entityType: "shift",
+        entityId: id,
+        data: { name: row.name },
+      });
+    });
+    if (row.logoKey) await files.delete(row.logoKey).catch(() => {});
     return reply.status(204).send();
   });
 }

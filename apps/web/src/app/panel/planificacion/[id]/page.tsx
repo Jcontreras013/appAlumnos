@@ -83,6 +83,12 @@ export default async function PlanPage({ params }: PageProps<"/panel/planificaci
             {plan.assignment.subjectName} · {plan.assignment.sectionLabel}
           </h1>
           <PlanStatusBadge status={plan.status} overdue={overdue} long />
+          <Link
+            href={`/panel/planificacion/${plan.id}/imprimir`}
+            className="btn-secondary ml-auto px-3 py-1.5 text-sm"
+          >
+            Imprimir / PDF
+          </Link>
         </div>
         <p className="mt-1 text-sm text-slate-500">
           {plan.assignment.teacherName} · Semana del{" "}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BRAND_COLOR_KEYS } from "./brand";
 import type { DayOffDto } from "./calendar";
 import { isIsoDate, isMonday, WEEKDAYS, type Weekday } from "./weeks";
 
@@ -378,7 +379,19 @@ export interface ShiftDto {
   classDays: number[];
   /** Secciones del año vigente en esta jornada. */
   sections: number;
+  /** Color propio de la jornada (clave de BRAND_COLORS); null = el del colegio. */
+  brandColor: string | null;
+  /** Versión del logo (ms): null = sin logo propio. Sirve para la caché del navegador. */
+  logoVersion: number | null;
 }
+
+/** El color de la jornada: una clave de BRAND_COLORS, o null para usar el del colegio. */
+export const shiftBrandInputSchema = z.object({
+  color: z.union([z.enum(BRAND_COLOR_KEYS), z.literal("").transform(() => null), z.null()], {
+    error: "Elige uno de los colores de la lista",
+  }),
+});
+export type ShiftBrandInput = z.infer<typeof shiftBrandInputSchema>;
 
 const timeSchema = z
   .string({ error: "Escribe la hora" })

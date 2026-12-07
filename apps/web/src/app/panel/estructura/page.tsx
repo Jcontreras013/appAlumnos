@@ -17,6 +17,7 @@ import {
   SubjectForm,
   YearForm,
 } from "./forms";
+import { ShiftIdentity } from "./shift-identity";
 
 export const metadata: Metadata = { title: "Año, grados y materias" };
 
@@ -151,6 +152,16 @@ export default async function StructurePage() {
           </Table>
         )}
       </Block>
+
+      {isDirector && shiftList.length > 0 && (
+        <Block title="Logo y color de cada jornada" count="Lo que ven las familias en sus documentos">
+          <div className="grid gap-4 md:grid-cols-2">
+            {shiftList.map((s) => (
+              <ShiftIdentity key={s.id} shift={s} />
+            ))}
+          </div>
+        </Block>
+      )}
 
       <Block
         title="Grados y secciones"

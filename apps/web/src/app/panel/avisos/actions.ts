@@ -17,7 +17,7 @@ export async function publishAnnouncementAction(_prev: FormState, formData: Form
     submit: async (input) => {
       await academic.publishAnnouncement(accessToken, input);
       revalidatePath("/panel/avisos");
-      return `Aviso «${input.title}» publicado.`;
+      return `Aviso «${input.title}» publicado. Si quieres, agrégale fotos o archivos en la lista.`;
     },
   });
 }
@@ -25,6 +25,12 @@ export async function publishAnnouncementAction(_prev: FormState, formData: Form
 export async function removeAnnouncementAction(formData: FormData) {
   const { accessToken } = await requireRole("admin", "coordinador", "secretaria", "docente");
   await academic.removeAnnouncement(accessToken, z.uuid().parse(formData.get("id")));
+  revalidatePath("/panel/avisos");
+}
+
+export async function removeAnnouncementFileAction(formData: FormData) {
+  const { accessToken } = await requireRole("admin", "coordinador", "secretaria", "docente");
+  await academic.removeAnnouncementFile(accessToken, z.uuid().parse(formData.get("id")));
   revalidatePath("/panel/avisos");
 }
 

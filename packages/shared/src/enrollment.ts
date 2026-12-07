@@ -168,9 +168,18 @@ export const enrollInputSchema = z.object({
   sectionId: z.uuid({ error: "Elige la sección" }),
 });
 
+/** Retiro normal (la familia lo pide, traslado, etc.) o deserción: el alumno dejó de asistir sin trámite. */
+export const WITHDRAW_KINDS = ["retiro", "desertor"] as const;
+export type WithdrawKind = (typeof WITHDRAW_KINDS)[number];
+export const WITHDRAW_KIND_LABELS: Record<WithdrawKind, string> = {
+  retiro: "Retiro",
+  desertor: "Deserción",
+};
+
 export const withdrawInputSchema = z.object({
   withdrawnOn: isoDateSchema,
   reason: z.string().trim().min(3, { error: "Indica el motivo del retiro" }).max(500),
+  kind: z.enum(WITHDRAW_KINDS, { error: "Elige el tipo de retiro" }).default("retiro"),
 });
 
 // ───────────────────────────── Importación desde Excel ─────────────────────────────
@@ -282,6 +291,7 @@ export interface EnrollmentDto {
   enrolledOn: string;
   withdrawnOn: string | null;
   withdrawReason: string | null;
+  withdrawKind: WithdrawKind;
 }
 
 export interface StudentListItemDto {
