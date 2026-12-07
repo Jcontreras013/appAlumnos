@@ -132,6 +132,13 @@ export const shifts = pgTable(
     schoolId: schoolId(),
     name: text("name").notNull(),
     classDays: integer("class_days").array().notNull(),
+    /** Color de la jornada (clave de BRAND_COLORS); null = el del colegio. */
+    brandColor: text("brand_color"),
+    /** Logo de la jornada (archivo en el almacenamiento); null = el del colegio. */
+    logoKey: text("logo_key"),
+    logoType: text("logo_type"),
+    /** Cuándo cambió el logo (sirve para la caché del navegador). */
+    logoUpdatedAt: timestamp("logo_updated_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

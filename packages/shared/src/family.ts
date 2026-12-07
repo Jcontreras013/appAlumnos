@@ -92,6 +92,14 @@ export interface FamilyHomeworkDto {
 }
 
 export interface FamilyChildDto {
+  /** La jornada del alumno (null si su sección no tiene jornada). Da el logo y el color de sus documentos. */
+  shift: {
+    id: string;
+    name: string;
+    brandColor: string | null;
+    /** Versión del logo de la jornada (ms); null = el del colegio. */
+    logoVersion: number | null;
+  } | null;
   student: {
     id: string;
     name: string;

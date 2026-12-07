@@ -187,6 +187,10 @@ export const academic = {
   updateShift: (token: string, id: string, input: ShiftInput) =>
     call<ShiftDto>(`/shifts/${id}`, { method: "PUT", token, body: input }),
   deleteShift: (token: string, id: string) => call<void>(`/shifts/${id}`, { method: "DELETE", token }),
+  setShiftBrand: (token: string, id: string, color: string | null) =>
+    call<ShiftDto>(`/shifts/${id}/brand-color`, { method: "PUT", token, body: { color } }),
+  removeShiftLogo: (token: string, id: string) =>
+    call<void>(`/shifts/${id}/logo`, { method: "DELETE", token }),
 
   listSubjects: (token: string) => call<SubjectDto[]>("/subjects", { token }),
   createSubject: (token: string, input: SubjectInput) =>

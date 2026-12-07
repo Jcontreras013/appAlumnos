@@ -232,6 +232,13 @@
       "when": 1796492882986,
       "tag": "0032_avisos_con_archivos",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796656327387,
+      "tag": "0033_jornadas_con_logo_y_color",
+      "breakpoints": true
     }
   ]
 }

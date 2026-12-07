@@ -8,6 +8,7 @@ import {
   schoolYearInputSchema,
   sectionInputSchema,
   sectionUpdateSchema,
+  shiftBrandInputSchema,
   shiftInputSchema,
   subjectInputSchema,
 } from "@escolar/shared";
@@ -257,6 +258,25 @@ export async function updateShiftAction(_prev: FormState, formData: FormData): P
   return attempt(async () =>
     done(`Jornada «${(await academic.updateShift(accessToken, id, parsed.data)).name}» guardada.`),
   );
+}
+
+/** El color de la jornada («» = el del colegio). Su logo se sube aparte (la dirección, en la misma página). */
+export async function setShiftBrandAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { accessToken } = await requireRole("admin");
+  const id = idOf(formData);
+  const raw = String(formData.get("color") ?? "");
+  const parsed = shiftBrandInputSchema.safeParse({ color: raw === "" ? null : raw });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Elige un color de la lista" };
+  return attempt(async () => {
+    const shift = await academic.setShiftBrand(accessToken, id, parsed.data.color);
+    return done(`Color de la jornada «${shift.name}» guardado.`);
+  });
+}
+
+export async function removeShiftLogoAction(formData: FormData) {
+  const { accessToken } = await requireRole("admin");
+  await academic.removeShiftLogo(accessToken, idOf(formData));
+  revalidatePath("/panel/estructura");
 }
 
 export async function deleteShiftAction(_prev: FormState, formData: FormData): Promise<FormState> {

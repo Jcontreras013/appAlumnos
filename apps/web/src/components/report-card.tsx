@@ -1,7 +1,9 @@
 import {
+  BRAND_COLORS,
   type FamilyChildDto,
   formatDay,
   formatNationalId,
+  isBrandColor,
   type SchoolDto,
   todayInHonduras,
 } from "@escolar/shared";
@@ -81,14 +83,33 @@ export function ReportCard({
   school: Pick<SchoolDto, "id" | "name" | "logoVersion"> | null;
   language?: ReportCardLanguage;
 }) {
-  const { student, periods, subjects, passingGrade } = child;
+  const { student, periods, subjects, passingGrade, shift } = child;
   const t = TEXT[language];
+  // Si la jornada del alumno tiene logo o color propios, el documento los usa (lunes a viernes y domingo).
+  const shiftLogo = shift?.logoVersion ? `/panel/jornadas/logo/${shift.id}?v=${shift.logoVersion}` : null;
+  const shiftColor =
+    shift?.brandColor && isBrandColor(shift.brandColor) ? BRAND_COLORS[shift.brandColor].shades["600"] : null;
   return (
     <article className="card mx-auto max-w-4xl space-y-6 p-6 print:border-0 print:shadow-none sm:p-8">
-      <header className="flex items-center gap-4 border-b border-slate-200 pb-4">
-        {school && <SchoolLogo school={school} className="size-16" />}
+      <header
+        className="flex items-center gap-4 border-b border-slate-200 pb-4"
+        style={shiftColor ? { borderBottomColor: shiftColor, borderBottomWidth: 3 } : undefined}
+      >
+        {shiftLogo ? (
+          // biome-ignore lint/performance/noImgElement: imagen privada servida por el BFF (requiere sesión)
+          <img
+            src={shiftLogo}
+            alt={`Logo de la jornada ${shift?.name ?? ""}`}
+            className="size-16 shrink-0 rounded-lg object-contain"
+          />
+        ) : (
+          school && <SchoolLogo school={school} className="size-16" />
+        )}
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-slate-900">{school?.name}</p>
+          <p className="text-sm font-semibold text-slate-900">
+            {school?.name}
+            {shift && <span className="font-normal text-slate-600"> · {shift.name}</span>}
+          </p>
           <h1 className="text-xl font-semibold text-slate-900">{t.title}</h1>
           <p className="text-xs text-slate-500">{t.year(student.schoolYearName ?? "—")}</p>
         </div>

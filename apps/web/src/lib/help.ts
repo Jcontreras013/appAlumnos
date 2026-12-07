@@ -279,6 +279,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "Si el centro tiene más de una jornada, en «Año, grados y materias» → «Jornadas» agrega cada una con sus días de clase (por ejemplo, «Fin de semana»: sábado y domingo; «Dominical»: solo domingo).",
           "Al crear o editar una sección, elige su jornada. Las secciones sin jornada siguen de lunes a viernes.",
+          "Cada jornada puede tener su propio color y su logo: en «Año, grados y materias», la sección «Logo y color de cada jornada». Así las boletas y constancias de sus alumnos salen con la identidad de su jornada (por ejemplo, la de lunes a viernes y la de domingo, con el mismo colegio).",
           "En «Horario», cada jornada tiene sus propias horas de clase (la nocturna no empieza a las 7). Un docente que da clases en dos jornadas no puede quedar a la misma hora el mismo día.",
           "Con eso se ajustan solos la planificación (un texto por cada día de clase; en fin de semana, por encuentro), la asistencia, el calendario y la alerta de inasistencia, que en fin de semana salta desde la primera falta.",
           "Si alguna jornada tiene clases sábado o domingo, los avisos en el celular también llegan esos días.",
