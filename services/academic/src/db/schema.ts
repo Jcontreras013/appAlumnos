@@ -59,6 +59,7 @@ const schoolId = () => uuid("school_id").notNull();
 export const sexEnum = pgEnum("sex", ["F", "M"]);
 export const relationshipEnum = pgEnum("relationship", ["madre", "padre", "tutor", "abuelo", "otro"]);
 export const enrollmentStatusEnum = pgEnum("enrollment_status", ["activa", "retirada"]);
+export const withdrawKindEnum = pgEnum("enrollment_withdraw_kind", ["retiro", "desertor"]);
 export const leaveTypeEnum = pgEnum("leave_type", LEAVE_TYPES);
 export const attendanceStatusEnum = pgEnum("attendance_status", ATTENDANCE_STATUSES);
 export const planStatusEnum = pgEnum("plan_status", PLAN_STATUSES);
@@ -336,6 +337,7 @@ export const enrollments = pgTable(
     enrolledOn: date("enrolled_on", { mode: "string" }).notNull(),
     withdrawnOn: date("withdrawn_on", { mode: "string" }),
     withdrawReason: text("withdraw_reason"),
+    withdrawKind: withdrawKindEnum("withdraw_kind").notNull().default("retiro"),
     createdAt: createdAt(),
   },
   (t) => [

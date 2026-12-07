@@ -47,7 +47,7 @@ const CALENDAR: HelpSection = {
 const DOCUMENTS: HelpSection = {
   title: "Documentos: circulares, actas e informes",
   steps: [
-    "En «Documentos», elige una plantilla: circular a padres, acta de reunión, informe, oficio, constancia, listado o documento en blanco. Ya trae el nombre del centro y la fecha.",
+    "En «Documentos», elige una plantilla: circular a padres, acta de reunión, informe, oficio, constancia, finiquito de un empleado, listado o documento en blanco. Ya trae el nombre del centro y la fecha.",
     "Escribe como en Word: títulos, negrita, listas y tablas (botón «Tabla»; con el cursor dentro, «+ Fila», «+ Columna» o «Unir» celdas).",
     "Toca «Guardar» (o Ctrl+S). En «Lo pueden ver» eliges si es solo tuyo o lo ve todo el personal.",
     "«Descargar Word» baja el archivo .docx con el membrete del centro; «Imprimir o PDF» abre la hoja lista para imprimir o guardar en PDF.",
@@ -78,6 +78,7 @@ const CLASSROOM: HelpSection = {
     "Al abrir una tarea ves primero a quienes entregaron (marcados «Entregó»); «Toda la sección» muestra también a quienes faltan. Abre lo que mandaron y pon la nota con un comentario: cae en la libreta.",
     "«Nuevo examen»: elige cuándo abre y cierra, el tiempo para resolverlo y su valor. Agrega preguntas de selección múltiple, verdadero o falso (se califican solas) o abiertas (las revisas tú) y toca «Publicar examen». En las abiertas puedes escribir la «Respuesta esperada»: solo la ves tú.",
     "«Generar preguntas con IA» (en el examen): escribe el tema y cuántas preguntas quieres de cada tipo. El asistente las propone con su respuesta; desmarca las que no te sirvan y toca «Agregar…». Después las cambias como cualquier pregunta.",
+    "«Imprimir / PDF» (en el examen) saca la hoja para aplicarlo en papel: sus preguntas, las opciones y el espacio para responder, sin las respuestas correctas.",
     "En los resultados del examen, abre las respuestas de cada alumno: pon los puntos de las abiertas y, si quieres, un comentario en cada pregunta (en qué falló) y uno general. Con todo revisado, la nota va a la libreta; el alumno y su familia ven tus comentarios.",
     "«Sugerir calificación con IA» (al revisar): el asistente llena los puntos y un comentario de cada respuesta abierta. Revísalos y cámbialos si hace falta; la nota la decides tú y no se guarda hasta «Guardar revisión».",
     "«Chats» (en el menú) tiene el chat de cada una de tus clases: entra y toca «Abrir el chat» para conversar con toda la sección en un solo lugar. Puedes borrar cualquier mensaje y cerrarlo cuando quieras; las familias no lo ven.",
@@ -150,6 +151,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Planificación semanal",
         steps: [
           "En «Planificación», elige la clase y la semana. Llena la plantilla del centro.",
+          "«Imprimir / PDF» (en cada planificación) saca la hoja con el membrete del centro, lista para imprimir o guardar en PDF.",
           "Guarda las veces que quieras. Cuando esté lista, toca «Enviar a revisión» antes del plazo de la semana.",
           "Si te la devuelven, verás las observaciones: corrígela y vuelve a enviarla.",
           "Puedes copiar la planificación de una semana anterior para no empezar de cero.",
@@ -339,6 +341,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Traslados entre centros",
         steps: [
           "Para un alumno que se va: en su ficha, «Trasladar a otro centro» y elige el centro de destino. Se retira su matrícula aquí.",
+          "Si un alumno dejó de asistir sin trámite, no es un traslado: en su ficha, «Registrar retiro», elige el tipo «Deserción». Después lo encuentras en el filtro «Desertores» de Alumnos.",
           "Si el nuevo centro no usa CONECTA, elige «Otro centro (no usa CONECTA)», escribe su nombre e imprime la «Constancia de traslado» con sus notas y asistencia del año para que la familia la lleve.",
           "Si el centro usa CONECTA, lo ve en «Traslados» (con un número en el menú) con sus datos, sus responsables y sus notas del año, y lo «Recibe» en una sección.",
           "Para un alumno que llega: en «Traslados», elige la sección y toca «Recibir». Después dale acceso a la familia: su usuario era del centro anterior.",

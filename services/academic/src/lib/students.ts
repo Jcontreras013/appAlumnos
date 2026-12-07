@@ -170,6 +170,7 @@ export async function getStudentDetail(
         enrolledOn: r.enrollment.enrolledOn,
         withdrawnOn: r.enrollment.withdrawnOn,
         withdrawReason: r.enrollment.withdrawReason,
+        withdrawKind: r.enrollment.withdrawKind,
       }),
     ),
     siblings: siblings.map((s) => ({ id: s.id, fullName: `${s.firstNames} ${s.lastNames}` })),

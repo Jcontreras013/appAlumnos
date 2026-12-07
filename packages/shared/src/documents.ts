@@ -100,6 +100,7 @@ export const DOCUMENT_TEMPLATES = [
   "informe",
   "oficio",
   "constancia",
+  "finiquito",
   "listado",
 ] as const;
 export type DocumentTemplate = (typeof DOCUMENT_TEMPLATES)[number];
@@ -120,6 +121,10 @@ export const DOCUMENT_TEMPLATE_INFO: Record<DocumentTemplate, { label: string; d
   },
   oficio: { label: "Oficio o carta", description: "Carta formal a una autoridad o institución." },
   constancia: { label: "Constancia", description: "Hace constar un hecho, con lugar, fecha y firma." },
+  finiquito: {
+    label: "Finiquito",
+    description: "Liquidación al terminar la relación laboral de un empleado: conceptos, montos y firmas.",
+  },
   listado: { label: "Listado", description: "Tabla numerada para listas de alumnos, entregas o firmas." },
 };
 
@@ -296,6 +301,48 @@ export function documentTemplate(
             "justify",
           ),
           ...signature(ctx.authorName, "Firma y sello"),
+        ]),
+      };
+    case "finiquito":
+      return {
+        title: "Finiquito",
+        content: doc([
+          heading(1, "FINIQUITO DE PRESTACIONES LABORALES", "center"),
+          para([text("Centro educativo: ", ["bold"]), school]),
+          para([text("Fecha de liquidación: ", ["bold"]), date]),
+          para(),
+          para(
+            [
+              `Yo, ________________, con número de identidad ________________, declaro que di por terminada mi relación laboral con ${school} en el cargo de ________________, desempeñado desde el ____ de ________ de ______ hasta el ____ de ________ de ______, con un salario mensual de L. ________.`,
+            ],
+            "justify",
+          ),
+          para(
+            ["Recibo a mi entera satisfacción las siguientes cantidades, en concepto de liquidación final:"],
+            "justify",
+          ),
+          docTable(
+            ["Concepto", "Monto (L.)"],
+            [
+              ["Salario proporcional pendiente", ""],
+              ["Vacaciones proporcionales no gozadas", ""],
+              ["Décimo tercer mes (proporcional)", ""],
+              ["Décimo cuarto mes (proporcional)", ""],
+              ["Preaviso", ""],
+              ["Auxilio de cesantía", ""],
+              ["Otros conceptos", ""],
+              ["Total a recibir", ""],
+            ],
+          ),
+          para(),
+          para(
+            [
+              "Con mi firma declaro que he recibido en este acto la totalidad de las cantidades indicadas y que no tengo reclamos laborales pendientes contra el centro educativo.",
+            ],
+            "justify",
+          ),
+          ...signature("", "Empleado(a)"),
+          ...signature(ctx.authorName, `Dirección de ${school}`),
         ]),
       };
     case "listado":

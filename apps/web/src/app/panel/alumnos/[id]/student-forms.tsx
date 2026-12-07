@@ -7,6 +7,8 @@ import {
   SEXES,
   type StudentDetailDto,
   todayInHonduras,
+  WITHDRAW_KIND_LABELS,
+  WITHDRAW_KINDS,
 } from "@escolar/shared";
 import { useActionState } from "react";
 import { Field, FormAlert, SelectField, SubmitButton, TextAreaField } from "@/components/form-controls";
@@ -57,12 +59,30 @@ export function TransferForm({
 
 export function WithdrawForm({ target }: { target: { studentId: string; enrollmentId: string } }) {
   const [state, action] = useActionState(withdrawAction.bind(null, target), initialFormState);
-  const withDefault: FormState = { ...state, values: { withdrawnOn: todayInHonduras(), ...state.values } };
+  const withDefault: FormState = {
+    ...state,
+    values: { withdrawnOn: todayInHonduras(), kind: "retiro", ...state.values },
+  };
   return (
     <form action={action} className="space-y-3" noValidate>
       <FormAlert state={state} />
-      <Field name="withdrawnOn" label="Fecha de retiro" type="date" required state={withDefault} />
-      <TextAreaField name="reason" label="Motivo" rows={2} required state={state} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field name="withdrawnOn" label="Fecha de retiro" type="date" required state={withDefault} />
+        <SelectField
+          name="kind"
+          label="Tipo"
+          defaultValue="retiro"
+          options={WITHDRAW_KINDS.map((k) => ({ value: k, label: WITHDRAW_KIND_LABELS[k] }))}
+          state={withDefault}
+        />
+      </div>
+      <TextAreaField
+        name="reason"
+        label={withDefault.values?.kind === "desertor" ? "Motivo o último día de asistencia" : "Motivo"}
+        rows={2}
+        required
+        state={state}
+      />
       <button type="submit" className="btn border border-red-200 bg-white text-red-700 hover:bg-red-50">
         Registrar retiro
       </button>

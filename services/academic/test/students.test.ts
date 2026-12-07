@@ -149,6 +149,7 @@ describe("cupo y matrícula", () => {
     expect(withdrawn.body.enrollments[0]).toMatchObject({
       status: "retirada",
       withdrawReason: "Cambio de domicilio",
+      withdrawKind: "retiro",
     });
 
     const sections = (await ctx.call<SectionDto[]>(admin, "GET", "/sections")).body;
@@ -161,6 +162,40 @@ describe("cupo y matrícula", () => {
     expect(back.status).toBe(200);
     expect(back.body.enrollments).toHaveLength(1);
     expect(back.body.enrollments[0]).toMatchObject({ status: "activa", sectionLabel: "Primer grado B" });
+  });
+
+  it("un desertor se registra aparte de los retiros y al volver a matricularse vuelve a ser retiro", async () => {
+    const inB = (
+      await ctx.call<{ items: StudentListItemDto[] }>(
+        admin,
+        "GET",
+        `/students?sectionId=${structure.sectionB.id}`,
+      )
+    ).body.items;
+    const beto = inB.find((s) => s.firstNames === "Beto");
+    const desertion = await ctx.call<StudentDetailDto>(
+      secretary,
+      "POST",
+      `/enrollments/${beto?.enrollment?.id}/withdraw`,
+      { withdrawnOn: "2026-11-12", reason: "Dejó de asistir desde octubre", kind: "desertor" },
+    );
+    expect(desertion.status).toBe(200);
+    expect(desertion.body.enrollments[0]).toMatchObject({ status: "retirada", withdrawKind: "desertor" });
+
+    const desertores = (
+      await ctx.call<{ items: StudentListItemDto[] }>(admin, "GET", "/students?estado=desertores")
+    ).body.items;
+    expect(desertores.map((s) => s.id)).toContain(beto?.id);
+    const retirados = (
+      await ctx.call<{ items: StudentListItemDto[] }>(admin, "GET", "/students?estado=retirados")
+    ).body.items;
+    expect(retirados.map((s) => s.id)).toContain(beto?.id);
+
+    const back = await ctx.call<StudentDetailDto>(secretary, "POST", "/enrollments", {
+      studentId: beto?.id,
+      sectionId: structure.sectionB.id,
+    });
+    expect(back.body.enrollments[0]).toMatchObject({ status: "activa", withdrawKind: "retiro" });
   });
 
   it("no matricula dos veces en el mismo año", async () => {

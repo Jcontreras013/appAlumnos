@@ -17,6 +17,7 @@ const ESTADOS = [
   { value: "matriculados", label: "Matriculados" },
   { value: "sin_matricula", label: "Sin matrícula este año" },
   { value: "retirados", label: "Retirados" },
+  { value: "desertores", label: "Desertores" },
 ] as const;
 
 export default async function StudentsPage({ searchParams }: PageProps<"/panel/alumnos">) {

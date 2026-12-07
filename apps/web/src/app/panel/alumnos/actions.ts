@@ -197,9 +197,9 @@ export async function withdrawAction(
   const { accessToken } = await writer();
   return runFormAction(formData, {
     schema: withdrawInputSchema,
-    fields: ["withdrawnOn", "reason"],
-    submit: async ({ withdrawnOn, reason }) => {
-      await academic.withdraw(accessToken, target.enrollmentId, withdrawnOn, reason);
+    fields: ["withdrawnOn", "reason", "kind"],
+    submit: async ({ withdrawnOn, reason, kind }) => {
+      await academic.withdraw(accessToken, target.enrollmentId, withdrawnOn, reason, kind);
       revalidatePath(`/panel/alumnos/${target.studentId}`);
       return "Retiro registrado.";
     },

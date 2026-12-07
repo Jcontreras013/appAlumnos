@@ -239,6 +239,13 @@
       "when": 1796656327387,
       "tag": "0033_jornadas_con_logo_y_color",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796657521331,
+      "tag": "0034_desertores",
+      "breakpoints": true
     }
   ]
 }

@@ -135,6 +135,7 @@ import type {
   TeacherTodayDto,
   TransferDto,
   TransferInput,
+  WithdrawKind,
 } from "@escolar/shared";
 import { serviceCall } from "./api";
 import { academicUrl } from "./config";
@@ -154,7 +155,7 @@ export interface StudentFilters {
   sectionId?: string;
   /** Una jornada, o "regular" (las secciones sin jornada). */
   shiftId?: string;
-  estado?: "todos" | "matriculados" | "sin_matricula" | "retirados";
+  estado?: "todos" | "matriculados" | "sin_matricula" | "retirados" | "desertores";
   limit?: number;
   offset?: number;
 }
@@ -234,11 +235,11 @@ export const academic = {
 
   enroll: (token: string, studentId: string, sectionId: string) =>
     call<StudentDetailDto>("/enrollments", { method: "POST", token, body: { studentId, sectionId } }),
-  withdraw: (token: string, enrollmentId: string, withdrawnOn: string, reason: string) =>
+  withdraw: (token: string, enrollmentId: string, withdrawnOn: string, reason: string, kind: WithdrawKind) =>
     call<StudentDetailDto>(`/enrollments/${enrollmentId}/withdraw`, {
       method: "POST",
       token,
-      body: { withdrawnOn, reason },
+      body: { withdrawnOn, reason, kind },
     }),
   transfer: (token: string, enrollmentId: string, sectionId: string) =>
     call<StudentDetailDto>(`/enrollments/${enrollmentId}/transfer`, {
