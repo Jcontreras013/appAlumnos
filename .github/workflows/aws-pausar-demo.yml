@@ -1,0 +1,89 @@
+name: Pausar o encender la demo
+
+# Apaga la demo (ambiente dev) para que AWS no cobre por horas sin uso, o la vuelve a encender.
+#   - «pausar»: baja a 0 las tareas de ECS (panel, identity, academic) y detiene la base de datos.
+#     Los datos se conservan. El balanceador de carga sigue activo (cobra por hora aunque no haya tráfico).
+#   - «encender»: enciende la base de datos, espera a que esté lista y sube cada servicio a 1 tarea.
+# AWS vuelve a encender sola una base de datos detenida a los 7 días: por eso conviene pausarla cuando
+# no se use. Solo toca el ambiente dev. La demo de prod no se apaga desde aquí.
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: Qué hacer con la demo
+        type: choice
+        options: [pausar, encender]
+        default: pausar
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: aws-dev
+  cancel-in-progress: false
+
+jobs:
+  demo:
+    name: ${{ inputs.accion == 'pausar' && 'Pausar la demo' || 'Encender la demo' }}
+    runs-on: ubuntu-latest
+    environment: dev
+    timeout-minutes: 60
+    env:
+      ACCION: ${{ inputs.accion }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          mask-aws-account-id: true
+
+      - name: Pausar o encender el ambiente dev
+        run: |
+          set -euo pipefail
+          ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+          echo "::add-mask::$ACCOUNT"
+          salida() {
+            aws cloudformation describe-stacks --stack-name "Escolar-dev" \
+              --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue | [0]" --output text
+          }
+          CLUSTER=$(salida NombreCluster)
+          BASE=$(salida BaseDeDatos)
+          if [ -z "$CLUSTER" ] || [ "$CLUSTER" = "None" ] || [ -z "$BASE" ] || [ "$BASE" = "None" ]; then
+            echo "::error::No encontré la demo (Escolar-dev): corre primero «Desplegar en AWS»."
+            exit 1
+          fi
+          SERVICIOS=$(aws ecs list-services --cluster "$CLUSTER" --query serviceArns --output text | tr '\t' '\n')
+          ESTADO=$(aws rds describe-db-instances --db-instance-identifier "$BASE" \
+            --query "DBInstances[0].DBInstanceStatus" --output text)
+          echo "Base de datos: $ESTADO"
+
+          if [ "$ACCION" = "pausar" ]; then
+            for s in $SERVICIOS; do
+              aws ecs update-service --cluster "$CLUSTER" --service "$s" --desired-count 0 > /dev/null
+              echo "Pausando ${s##*/}"
+            done
+            if [ "$ESTADO" = "available" ]; then
+              aws rds stop-db-instance --db-instance-identifier "$BASE" > /dev/null
+              echo "Deteniendo la base de datos (tarda unos minutos)"
+            else
+              echo "La base de datos ya estaba en «$ESTADO»: no hago nada con ella."
+            fi
+            RESUMEN="Demo pausada: servicios en 0 tareas y base de datos detenida. El balanceador sigue activo."
+          else
+            if [ "$ESTADO" = "stopped" ]; then
+              aws rds start-db-instance --db-instance-identifier "$BASE" > /dev/null
+              echo "Encendiendo la base de datos (espera unos minutos)..."
+            fi
+            aws rds wait db-instance-available --db-instance-identifier "$BASE"
+            for s in $SERVICIOS; do
+              aws ecs update-service --cluster "$CLUSTER" --service "$s" --desired-count 1 > /dev/null
+              echo "Encendiendo ${s##*/}"
+            done
+            # shellcheck disable=SC2086
+            aws ecs wait services-stable --cluster "$CLUSTER" --services $SERVICIOS
+            RESUMEN="Demo encendida: base de datos disponible y servicios con 1 tarea cada uno."
+          fi
+          echo "$RESUMEN"
+          echo "## $RESUMEN" >> "$GITHUB_STEP_SUMMARY"
