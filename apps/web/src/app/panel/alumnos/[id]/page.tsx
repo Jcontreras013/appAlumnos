@@ -122,6 +122,14 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
                   Constancia de matrícula
                 </Link>
               )}
+              {canEdit && (
+                <Link
+                  href={`/panel/alumnos/${student.id}/finiquito`}
+                  className="btn-secondary px-3 py-1 text-xs"
+                >
+                  Finiquito de graduación
+                </Link>
+              )}
             </>
           ) : (
             <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-800">
