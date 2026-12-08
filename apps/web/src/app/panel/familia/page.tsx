@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AnnouncementAnswer } from "@/components/announcement-answer";
 import { AnnouncementList } from "@/components/announcement-list";
+import { FamilyWeek } from "@/components/family-week";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
-import { ackAnnouncementAction } from "../avisos/actions";
 
 export const metadata: Metadata = { title: "Mis hijos" };
 
@@ -11,9 +12,10 @@ const pct = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate
 
 export default async function FamilyHomePage() {
   const session = await requireRole("padre");
-  const [children, announcements] = await Promise.all([
+  const [children, announcements, weeks] = await Promise.all([
     academic.familyChildren(session.accessToken),
     academic.familyAnnouncements(session.accessToken).catch(() => []),
+    academic.familyWeek(session.accessToken).catch(() => []),
   ]);
   const firstName = session.user.name.split(" ")[0];
 
@@ -26,28 +28,14 @@ export default async function FamilyHomePage() {
         </p>
       </div>
 
+      <FamilyWeek weeks={weeks} />
+
       {announcements.length > 0 && (
         <section aria-labelledby="avisos" className="space-y-3">
           <h2 id="avisos" className="font-semibold text-slate-900">
             Avisos del centro
           </h2>
-          <AnnouncementList
-            items={announcements}
-            action={(a) =>
-              !a.requiresAck ? null : a.acked ? (
-                <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-                  ✓ Enterado
-                </span>
-              ) : (
-                <form action={ackAnnouncementAction}>
-                  <input type="hidden" name="id" value={a.id} />
-                  <button type="submit" className="btn-primary px-3 py-1 text-xs">
-                    Enterado
-                  </button>
-                </form>
-              )
-            }
-          />
+          <AnnouncementList items={announcements} action={(a) => <AnnouncementAnswer item={a} />} />
         </section>
       )}
 

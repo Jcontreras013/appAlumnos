@@ -7,14 +7,18 @@ import {
   type TeacherTodayDto,
 } from "@escolar/shared";
 import type { Metadata, Route } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { FamilyActions } from "@/components/family-actions";
 import { Icon, type IconName } from "@/components/icons";
+import { SetupChecklist, setupSteps } from "@/components/setup-checklist";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { getSession } from "@/lib/dal";
 import { identity } from "@/lib/identity";
+import { SETUP_COOKIE } from "@/lib/session-cookies";
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -35,7 +39,7 @@ const todayLabel = () => {
  * el maestro, sus clases de hoy, la planificación de la semana y lo que tiene por calificar.
  */
 export default async function PanelHome() {
-  const { user, accessToken, mfa } = await getSession();
+  const { user, accessToken, mfa, school } = await getSession();
   // Las direcciones departamental y distrital empiezan en su tablero de centros.
   // Mientras falte activar la verificación en dos pasos, el panel (el layout) la pide aquí.
   if (isRegionalRole(user.role) && !mfa.setupRequired) redirect("/panel/region");
@@ -73,7 +77,9 @@ export default async function PanelHome() {
 
   const office = user.role === "admin" || user.role === "coordinador" || user.role === "secretaria";
   const teaches = user.role === "docente" || user.role === "admin" || user.role === "coordinador";
-  const [follow, board, requests, balances, today, myPlans] = await Promise.all([
+  // La lista «Para empezar» (solo la dirección), hasta que esté completa o la oculte.
+  const showSetup = user.role === "admin" && !(await cookies()).get(SETUP_COOKIE);
+  const [follow, board, requests, balances, today, myPlans, setup] = await Promise.all([
     office ? academic.followUp(accessToken).catch(() => null) : null,
     office ? academic.planBoard(accessToken).catch(() => null) : null,
     user.role === "admin" ? academic.pendingChangeRequests(accessToken).catch(() => null) : null,
@@ -82,11 +88,14 @@ export default async function PanelHome() {
       : null,
     teaches ? academic.teacherToday(accessToken).catch(() => null) : null,
     user.role === "docente" ? academic.myPlans(accessToken).catch(() => null) : null,
+    showSetup ? setupSteps(accessToken, school) : null,
   ]);
+  const setupPending = setup?.some((s) => !s.done && !s.optional) ?? false;
 
   return (
     <div className="space-y-8">
       {greeting}
+      {setup && setupPending && <SetupChecklist steps={setup} />}
       {office && follow && (
         <OfficeToday
           follow={follow}
@@ -126,6 +135,8 @@ function OfficeToday({
   const missing = attendance.sections - attendance.sectionsRecordedToday;
   const toReview = board?.totals.enviada ?? 0;
   const atRisk = follow.studentsAtRisk.length;
+  // Los primeros cinco en riesgo sin ninguna acción registrada (llamada, reunión…), para actuar ya.
+  const attention = follow.studentsAtRisk.filter((s) => !s.lastFollowUp).slice(0, 5);
   return (
     <section className="space-y-3">
       <SectionTitle>Hoy en el centro</SectionTitle>
@@ -214,8 +225,50 @@ function OfficeToday({
           />
         )}
       </div>
+      {attention.length > 0 && (
+        <div className="card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Necesitan atención y nadie los ha atendido
+            </h3>
+            <Link href="/panel/seguimiento" className="text-xs font-semibold text-brand-700 hover:underline">
+              Ver todos
+            </Link>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {attention.map((s) => (
+              <li
+                key={s.studentId}
+                className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-slate-900">{s.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {s.sectionLabel} · {riskReason(s)}
+                  </p>
+                </div>
+                <FamilyActions studentId={s.studentId} name={s.name} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
+}
+
+/** Por qué un alumno está en riesgo, en pocas palabras. */
+function riskReason(s: SchoolFollowUpDto["studentsAtRisk"][number]) {
+  const parts: string[] = [];
+  if (s.failing.length) {
+    parts.push(
+      s.failing.length === 1
+        ? `va reprobando ${s.failing[0]?.subjectName}`
+        : `va reprobando ${s.failing.length} materias`,
+    );
+  }
+  if (s.absences > 0) parts.push(`${s.absences} ${s.absences === 1 ? "falta" : "faltas"}`);
+  return parts.join(" · ") || "asistencia baja";
 }
 
 // ───────────────────────────── El maestro ─────────────────────────────

@@ -50,6 +50,7 @@ import {
   teacherClasses,
 } from "../lib/evaluation";
 import { findCurrentYear, getSection, listAssignments, requireCurrentYear } from "../lib/queries";
+import { excusedOn } from "./excuses";
 
 const idParams = z.object({ id: z.uuid() });
 const periodQuery = z.object({ periodId: z.uuid().optional() });
@@ -307,8 +308,18 @@ export async function evaluationRoutes(app: FastifyInstance, { db, today }: Acad
     if (input.entries.some((e) => !roster.has(e.studentId))) {
       throw badRequest("Hay alumnos que no están matriculados en esta sección");
     }
+    // Si la familia ya justificó ese día y se aceptó, la falta queda como justificada.
+    const excused = await excusedOn(
+      db,
+      schoolId,
+      input.date,
+      input.entries.filter((e) => e.status === "ausente").map((e) => e.studentId),
+    );
+    const entries = input.entries.map((e) =>
+      e.status === "ausente" && excused.has(e.studentId) ? { ...e, status: "justificada" as const } : e,
+    );
     await db.transaction(async (tx) => {
-      for (const entry of input.entries) {
+      for (const entry of entries) {
         await tx
           .insert(attendanceRecords)
           .values({

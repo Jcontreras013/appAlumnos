@@ -7,6 +7,8 @@ export const ACCESS_COOKIE = "esc_access";
 export const REFRESH_COOKIE = "esc_refresh";
 /** Desafío del segundo paso del inicio de sesión (verificación en dos pasos): dura 5 minutos. */
 export const MFA_COOKIE = "esc_mfa";
+/** La dirección ocultó la lista «Para empezar» del inicio (en este navegador). */
+export const SETUP_COOKIE = "conecta-arranque";
 
 /*
  * Cierre por inactividad. La última actividad de la persona (milisegundos) vive en una cookie httpOnly

@@ -128,7 +128,7 @@ describe("avisos con «Enterado»", () => {
     expect(after.acked).toHaveLength(1);
     expect(after.pending).toEqual([]);
     const mine = (await ctx.call<AnnouncementDto[]>(ana, "GET", "/announcements")).body;
-    expect(mine.find((a) => a.id === notice.id)?.ackStats).toEqual({ acked: 1, expected: 1 });
+    expect(mine.find((a) => a.id === notice.id)?.ackStats).toEqual({ acked: 1, expected: 1, yes: 0, no: 0 });
     expect((await ctx.call<{ count: number }>(mom, "GET", "/family/announcements/pending")).body.count).toBe(
       0,
     );

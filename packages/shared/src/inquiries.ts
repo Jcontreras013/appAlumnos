@@ -157,6 +157,6 @@ export interface InquiryCountDto {
 
 /** Quién confirmó «Enterado» de un aviso (para quien lo publicó). */
 export interface AnnouncementAcksDto {
-  acked: Array<{ name: string; students: string[]; at: string }>;
+  acked: Array<{ name: string; students: string[]; at: string; answer: boolean | null; note: string | null }>;
   pending: Array<{ name: string; students: string[] }>;
 }

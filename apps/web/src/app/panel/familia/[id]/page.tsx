@@ -1,7 +1,9 @@
+import { addDays, EXCUSE_PAST_DAYS, todayInHonduras } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChildOverview } from "@/components/child-overview";
+import { ExcusePanel } from "@/components/excuse-panel";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
@@ -12,13 +14,18 @@ export default async function ChildPage({ params }: PageProps<"/panel/familia/[i
   const session = await requireRole("padre");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [child, schedule] = await Promise.all([
+  const [child, schedule, excuses] = await Promise.all([
     academic.familyChild(session.accessToken, id).catch((err) => {
       if (err instanceof ServiceError && (err.status === 404 || err.status === 400)) notFound();
       throw err;
     }),
     academic.childSchedule(session.accessToken, id).catch(() => null),
+    academic.familyExcuses(session.accessToken, id).catch(() => []),
   ]);
+  const today = todayInHonduras();
+  const absences = child.attendance.recent
+    .filter((d) => d.status === "ausente" && d.date >= addDays(today, -EXCUSE_PAST_DAYS))
+    .map((d) => d.date);
   const { student, period } = child;
 
   return (
@@ -42,6 +49,8 @@ export default async function ChildPage({ params }: PageProps<"/panel/familia/[i
       </div>
 
       <ChildOverview child={child} schedule={schedule} viewer="familia" />
+
+      <ExcusePanel studentId={student.id} today={today} absences={absences} excuses={excuses} />
     </div>
   );
 }

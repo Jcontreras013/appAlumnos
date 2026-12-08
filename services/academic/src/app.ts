@@ -14,6 +14,7 @@ import type { AcademicDeps } from "./deps";
 import type { IdentityClient } from "./lib/identity-client";
 import type { PlanDrafter } from "./lib/plan-assistant";
 import type { QuizAssistant } from "./lib/quiz-assistant";
+import type { ReportAssistant } from "./lib/report-assistant";
 import { announcementRoutes } from "./routes/announcements";
 import { auditLogRoutes } from "./routes/audit-log";
 import { calendarRoutes } from "./routes/calendar";
@@ -23,6 +24,7 @@ import { classroomRoutes } from "./routes/classroom";
 import { conductRoutes } from "./routes/conduct";
 import { documentRoutes } from "./routes/documents";
 import { evaluationRoutes } from "./routes/evaluation";
+import { excuseRoutes } from "./routes/excuses";
 import { exportRoutes } from "./routes/exports";
 import { familyRoutes } from "./routes/family";
 import { finalRoutes } from "./routes/finals";
@@ -30,11 +32,13 @@ import { followUpRoutes } from "./routes/followups";
 import { importRoutes } from "./routes/import";
 import { inquiryRoutes } from "./routes/inquiries";
 import { libraryRoutes } from "./routes/library";
+import { observationRoutes } from "./routes/observations";
 import { paymentRoutes } from "./routes/payments";
 import { planRoutes } from "./routes/plans";
 import { quizRoutes } from "./routes/quizzes";
 import { regionalRoutes } from "./routes/regional";
 import { scheduleRoutes } from "./routes/schedule";
+import { searchRoutes } from "./routes/search";
 import { shiftRoutes } from "./routes/shifts";
 import { staffRoutes } from "./routes/staff";
 import { structureRoutes } from "./routes/structure";
@@ -56,6 +60,8 @@ export interface BuildAppOptions {
   planDrafter?: PlanDrafter | null;
   /** Asistente de exámenes (mismos proveedores que el de planificación). */
   quizAssistant?: QuizAssistant | null;
+  /** Asistente de observaciones de la boleta (mismos proveedores). */
+  reportAssistant?: ReportAssistant | null;
   /** Archivos de la biblioteca; por defecto, la carpeta .biblioteca (desarrollo). */
   files?: FileStore;
   /** Llave para cifrar las llaves secretas de la pasarela (PAYMENTS_ENCRYPTION_KEY). */
@@ -80,6 +86,7 @@ export async function buildApp(options: BuildAppOptions) {
     today: options.today ?? (() => todayInHonduras()),
     planDrafter: options.planDrafter ?? null,
     quizAssistant: options.quizAssistant ?? null,
+    reportAssistant: options.reportAssistant ?? null,
     files: options.files ?? localFileStore(defaultFilesDir(".biblioteca")),
     paymentsKey: options.paymentsKey ?? null,
   };
@@ -113,6 +120,9 @@ export async function buildApp(options: BuildAppOptions) {
     await transferRoutes(scope, deps);
     await finalRoutes(scope, deps);
     await conductRoutes(scope, deps);
+    await searchRoutes(scope, deps);
+    await excuseRoutes(scope, deps);
+    await observationRoutes(scope, deps);
   });
   return app;
 }

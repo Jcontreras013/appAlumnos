@@ -104,6 +104,7 @@ export interface FamilyChildDto {
     id: string;
     name: string;
     nationalId: string | null;
+    sectionId: string | null;
     sectionLabel: string | null;
     schoolYearName: string | null;
   };
@@ -134,6 +135,28 @@ export interface FamilyChildDto {
   conduct: import("./conduct").ConductRecordDto[];
   /** Feriados y vacaciones de hoy en adelante (próximos 60 días), del calendario escolar del centro. */
   upcomingDaysOff: import("./calendar").DayOffDto[];
+  /** Observaciones del maestro en la boleta, por parcial (del primero al último). */
+  observations: import("./report-observations").ReportCardObservationDto[];
+}
+
+/**
+ * El resumen de la semana de un hijo: lo que la familia ve en su inicio (y le avisamos los viernes en la
+ * tarde). Asistencia de lunes a hoy, notas de actividades de esta semana, tareas y el próximo pago.
+ */
+export interface FamilyWeekDto {
+  studentId: string;
+  name: string;
+  /** El lunes de la semana. */
+  weekStart: string;
+  attendance: { days: number; present: number; absent: number; late: number; justified: number };
+  /** Actividades de esta semana que ya tienen nota. */
+  newGrades: Array<{ subjectName: string; activity: string; points: number; maxPoints: number }>;
+  /** Tareas de la planificación de esta semana. */
+  homework: Array<{ subjectName: string; homework: string }>;
+  /** El próximo cobro pendiente (el más antiguo); null si no debe nada. */
+  nextCharge: { name: string; amountCents: number; dueOn: string; overdue: boolean } | null;
+  /** Cuántos cobros tiene vencidos. */
+  overdueCharges: number;
 }
 
 export interface FamilyChildSummaryDto {
@@ -159,6 +182,39 @@ export const ANNOUNCEMENT_AUDIENCE_LABELS: Record<AnnouncementAudience, string> 
   familias: "Solo las familias",
 };
 
+/**
+ * Qué respuesta pide un aviso a las familias: «Enterado» (lo leyó), una autorización (permiso de una
+ * excursión) o si asiste (reunión, cita). Las dos últimas tienen sí y no.
+ */
+export const ANNOUNCEMENT_RESPONSES = ["enterado", "autorizacion", "asistencia"] as const;
+export type AnnouncementResponse = (typeof ANNOUNCEMENT_RESPONSES)[number];
+export const ANNOUNCEMENT_RESPONSE_LABELS: Record<
+  AnnouncementResponse,
+  { option: string; yes: string; no: string | null; yesMany: string; noMany: string }
+> = {
+  enterado: {
+    option: "Que confirmen «Enterado»",
+    yes: "Enterado",
+    no: null,
+    yesMany: "Enterado",
+    noMany: "",
+  },
+  autorizacion: {
+    option: "Que autoricen o no (permiso, excursión)",
+    yes: "Autorizo",
+    no: "No autorizo",
+    yesMany: "Autorizan",
+    noMany: "No autorizan",
+  },
+  asistencia: {
+    option: "Que digan si asisten (reunión, cita)",
+    yes: "Asistiré",
+    no: "No podré asistir",
+    yesMany: "Asistirán",
+    noMany: "No podrán",
+  },
+};
+
 const blankToUndefinedAnnouncement = (v: unknown) =>
   v === null || (typeof v === "string" && v.trim() === "") ? undefined : v;
 
@@ -180,10 +236,27 @@ export const announcementInputSchema = z.object({
       .regex(/^\d{4}-\d{2}-\d{2}$/, { error: "Fecha inválida" })
       .optional(),
   ),
-  /** Las familias confirman con «Enterado» que lo leyeron; quien publica ve quién falta. */
+  /** Las familias responden (ver `responseKind`); quien publica ve quién falta. */
   requiresAck: z.preprocess((v) => v === true || v === "on" || v === "true", z.boolean()),
+  /** Qué responden: «Enterado», autorizo / no autorizo, o asistiré / no podré. */
+  responseKind: z.preprocess(
+    blankToUndefinedAnnouncement,
+    z.enum(ANNOUNCEMENT_RESPONSES).default("enterado"),
+  ),
+  /** Solo para la familia de este alumno (un aviso personal o una cita). */
+  studentId: z.preprocess(blankToUndefinedAnnouncement, z.uuid().optional()),
 });
 export type AnnouncementInput = z.infer<typeof announcementInputSchema>;
+
+/** La respuesta de la familia. `answer` va en las autorizaciones y asistencias (sí o no). */
+export const announcementAnswerSchema = z.object({
+  answer: z.preprocess(
+    (v) => (v === "si" || v === "true" ? true : v === "no" || v === "false" ? false : v),
+    z.boolean().optional(),
+  ),
+  note: z.preprocess(blankToUndefinedAnnouncement, z.string().trim().max(300).optional()),
+});
+export type AnnouncementAnswerInput = z.infer<typeof announcementAnswerSchema>;
 
 export interface AnnouncementFileDto {
   id: string;
@@ -207,10 +280,15 @@ export interface AnnouncementDto {
   expiresOn: string;
   canDelete: boolean;
   requiresAck: boolean;
-  /** Familia: ya tocó «Enterado» (null si el aviso no lo pide). */
+  responseKind: AnnouncementResponse;
+  /** Si es para la familia de un solo alumno. */
+  studentName: string | null;
+  /** Familia: ya respondió (null si el aviso no lo pide). */
   acked: boolean | null;
-  /** Quien lo publicó (o la dirección): cuántas familias confirmaron de cuántas. */
-  ackStats: { acked: number; expected: number } | null;
+  /** Familia: lo que respondió en una autorización o asistencia (null si no ha respondido). */
+  answer: boolean | null;
+  /** Quien lo publicó (o la dirección): cuántas familias respondieron de cuántas, y cuántas dijeron sí o no. */
+  ackStats: { acked: number; expected: number; yes: number; no: number } | null;
   /** Fotos y archivos adjuntos (la circular en PDF, la foto del evento). */
   files: AnnouncementFileDto[];
 }

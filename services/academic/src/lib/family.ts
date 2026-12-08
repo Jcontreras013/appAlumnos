@@ -24,6 +24,7 @@ import {
   enrollments,
   guardians,
   lessonPlans,
+  reportObservations,
   scores,
   sections,
   shifts,
@@ -260,6 +261,7 @@ export async function familyChild(
       id: student.id,
       name: `${student.firstNames} ${student.lastNames}`,
       nationalId: student.nationalId,
+      sectionId: section?.id ?? null,
       sectionLabel: section?.label ?? null,
       schoolYearName: year?.name ?? null,
     },
@@ -289,7 +291,35 @@ export async function familyChild(
     atRisk: subjects.some((s) => s.atRisk) || attendanceRisk,
     conduct: await conductRecordsFor(db, schoolId, studentId),
     upcomingDaysOff: await daysOffBetween(db, schoolId, today, addDays(today, 60)),
+    observations: await observationsOf(db, schoolId, studentId, periods),
   };
+}
+
+/** Las observaciones del maestro en la boleta, en el orden de los parciales del año. */
+async function observationsOf(
+  db: DbOrTx,
+  schoolId: string,
+  studentId: string,
+  periods: Array<{ id: string; name: string }>,
+) {
+  if (periods.length === 0) return [];
+  const rows = await db
+    .select({ periodId: reportObservations.periodId, text: reportObservations.text })
+    .from(reportObservations)
+    .where(
+      and(
+        eq(reportObservations.schoolId, schoolId),
+        eq(reportObservations.studentId, studentId),
+        inArray(
+          reportObservations.periodId,
+          periods.map((p) => p.id),
+        ),
+      ),
+    );
+  return periods.flatMap((p) => {
+    const row = rows.find((r) => r.periodId === p.id);
+    return row ? [{ periodId: p.id, periodName: p.name, text: row.text }] : [];
+  });
 }
 
 export function summarize(child: FamilyChildDto, today: string): FamilyChildSummaryDto {

@@ -17,6 +17,7 @@ import type {
   MessageDto,
   MfaEnabledDto,
   MfaSetupDto,
+  NotificationPreferencesDto,
   PasswordResetDto,
   PushDeviceInput,
   PushKeyDto,
@@ -155,6 +156,10 @@ export const identity = {
   sendMessage: (token: string, id: string, body: string) =>
     call<MessageDto>(`/messages/conversations/${id}/messages`, { method: "POST", token, body: { body } }),
   pushKey: (token: string) => call<PushKeyDto>("/push/key", { token }),
+  notificationPreferences: (token: string) =>
+    call<NotificationPreferencesDto>("/notifications/preferences", { token }),
+  saveNotificationPreferences: (token: string, input: NotificationPreferencesDto) =>
+    call<NotificationPreferencesDto>("/notifications/preferences", { method: "PUT", token, body: input }),
   savePushSubscription: (token: string, subscription: PushSubscriptionInput) =>
     call<void>("/push/subscriptions", { method: "POST", token, body: subscription }),
   removePushSubscription: (token: string, endpoint: string) =>

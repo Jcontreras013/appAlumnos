@@ -218,7 +218,7 @@ export function PushToggle({
   }
 
   const hours =
-    "de 6:00 a. m. a 7:00 p. m., de lunes a viernes (y también sábado y domingo si tu centro tiene jornada de fin de semana)";
+    "en tu horario de avisos (de fábrica, de 6:00 a. m. a 7:00 p. m., de lunes a viernes, y también sábado y domingo si tu centro tiene jornada de fin de semana; lo cambias en Mi cuenta)";
   return (
     <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 text-sm">

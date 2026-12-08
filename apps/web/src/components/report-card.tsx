@@ -46,6 +46,7 @@ const TEXT = {
     general: "Promedio general",
     inProgress: "En curso: proyección con lo evaluado hasta ahora",
     attendance: "Asistencia en el año",
+    observations: "Observaciones del docente",
     footer: (passing: number, date: string) =>
       `Nota mínima de aprobación: ${passing}. Entre paréntesis, la proyección del parcial en curso. Las calificaciones oficiales son las registradas por el centro en el SACE. Emitida el ${formatDay(date)}.`,
     teacher: "Docente",
@@ -63,6 +64,7 @@ const TEXT = {
     general: "Overall average",
     inProgress: "In progress: projection with what has been graded so far",
     attendance: "Attendance this school year",
+    observations: "Teacher's comments",
     footer: (passing: number, date: string) =>
       `Passing grade: ${passing}. In parentheses, the projection for the current term. Official grades are those recorded by the school in SACE. Issued on ${formatDayEn(date)}.`,
     teacher: "Teacher",
@@ -192,6 +194,20 @@ export function ReportCard({
       <p className="text-sm text-slate-700">
         {t.attendance}: <strong>{pct(child.attendance.yearRate)}</strong>
       </p>
+
+      {child.observations.length > 0 && (
+        <section className="space-y-2 break-inside-avoid">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.observations}</h2>
+          <dl className="space-y-2 text-sm">
+            {child.observations.map((o) => (
+              <div key={o.periodId}>
+                <dt className="font-semibold text-slate-900">{o.periodName}</dt>
+                <dd className="text-slate-700">{o.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       <footer className="space-y-6 text-xs text-slate-500">
         <p>{t.footer(passingGrade, todayInHonduras())}</p>

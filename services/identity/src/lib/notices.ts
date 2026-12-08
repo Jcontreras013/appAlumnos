@@ -1,15 +1,19 @@
 import {
+  isWeeklyDigestTime,
   NOTICE_TEXTS,
+  NOTICE_TOPIC_OF,
   type NoticeKind,
   type NoticeRequest,
   PUSH_ROLES,
   type SchoolRole,
   withinNotifyHours,
+  withinPersonalHours,
 } from "@escolar/shared";
-import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, not, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
-import { memberships, pushNotices, schools, users } from "../db/schema";
+import { memberships, pushDevices, pushNotices, pushSubscriptions, schools, users } from "../db/schema";
 import { pushToUsers } from "./messages";
+import { mutedTopic, outsidePersonalHours, preferencesOf, prefsFor } from "./preferences";
 import type { Notifier } from "./push";
 
 /** A las familias solo se les deja avisar al personal que les responde. */
@@ -63,23 +67,30 @@ export async function requestNotices(
       ),
     );
   const quiet = new Set(recent.map((r) => r.userId));
-  targets = targets.filter((id) => !quiet.has(id));
+  // Quien apagó ese tema en sus preferencias no recibe nada.
+  const prefs = await preferencesOf(db, targets);
+  const topic = NOTICE_TOPIC_OF[input.kind];
+  targets = targets.filter((id) => !quiet.has(id) && !prefsFor(prefs, id).muted.includes(topic));
   if (targets.length === 0) return { queued: 0, sent: 0 };
 
   const [school] = await db
     .select({ weekendNotices: schools.weekendNotices })
     .from(schools)
     .where(eq(schools.id, sender.schoolId));
-  const notifyNow = withinNotifyHours(now, { weekends: school?.weekendNotices ?? false });
+  const schoolHours = withinNotifyHours(now, { weekends: school?.weekendNotices ?? false });
+  // Sale ya a quien está en su horario; a los demás, cuando empiece el suyo.
+  const deliverNow = new Set(
+    schoolHours ? targets.filter((id) => withinPersonalHours(now, prefsFor(prefs, id))) : [],
+  );
   await db.insert(pushNotices).values(
     targets.map((userId) => ({
       schoolId: sender.schoolId,
       userId,
       kind: input.kind,
-      sentAt: notifyNow ? now : null,
+      sentAt: deliverNow.has(userId) ? now : null,
     })),
   );
-  const sent = notifyNow ? await pushToUsers(db, notifier, targets, payloadOf(input.kind)) : 0;
+  const sent = deliverNow.size ? await pushToUsers(db, notifier, [...deliverNow], payloadOf(input.kind)) : 0;
   return { queued: targets.length, sent };
 }
 
@@ -102,13 +113,69 @@ export async function sendQueuedNotices(
         onlyWeekendSchools
           ? sql`${pushNotices.schoolId} in (select ${schools.id} from ${schools} where ${schools.weekendNotices})`
           : undefined,
+        // Quien eligió un horario más corto lo recibe cuando empiece el suyo.
+        not(outsidePersonalHours(pushNotices.userId, now)),
       ),
     )
     .returning({ userId: pushNotices.userId, kind: pushNotices.kind });
+  // Si mientras esperaba apagó ese tema, ya no se le avisa.
+  const prefs = await preferencesOf(db, [...new Set(claimed.map((c) => c.userId))]);
   const byKind = new Map<NoticeKind, Set<string>>();
-  for (const { userId, kind } of claimed) byKind.set(kind, (byKind.get(kind) ?? new Set()).add(userId));
+  for (const { userId, kind } of claimed) {
+    if (prefsFor(prefs, userId).muted.includes(NOTICE_TOPIC_OF[kind])) continue;
+    byKind.set(kind, (byKind.get(kind) ?? new Set()).add(userId));
+  }
   let sent = 0;
   for (const [kind, userIds] of byKind)
     sent += await pushToUsers(db, notifier, [...userIds], payloadOf(kind));
   return sent;
+}
+
+/** Familias por vuelta: las que falten salen en la siguiente (cada 5 minutos). */
+const DIGEST_BATCH = 2000;
+
+/**
+ * El viernes en la tarde, a cada familia con avisos en el teléfono: «Resumen de la semana». El aviso
+ * no dice nada del alumno (se lee en la pantalla bloqueada); el resumen se ve al abrir CONECTA. Una
+ * vez por semana y persona; con varias copias del servicio, solo una lo manda (candado en la base).
+ */
+export async function sendWeeklyDigests(db: DbOrTx, notifier: Notifier, now: Date): Promise<number> {
+  if (!isWeeklyDigestTime(now)) return 0;
+  const targets = await db.transaction(async (tx) => {
+    const lock = await tx.execute<{ ok: boolean }>(
+      sql`select pg_try_advisory_xact_lock(hashtext('resumen-semanal')) as ok`,
+    );
+    if (!lock.rows[0]?.ok) return [];
+    const rows = await tx
+      .selectDistinctOn([memberships.userId], { userId: memberships.userId, schoolId: memberships.schoolId })
+      .from(memberships)
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .where(
+        and(
+          eq(memberships.role, "padre"),
+          eq(memberships.active, true),
+          eq(users.active, true),
+          sql`${memberships.schoolId} is not null`,
+          sql`(exists (select 1 from ${pushSubscriptions} ps where ps.user_id = ${memberships.userId}) or exists (select 1 from ${pushDevices} pd where pd.user_id = ${memberships.userId}))`,
+          sql`not exists (select 1 from ${pushNotices} pn where pn.user_id = ${memberships.userId} and pn.kind = 'resumen_semanal' and pn.created_at > ${new Date(now.getTime() - 5 * 86_400_000)})`,
+          not(mutedTopic(memberships.userId, "resumen")),
+          not(outsidePersonalHours(memberships.userId, now)),
+        ),
+      )
+      .limit(DIGEST_BATCH);
+    const valid = rows.filter((r): r is { userId: string; schoolId: string } => r.schoolId !== null);
+    if (valid.length)
+      await tx.insert(pushNotices).values(
+        valid.map((r) => ({
+          schoolId: r.schoolId,
+          userId: r.userId,
+          kind: "resumen_semanal" as const,
+          // La misma hora con la que se compara «una vez por semana».
+          createdAt: now,
+          sentAt: now,
+        })),
+      );
+    return valid.map((r) => r.userId);
+  });
+  return targets.length ? pushToUsers(db, notifier, targets, payloadOf("resumen_semanal")) : 0;
 }

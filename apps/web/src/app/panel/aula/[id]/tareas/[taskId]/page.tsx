@@ -1,5 +1,5 @@
 import { currentPeriod, formatFileSize, type TaskFileDto, todayInHonduras } from "@escolar/shared";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import { requireRole } from "@/lib/dal";
 import { deleteTaskAction, deleteTaskFileAction } from "../../../actions";
 import { PublishBadge, StatusBadge } from "../../../status-badge";
 import { ConfirmButton } from "../../class-editor";
+import { ReviewGradeForm } from "../review-form";
 import { EditTask, GradeForm, SubmissionForm, TaskAttachmentUpload } from "../task-forms";
 
 export const metadata: Metadata = { title: "Tarea" };
@@ -61,6 +62,21 @@ export default async function TaskPage({
   const missing = all.filter((s) => !s.submittedAt);
   const showAll = query.ver === "todos" || turnedIn.length === 0;
   const listed = showAll ? [...turnedIn, ...missing] : turnedIn;
+  // «Uno por uno»: las entregas en orden, empezando por la primera sin nota; al guardar pasa a la siguiente.
+  const base = `/panel/aula/${id}/tareas/${task.id}`;
+  const reviewing = staffView && detail.canEdit && turnedIn.length > 0 && typeof query.revisar === "string";
+  const asked = turnedIn.findIndex((s) => s.studentId === query.revisar);
+  const reviewIndex =
+    asked >= 0
+      ? asked
+      : Math.max(
+          0,
+          turnedIn.findIndex((s) => s.points === null),
+        );
+  const reviewed = reviewing ? turnedIn[reviewIndex] : undefined;
+  const reviewHref = (studentId: string | undefined) =>
+    (studentId ? `${base}?revisar=${studentId}` : null) as Route | null;
+  const firstUngraded = turnedIn.find((s) => s.points === null)?.studentId ?? turnedIn[0]?.studentId;
 
   return (
     <div className="space-y-6">
@@ -124,7 +140,71 @@ export default async function TaskPage({
         </div>
       </Card>
 
-      {staffView ? (
+      {reviewed ? (
+        <Card title={`Revisión uno por uno · ${reviewIndex + 1} de ${turnedIn.length}`}>
+          <div className="space-y-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-lg font-semibold text-slate-900">{reviewed.studentName}</p>
+                <p className="text-xs text-slate-500">
+                  {reviewed.submittedAt && `Entregó el ${shortWhen(reviewed.submittedAt)}`}
+                  {reviewed.submittedByOther &&
+                    reviewed.submittedByName &&
+                    ` · la entregó ${reviewed.submittedByName}`}
+                </p>
+              </div>
+              <nav className="flex flex-wrap items-center gap-2 text-sm">
+                {reviewIndex > 0 && (
+                  <Link
+                    href={reviewHref(turnedIn[reviewIndex - 1]?.studentId) ?? (base as Route)}
+                    className="btn-secondary px-3 py-1.5"
+                  >
+                    ← Anterior
+                  </Link>
+                )}
+                <Link href={base as Route} className="btn-secondary px-3 py-1.5">
+                  Ver la lista
+                </Link>
+              </nav>
+            </div>
+            <div
+              className="h-1.5 overflow-hidden rounded-full bg-slate-100"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={turnedIn.length}
+              aria-valuenow={reviewIndex + 1}
+              aria-label="Avance de la revisión"
+            >
+              <div
+                className="h-full rounded-full bg-brand-500"
+                style={{ width: `${((reviewIndex + 1) / turnedIn.length) * 100}%` }}
+              />
+            </div>
+            {reviewed.text ? (
+              <Linkify
+                text={reviewed.text}
+                className="rounded-lg bg-slate-50 px-4 py-3 text-sm leading-relaxed text-slate-800"
+              />
+            ) : (
+              reviewed.files.length === 0 && (
+                <p className="text-sm text-slate-500">Entregó sin texto ni archivos.</p>
+              )
+            )}
+            {reviewed.files.length > 0 && (
+              <FileList files={reviewed.files} assignmentId={id} taskId={task.id} />
+            )}
+            <ReviewGradeForm
+              key={reviewed.studentId}
+              assignmentId={id}
+              taskId={task.id}
+              submission={reviewed}
+              max={task.points}
+              nextHref={reviewHref(turnedIn[reviewIndex + 1]?.studentId)}
+              doneHref={base as Route}
+            />
+          </div>
+        </Card>
+      ) : staffView ? (
         <Card
           title={`Entregas · ${task.stats?.submitted ?? 0} de ${task.stats?.total ?? 0} · ${task.stats?.graded ?? 0} con nota`}
         >
@@ -151,6 +231,14 @@ export default async function TaskPage({
                   <span className="text-xs text-slate-500">
                     {missing.length} {missing.length === 1 ? "no ha entregado" : "no han entregado"}
                   </span>
+                )}
+                {detail.canEdit && turnedIn.length > 0 && (
+                  <Link
+                    href={reviewHref(firstUngraded) ?? (base as Route)}
+                    className="ml-auto rounded-full bg-brand-50 px-3 py-1 font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100"
+                  >
+                    Revisar uno por uno
+                  </Link>
                 )}
               </nav>
               {listed.length === 0 ? (

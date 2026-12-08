@@ -24,8 +24,9 @@ const ROLE_GROUPS: Record<string, string> = {
 const userText = (u: Pick<UserDto, "name" | "nationalId" | "email" | "role" | "username">) =>
   [u.name, u.username, u.nationalId, u.email, ROLE_LABELS[u.role]].filter(Boolean).join(" ");
 
-export default async function UsersPage() {
+export default async function UsersPage({ searchParams }: PageProps<"/panel/usuarios">) {
   const session = await requireRole("admin");
+  const { q } = await searchParams;
   const users = await identity.listUsers(session.accessToken);
 
   const table = (list: UserDto[]) => (
@@ -130,7 +131,10 @@ export default async function UsersPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <section className="card overflow-hidden">
-          <FilterScope items={users.map((u) => ({ text: userText(u), group: u.role }))}>
+          <FilterScope
+            items={users.map((u) => ({ text: userText(u), group: u.role }))}
+            initialQuery={typeof q === "string" ? q.slice(0, 80) : ""}
+          >
             <FilterBar
               placeholder="Buscar por nombre, identidad o correo"
               groups={[...new Set(users.map((u) => u.role))].map((r) => ({

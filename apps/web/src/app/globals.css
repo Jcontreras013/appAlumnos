@@ -3,6 +3,9 @@
 @theme {
   --color-brand-50: #ecfdf7;
   --color-brand-100: #d1faec;
+  /* Tonos intermedios para bordes y anillos: salen del color del colegio (no está en su paleta). */
+  --color-brand-200: color-mix(in oklab, var(--color-brand-100) 55%, var(--color-brand-400));
+  --color-brand-300: color-mix(in oklab, var(--color-brand-100) 25%, var(--color-brand-400));
   --color-brand-400: #34c79c;
   --color-brand-500: #10a37f;
   --color-brand-600: #0b8a6b;
@@ -11,6 +14,192 @@
   --color-brand-900: #053d31;
   --color-brand-950: #032a22;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/*
+ * ── Modo oscuro ──
+ * Cada persona elige en el panel «Como el teléfono», «Claro» u «Oscuro» (cookie conecta-tema → atributo
+ * data-tema de #panel-raiz). En vez de escribir `dark:` en cada pantalla, en oscuro se cambian los
+ * colores base: el gris (slate) se invierte, el blanco pasa a ser la superficie oscura, y los colores
+ * suaves (fondos 50-200) se vuelven tintes oscuros mientras los textos (700-950) se aclaran. Solo en
+ * pantalla: al imprimir siempre sale en claro.
+ */
+@custom-variant dark {
+  @media screen {
+    &:is(:root:has(#panel-raiz[data-tema="oscuro"]), :root:has(#panel-raiz[data-tema="oscuro"]) *) {
+      @slot;
+    }
+  }
+  @media screen and (prefers-color-scheme: dark) {
+    &:is(:root:has(#panel-raiz[data-tema="sistema"]), :root:has(#panel-raiz[data-tema="sistema"]) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  @variant dark {
+    color-scheme: dark;
+    --superficie: #111a2b;
+    --color-white: var(--superficie);
+    --color-slate-50: #0b1120;
+    --color-slate-100: #172033;
+    --color-slate-200: #243049;
+    --color-slate-300: #34415a;
+    --color-slate-400: #6b7a94;
+    --color-slate-500: #8e9bb2;
+    --color-slate-600: #a9b5c8;
+    --color-slate-700: #c3cddb;
+    --color-slate-800: #dbe2ec;
+    --color-slate-900: #eef2f7;
+    --color-slate-950: #f8fafc;
+    /* El color del colegio: tintes oscuros para fondos y tonos claros para textos y enlaces. */
+    --color-brand-50: color-mix(in oklab, var(--color-brand-500) 14%, var(--superficie));
+    --color-brand-100: color-mix(in oklab, var(--color-brand-500) 26%, var(--superficie));
+    --color-brand-200: color-mix(in oklab, var(--color-brand-500) 40%, var(--superficie));
+    --color-brand-300: color-mix(in oklab, var(--color-brand-500) 55%, var(--superficie));
+    --color-brand-700: color-mix(in oklab, var(--color-brand-400) 80%, white);
+    --color-brand-800: color-mix(in oklab, var(--color-brand-400) 60%, white);
+    --color-brand-900: color-mix(in oklab, var(--color-brand-400) 45%, white);
+    --color-brand-950: color-mix(in oklab, var(--color-brand-400) 30%, white);
+    --color-red-50: color-mix(in oklab, #ef4444 13%, var(--superficie));
+    --color-red-100: color-mix(in oklab, #ef4444 22%, var(--superficie));
+    --color-red-200: color-mix(in oklab, #ef4444 34%, var(--superficie));
+    --color-red-300: color-mix(in oklab, #ef4444 55%, var(--superficie));
+    --color-red-700: #fca5a5;
+    --color-red-800: #fecaca;
+    --color-red-900: #fee2e2;
+    --color-red-950: #fef2f2;
+    --color-amber-50: color-mix(in oklab, #f59e0b 13%, var(--superficie));
+    --color-amber-100: color-mix(in oklab, #f59e0b 22%, var(--superficie));
+    --color-amber-200: color-mix(in oklab, #f59e0b 34%, var(--superficie));
+    --color-amber-300: color-mix(in oklab, #f59e0b 55%, var(--superficie));
+    --color-amber-700: #fcd34d;
+    --color-amber-800: #fde68a;
+    --color-amber-900: #fef3c7;
+    --color-amber-950: #fffbeb;
+    --color-yellow-50: color-mix(in oklab, #eab308 13%, var(--superficie));
+    --color-yellow-100: color-mix(in oklab, #eab308 22%, var(--superficie));
+    --color-yellow-200: color-mix(in oklab, #eab308 34%, var(--superficie));
+    --color-yellow-300: color-mix(in oklab, #eab308 55%, var(--superficie));
+    --color-yellow-700: #fde047;
+    --color-yellow-800: #fef08a;
+    --color-yellow-900: #fef9c3;
+    --color-yellow-950: #fefce8;
+    --color-emerald-50: color-mix(in oklab, #10b981 13%, var(--superficie));
+    --color-emerald-100: color-mix(in oklab, #10b981 22%, var(--superficie));
+    --color-emerald-200: color-mix(in oklab, #10b981 34%, var(--superficie));
+    --color-emerald-300: color-mix(in oklab, #10b981 55%, var(--superficie));
+    --color-emerald-700: #6ee7b7;
+    --color-emerald-800: #a7f3d0;
+    --color-emerald-900: #d1fae5;
+    --color-emerald-950: #ecfdf5;
+    --color-green-50: color-mix(in oklab, #22c55e 13%, var(--superficie));
+    --color-green-100: color-mix(in oklab, #22c55e 22%, var(--superficie));
+    --color-green-200: color-mix(in oklab, #22c55e 34%, var(--superficie));
+    --color-green-300: color-mix(in oklab, #22c55e 55%, var(--superficie));
+    --color-green-700: #86efac;
+    --color-green-800: #bbf7d0;
+    --color-green-900: #dcfce7;
+    --color-green-950: #f0fdf4;
+    --color-sky-50: color-mix(in oklab, #0ea5e9 13%, var(--superficie));
+    --color-sky-100: color-mix(in oklab, #0ea5e9 22%, var(--superficie));
+    --color-sky-200: color-mix(in oklab, #0ea5e9 34%, var(--superficie));
+    --color-sky-300: color-mix(in oklab, #0ea5e9 55%, var(--superficie));
+    --color-sky-700: #7dd3fc;
+    --color-sky-800: #bae6fd;
+    --color-sky-900: #e0f2fe;
+    --color-sky-950: #f0f9ff;
+    --color-blue-50: color-mix(in oklab, #3b82f6 13%, var(--superficie));
+    --color-blue-100: color-mix(in oklab, #3b82f6 22%, var(--superficie));
+    --color-blue-200: color-mix(in oklab, #3b82f6 34%, var(--superficie));
+    --color-blue-300: color-mix(in oklab, #3b82f6 55%, var(--superficie));
+    --color-blue-700: #93c5fd;
+    --color-blue-800: #bfdbfe;
+    --color-blue-900: #dbeafe;
+    --color-blue-950: #eff6ff;
+    --color-violet-50: color-mix(in oklab, #8b5cf6 13%, var(--superficie));
+    --color-violet-100: color-mix(in oklab, #8b5cf6 22%, var(--superficie));
+    --color-violet-200: color-mix(in oklab, #8b5cf6 34%, var(--superficie));
+    --color-violet-300: color-mix(in oklab, #8b5cf6 55%, var(--superficie));
+    --color-violet-700: #c4b5fd;
+    --color-violet-800: #ddd6fe;
+    --color-violet-900: #ede9fe;
+    --color-violet-950: #f5f3ff;
+    --color-purple-50: color-mix(in oklab, #a855f7 13%, var(--superficie));
+    --color-purple-100: color-mix(in oklab, #a855f7 22%, var(--superficie));
+    --color-purple-200: color-mix(in oklab, #a855f7 34%, var(--superficie));
+    --color-purple-300: color-mix(in oklab, #a855f7 55%, var(--superficie));
+    --color-purple-700: #d8b4fe;
+    --color-purple-800: #e9d5ff;
+    --color-purple-900: #f3e8ff;
+    --color-purple-950: #faf5ff;
+    --color-orange-50: color-mix(in oklab, #f97316 13%, var(--superficie));
+    --color-orange-100: color-mix(in oklab, #f97316 22%, var(--superficie));
+    --color-orange-200: color-mix(in oklab, #f97316 34%, var(--superficie));
+    --color-orange-300: color-mix(in oklab, #f97316 55%, var(--superficie));
+    --color-orange-700: #fdba74;
+    --color-orange-800: #fed7aa;
+    --color-orange-900: #ffedd5;
+    --color-orange-950: #fff7ed;
+    --color-teal-50: color-mix(in oklab, #14b8a6 13%, var(--superficie));
+    --color-teal-100: color-mix(in oklab, #14b8a6 22%, var(--superficie));
+    --color-teal-200: color-mix(in oklab, #14b8a6 34%, var(--superficie));
+    --color-teal-300: color-mix(in oklab, #14b8a6 55%, var(--superficie));
+    --color-teal-700: #5eead4;
+    --color-teal-800: #99f6e4;
+    --color-teal-900: #ccfbf1;
+    --color-teal-950: #f0fdfa;
+    --color-rose-50: color-mix(in oklab, #f43f5e 13%, var(--superficie));
+    --color-rose-100: color-mix(in oklab, #f43f5e 22%, var(--superficie));
+    --color-rose-200: color-mix(in oklab, #f43f5e 34%, var(--superficie));
+    --color-rose-300: color-mix(in oklab, #f43f5e 55%, var(--superficie));
+    --color-rose-700: #fda4af;
+    --color-rose-800: #fecdd3;
+    --color-rose-900: #ffe4e6;
+    --color-rose-950: #fff1f2;
+    --color-indigo-50: color-mix(in oklab, #6366f1 13%, var(--superficie));
+    --color-indigo-100: color-mix(in oklab, #6366f1 22%, var(--superficie));
+    --color-indigo-200: color-mix(in oklab, #6366f1 34%, var(--superficie));
+    --color-indigo-300: color-mix(in oklab, #6366f1 55%, var(--superficie));
+    --color-indigo-700: #a5b4fc;
+    --color-indigo-800: #c7d2fe;
+    --color-indigo-900: #e0e7ff;
+    --color-indigo-950: #eef2ff;
+    --color-pink-50: color-mix(in oklab, #ec4899 13%, var(--superficie));
+    --color-pink-100: color-mix(in oklab, #ec4899 22%, var(--superficie));
+    --color-pink-200: color-mix(in oklab, #ec4899 34%, var(--superficie));
+    --color-pink-300: color-mix(in oklab, #ec4899 55%, var(--superficie));
+    --color-pink-700: #f9a8d4;
+    --color-pink-800: #fbcfe8;
+    --color-pink-900: #fce7f3;
+    --color-pink-950: #fdf2f8;
+    --color-lime-50: color-mix(in oklab, #84cc16 13%, var(--superficie));
+    --color-lime-100: color-mix(in oklab, #84cc16 22%, var(--superficie));
+    --color-lime-200: color-mix(in oklab, #84cc16 34%, var(--superficie));
+    --color-lime-300: color-mix(in oklab, #84cc16 55%, var(--superficie));
+    --color-lime-700: #bef264;
+    --color-lime-800: #d9f99d;
+    --color-lime-900: #ecfccb;
+    --color-lime-950: #f7fee7;
+    --color-cyan-50: color-mix(in oklab, #06b6d4 13%, var(--superficie));
+    --color-cyan-100: color-mix(in oklab, #06b6d4 22%, var(--superficie));
+    --color-cyan-200: color-mix(in oklab, #06b6d4 34%, var(--superficie));
+    --color-cyan-300: color-mix(in oklab, #06b6d4 55%, var(--superficie));
+    --color-cyan-700: #67e8f9;
+    --color-cyan-800: #a5f3fc;
+    --color-cyan-900: #cffafe;
+    --color-cyan-950: #ecfeff;
+  }
+}
+
+/* En oscuro el blanco de fondo cambia, pero el texto blanco sobre botones de color sigue blanco. */
+@layer utilities {
+  .text-white {
+    @variant dark {
+      color: #fff;
+    }
+  }
 }
 
 @layer base {
@@ -33,7 +222,7 @@
 }
 
 @utility btn-primary {
-  @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700;
+  @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 dark:hover:bg-brand-500;
 }
 
 @utility btn-secondary {

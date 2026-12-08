@@ -20,3 +20,30 @@ export function matchesSearch(haystack: string, query: string): boolean {
     return compact.includes(word.replace(/[^a-z0-9]/g, ""));
   });
 }
+
+/** Palabras de una búsqueda ya sin tildes ni signos (para buscar en la base de datos). */
+export function searchWords(query: string): string[] {
+  return searchText(query)
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-z0-9]/g, ""))
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+/** Resultado de la búsqueda global (lupa o Ctrl+K) que da el servicio académico. */
+export interface GlobalSearchDto {
+  students: {
+    id: string;
+    name: string;
+    nationalId: string | null;
+    sectionId: string | null;
+    sectionLabel: string | null;
+  }[];
+  guardians: {
+    id: string;
+    fullName: string;
+    phone: string | null;
+    students: { id: string; name: string }[];
+  }[];
+  documents: { id: string; title: string }[];
+}

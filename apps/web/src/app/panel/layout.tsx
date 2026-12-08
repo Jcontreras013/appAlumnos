@@ -13,6 +13,7 @@ import { AnotherAccountButton } from "@/components/another-account";
 import { BiometricOffer } from "@/components/biometric-offer";
 import { BottomNav } from "@/components/bottom-nav";
 import { ChangePasswordForm } from "@/components/change-password-form";
+import { GlobalSearch } from "@/components/global-search";
 import { IdleLogout } from "@/components/idle-logout";
 import { LogoutButton } from "@/components/logout-button";
 import { MfaSetup } from "@/components/mfa-setup";
@@ -24,6 +25,7 @@ import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
 import { SidebarToggle } from "@/components/sidebar-toggle";
 import { NEW_TAB_SCRIPT, TabAccount } from "@/components/tab-account";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/toaster";
 import { academic } from "@/lib/academic";
 import { APP_MARK, APP_NAME } from "@/lib/brand";
@@ -34,6 +36,7 @@ import { MODULES } from "@/lib/modules";
 import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { idleMinutes } from "@/lib/session-cookies";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { logoutAction, switchMembershipAction } from "./actions";
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
@@ -48,6 +51,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     ]);
   // En la computadora la barra lateral se puede esconder (se recuerda en el navegador).
   const sidebarHidden = jar.get(SIDEBAR_COOKIE)?.value === "oculta";
+  // Claro, oscuro o como el teléfono (globals.css pinta según data-tema).
+  const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   // Una copia vendida sin licencia válida no muestra el panel.
   const unlicensed = license.state === "invalida";
   // Antes de usar el panel: cambiar la contraseña temporal y, en los cargos que lo exigen, activar
@@ -83,6 +88,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const pendingInquiries =
     !gated && is("docente", "admin", "coordinador")
       ? ((await academic.pendingInquiries(accessToken).catch(() => null))?.count ?? 0)
+      : 0;
+  // Justificaciones de faltas que esperan revisión (al maestro, las de sus secciones).
+  const pendingExcuses =
+    !gated && is("docente", "admin", "coordinador", "secretaria")
+      ? ((await academic.pendingExcuses(accessToken).catch(() => null))?.count ?? 0)
       : 0;
   const [unseenAnswers, pendingAcks] =
     !gated && is("padre")
@@ -137,6 +147,15 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       });
     add("Mis clases", "/panel/planificacion", "Planificación");
   }
+  if (is("docente", "admin", "coordinador", "secretaria"))
+    items.push({
+      href: "/panel/justificaciones",
+      label: "Justificaciones",
+      group: "Mis clases",
+      badge: pendingExcuses,
+    });
+  if (is("admin", "coordinador", "secretaria", "docente"))
+    add("Mis clases", "/panel/observaciones", "Observaciones");
   if (is("admin", "coordinador", "secretaria", "docente")) {
     add("Mis clases", "/panel/horario", "Horario");
     add("Mis clases", "/panel/conducta", "Conducta");
@@ -203,6 +222,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     <div
       id="panel-raiz"
       data-barra={sidebarHidden && !gated ? "oculta" : "visible"}
+      data-tema={theme}
       className="group/panel min-h-dvh md:grid md:grid-cols-[15rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
     >
       {/* El color del colegio: valores de una lista cerrada (BRAND_COLORS), nunca texto libre. */}
@@ -314,6 +334,15 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {!gated && (
+              <GlobalSearch
+                items={items}
+                people={is("admin", "secretaria", "coordinador", "docente")}
+                staff={is("admin")}
+                studentPage={is("docente") && !teachersEnroll ? "asistencia" : "ficha"}
+              />
+            )}
+            <ThemeToggle initial={theme} />
             {others.length > 0 && (
               // Una maestra en dos escuelas cambia de centro aquí, sin volver a iniciar sesión.
               <details className="relative">

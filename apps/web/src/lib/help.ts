@@ -76,6 +76,7 @@ const CLASSROOM: HelpSection = {
     "«Clase en línea»: pega el enlace de Meet, Zoom o Jitsi y cuándo es; tus alumnos entran con «Entrar a la clase».",
     "«Nueva tarea»: instrucciones, fecha de entrega y, si lleva nota, su valor y el parcial. Se crea sola su columna en tu cuaderno. Elige cuándo la ven los alumnos: «Publicar ahora», «Programar fecha y hora» o «Guardar sin publicar» (la publicas después editándola).",
     "Al abrir una tarea ves primero a quienes entregaron (marcados «Entregó»); «Toda la sección» muestra también a quienes faltan. Abre lo que mandaron y pon la nota con un comentario: cae en la libreta.",
+    "«Revisar uno por uno» (en la tarea) te muestra una entrega a la vez: pon la nota (Enter guarda) y «Guardar y seguir» pasa al siguiente alumno. Tus «Comentarios frecuentes» se ponen con un toque; «+ Guardar este comentario» agrega el que acabas de escribir.",
     "«Nuevo examen»: elige cuándo abre y cierra, el tiempo para resolverlo y su valor. Agrega preguntas de selección múltiple, verdadero o falso (se califican solas) o abiertas (las revisas tú) y toca «Publicar examen». En las abiertas puedes escribir la «Respuesta esperada»: solo la ves tú.",
     "«Generar preguntas con IA» (en el examen): escribe el tema y cuántas preguntas quieres de cada tipo. El asistente las propone con su respuesta; desmarca las que no te sirvan y toca «Agregar…». Después las cambias como cualquier pregunta.",
     "«Imprimir / PDF» (en el examen) saca la hoja para aplicarlo en papel: sus preguntas, las opciones y el espacio para responder, sin las respuestas correctas.",
@@ -109,6 +110,35 @@ const FAMILY_INQUIRIES: HelpSection = {
     "La dirección y la coordinación ven todas las consultas del centro y responden las que les escribieron o les pasaron. Nada se borra: queda como registro del centro.",
     "Los avisos al teléfono llegan solo de 6:00 a. m. a 7:00 p. m.; lo que llegue de noche se avisa al empezar la jornada.",
   ],
+};
+
+const PANEL_TOOLS: HelpSection = {
+  title: "Buscar, modo oscuro y avisos al teléfono",
+  steps: [
+    "«Buscar…» (arriba, o Ctrl+K en la computadora) te lleva a cualquier pantalla del menú; el personal también encuentra alumnos por nombre o identidad, y la dirección, al personal.",
+    "El botón de la luna cambia al modo oscuro, que cansa menos la vista de noche. En «Mi cuenta» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro».",
+    "En «Mi cuenta» → «Avisos al teléfono» activas los avisos y marcas de qué temas quieres enterarte (mensajes, avisos del centro, consultas, justificaciones…) y desde qué hora hasta qué hora. Lo que llegue fuera de ese horario te lo avisamos al empezar el siguiente.",
+  ],
+};
+
+const EXCUSES_STAFF: HelpSection = {
+  title: "Justificaciones de faltas",
+  steps: [
+    "Las familias justifican una falta desde el teléfono: el motivo y, si tienen, la foto de la constancia. Te llegan en «Justificaciones» (el número del menú dice cuántas esperan) y te avisamos al teléfono.",
+    "Al maestro le llegan las de sus secciones; la dirección, la coordinación y la secretaría ven todas.",
+    "Toca «Aceptar» y las faltas de esos días pasan solas a «Ausencia justificada», también las que se pasen después. «No aceptar» pide escribir el motivo, que la familia ve.",
+  ],
+};
+
+const REPORT_OBSERVATIONS: HelpSection = {
+  title: "Observaciones de boleta (con borrador de IA)",
+  steps: [
+    "En «Observaciones», elige la sección y el parcial. Hay un cuadro por alumno: escribe sus fortalezas, en qué debe mejorar y cómo puede apoyar la familia.",
+    "«Redactar las que faltan» pide al asistente un borrador para cada alumno que todavía no tiene observación, con sus notas del parcial, su asistencia y su conducta. Al asistente no van los nombres. Con «Indicaciones» le dices algo para todos (por ejemplo, mencionar la feria de ciencias).",
+    "Cada borrador queda marcado «Borrador de IA · revísalo» con los datos que usó. Corrígelo o rehazlo con «Redactar de nuevo»: lo firmas tú.",
+    "Nada llega a la boleta hasta que tocas «Guardar observaciones». Lo guardado aparece en la boleta que imprime la oficina y en la que ve la familia. Para quitar una, borra el texto y guarda.",
+  ],
+  tip: "Escriben el maestro de la sección, la coordinación y la dirección; la secretaría solo las ve. El asistente tiene un límite de pedidos por día.",
 };
 
 export const HELP_GUIDES: HelpGuide[] = [
@@ -183,7 +213,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "En «Horario» ves tus clases de la semana, en todas tus secciones.",
           "En «Avisos» ves lo que la dirección publica para el personal.",
           "También puedes avisar a las familias de tus secciones: escribe el aviso, elige la sección y toca «Publicar aviso». A las familias les llega al teléfono.",
-          "Si marcas la casilla para pedir que las familias confirmen «Enterado», debajo del aviso verás cuántas lo confirmaron; «Ver quién falta» muestra a quién llamar.",
+          "En «Respuesta de las familias» eliges «Enterado», «Autorizo / No autorizo» (una excursión) o «Asistiré / No podré asistir» (una reunión). Debajo del aviso ves cuántas familias respondieron cada cosa; «Ver respuestas» muestra quién falta y sus comentarios.",
           "Después de publicarlo, debajo del aviso puedes agregar hasta 5 fotos o archivos (la circular en PDF, la foto del evento).",
         ],
       },
@@ -192,6 +222,9 @@ export const HELP_GUIDES: HelpGuide[] = [
       DOCUMENTS,
       LIBRARY,
       CLASSROOM,
+      EXCUSES_STAFF,
+      REPORT_OBSERVATIONS,
+      PANEL_TOOLS,
       {
         title: "Reportar un incidente de conducta",
         steps: [
@@ -221,6 +254,14 @@ export const HELP_GUIDES: HelpGuide[] = [
     roles: ["admin"],
     sections: [
       FIRST_LOGIN,
+      {
+        title: "Para empezar: la lista de arranque",
+        steps: [
+          "Mientras el centro es nuevo, «Inicio» muestra «Para empezar con CONECTA»: el logo y el color, las jornadas (opcional), los grados y secciones, los maestros, sus clases y los alumnos.",
+          "Cada paso se marca solo cuando ya está hecho y la barra dice cuánto falta. «Empezar» te lleva al siguiente paso pendiente.",
+          "Al completar todo, la lista desaparece. Si no la necesitas, «Ocultar» la quita de tu inicio en ese navegador.",
+        ],
+      },
       {
         title: "Dar acceso al personal",
         steps: [
@@ -310,6 +351,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En «Seguimiento del centro», cada alumno en riesgo dice si ya tiene seguimiento.",
           "«Registrar seguimiento»: anota qué se hizo (llamada, reunión, visita, referido a orientación…) y qué se acordó.",
+          "«Avisar a la familia» y «Pedir cita» (junto a cada alumno, también en «Inicio», en «Necesitan atención») abren un aviso solo para su familia, ya escrito para que lo ajustes.",
           "Todo queda en la ficha del alumno, con la fecha y quién lo registró.",
         ],
       },
@@ -327,7 +369,8 @@ export const HELP_GUIDES: HelpGuide[] = [
           "En «Avisos», publica reuniones, entrega de boletas o suspensiones de clase.",
           "Elige si es para el personal, para las familias o para ambos, y si es solo para una sección. Vence solo (30 días si no dices otra fecha).",
           "Las familias lo ven en «Mis hijos» y les llega un aviso al teléfono.",
-          "Para algo importante, marca la casilla para pedir que las familias confirmen «Enterado» y revisa con «Ver quién falta».",
+          "En «Respuesta de las familias» eliges «Enterado» (que confirmen que lo leyeron), «Autorizo / No autorizo» (una excursión, una actividad) o «Asistiré / No podré asistir» (una reunión). Debajo del aviso ves cuántas respondieron cada cosa; «Ver respuestas» muestra quién falta y los comentarios de quienes dijeron que no.",
+          "Para escribirle solo a la familia de un alumno, en «Seguimiento del centro» o en «Inicio» toca «Avisar a la familia» o «Pedir cita» junto a su nombre: el aviso sale para esa familia y, en la cita, responde si puede asistir o propone otra fecha.",
           "Debajo de cada aviso que publicaste puedes agregar hasta 5 fotos o archivos (PDF, Word, Excel o PowerPoint).",
         ],
       },
@@ -337,6 +380,9 @@ export const HELP_GUIDES: HelpGuide[] = [
       LIBRARY,
       CLASSROOM,
       CALENDAR,
+      EXCUSES_STAFF,
+      REPORT_OBSERVATIONS,
+      PANEL_TOOLS,
       {
         title: "Traslados entre centros",
         steps: [
@@ -425,6 +471,9 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       FAMILY_INQUIRIES,
+      EXCUSES_STAFF,
+      REPORT_OBSERVATIONS,
+      PANEL_TOOLS,
     ],
   },
   {
@@ -502,6 +551,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En la ficha del alumno, «Boleta» abre la boleta informativa lista para imprimir. Arriba se elige «Español» o «English».",
           "«Constancia de matrícula» abre la constancia para firmar y sellar.",
+          "La boleta incluye las observaciones que guardó el maestro en cada parcial. «Observaciones de la sección» (arriba de la boleta) muestra cuáles faltan.",
         ],
       },
       {
@@ -530,6 +580,8 @@ export const HELP_GUIDES: HelpGuide[] = [
           "En «Avisos» puedes publicar avisos para las familias o el personal, con hasta 5 fotos o archivos.",
         ],
       },
+      EXCUSES_STAFF,
+      PANEL_TOOLS,
     ],
   },
   {
@@ -619,7 +671,11 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Si el centro decidió una medida de conducta (por ejemplo, una citación o una suspensión), aparece en «Conducta» con la nota de la dirección.",
           "Más abajo está el horario de clases de su sección.",
           "Si el centro registró un llamado de atención o una medida y te la avisó, aparece en «Llamados de atención y medidas».",
-          "Arriba de «Mis hijos» aparecen los avisos del centro. Si un aviso tiene el botón «Enterado», tócalo para que el centro sepa que lo leíste. Toca una foto o un archivo del aviso para verlo grande o descargarlo.",
+          "Arriba de «Mis hijos» aparecen los avisos del centro. Si un aviso tiene el botón «Enterado», tócalo para que el centro sepa que lo leíste. Si pide permiso («Autorizo / No autorizo») o tu asistencia, elige y, si quieres, deja un comentario; puedes «Cambiar» tu respuesta. Toca una foto o un archivo del aviso para verlo grande o descargarlo.",
+          "«Escuchar» lee el aviso en voz alta con la voz del teléfono.",
+          "«Así va la semana» resume cada hijo: días que asistió, notas nuevas, tareas y el próximo pago. Los viernes en la tarde te llega el aviso al teléfono.",
+          "Si tu hijo faltó, toca «Justificar ausencias» en su página (o «Justificar» junto a la falta): elige los días, escribe el motivo y sube la foto de la constancia si la tienes. El maestro la revisa y verás si la aceptó.",
+          "En la boleta aparecen también las observaciones que escribió su maestro en cada parcial.",
         ],
       },
       {
@@ -651,6 +707,13 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Los enlaces (como Educatrachos) se abren con «Abrir enlace».",
         ],
         tip: "Al cerrar sesión se borran los libros guardados en el teléfono.",
+      },
+      {
+        title: "Modo oscuro y avisos al teléfono",
+        steps: [
+          "El botón de la luna (arriba) cambia al modo oscuro; en «Mi cuenta» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro».",
+          "En «Mi cuenta» → «Avisos al teléfono» activas los avisos y marcas de qué quieres enterarte (avisos del centro, respuestas a tus consultas, justificaciones, el resumen de la semana) y en qué horario.",
+        ],
       },
     ],
   },

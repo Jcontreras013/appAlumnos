@@ -9,6 +9,7 @@ import { causeChain, claudePlanDrafter, fallbackPlanDrafter, type PlanDrafter } 
 import { geminiPlanDrafter } from "./lib/plan-assistant-gemini";
 import { groqPlanDrafter } from "./lib/plan-assistant-groq";
 import { jsonQuizAssistant, type QuizAssistant } from "./lib/quiz-assistant";
+import { jsonReportAssistant, type ReportAssistant } from "./lib/report-assistant";
 
 const config = loadConfig();
 
@@ -55,6 +56,18 @@ const quizAssistant: QuizAssistant | null = !assistant
           ),
       },
     );
+const reportAssistant: ReportAssistant | null = !assistant
+  ? null
+  : jsonReportAssistant(
+      [assistant, ...config.planAssistantBackups].map((s) => ({ name: s.provider, model: modelFor(s) })),
+      {
+        onFallback: (from, to, err) =>
+          app.log.warn(
+            { from, to, detail: causeChain(err instanceof Error ? (err.cause ?? err) : err) },
+            "El asistente de observaciones principal falló; se usa el de respaldo",
+          ),
+      },
+    );
 const files =
   config.files.kind === "s3"
     ? s3FileStore(config.files.bucket)
@@ -66,6 +79,7 @@ const app = await buildApp({
   identityUrl: config.identityUrl,
   planDrafter,
   quizAssistant,
+  reportAssistant,
   paymentsKey: config.paymentsKey,
 });
 if (assistant) {

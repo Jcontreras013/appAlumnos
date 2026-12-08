@@ -42,8 +42,17 @@ const useFilter = () => {
 const matches = (item: FilterItem, query: string, group: string) =>
   (group === ALL || item.group === group) && matchesSearch(item.text, query);
 
-export function FilterScope({ items, children }: { items: FilterItem[]; children: ReactNode }) {
-  const [query, setQuery] = useState("");
+export function FilterScope({
+  items,
+  children,
+  initialQuery = "",
+}: {
+  items: FilterItem[];
+  children: ReactNode;
+  /** Búsqueda con la que abre (por ejemplo, la que llega de la búsqueda global con `?q=`). */
+  initialQuery?: string;
+}) {
+  const [query, setQuery] = useState(initialQuery);
   const [group, setGroup] = useState(ALL);
   const shown = items.filter((i) => matches(i, query, group)).length;
   return (

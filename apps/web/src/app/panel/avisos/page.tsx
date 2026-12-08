@@ -1,16 +1,40 @@
 import { todayInHonduras } from "@escolar/shared";
 import type { Metadata } from "next";
+import { z } from "zod";
 import { AnnouncementList } from "@/components/announcement-list";
 import { EmptyState } from "@/components/empty-state";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { removeAnnouncementAction } from "./actions";
-import { AnnouncementForm } from "./announcement-form";
+import { AnnouncementForm, type AnnouncementPreset } from "./announcement-form";
+
+/**
+ * «Avisar a la familia» y «Pedir cita» (desde seguimiento y Hoy) llegan con el alumno en la dirección:
+ * el formulario queda listo para esa familia. El nombre solo se muestra; el servicio revisa el alumno.
+ */
+function presetFrom(params: Record<string, string | string[] | undefined>): AnnouncementPreset | undefined {
+  const studentId = z.uuid().safeParse(params.alumno);
+  const name = typeof params.nombre === "string" ? params.nombre.slice(0, 120) : "";
+  if (!studentId.success || !name) return undefined;
+  // Los nombres pueden venir «Apellidos, Nombres»: el primer nombre va después de la coma.
+  const first = (name.includes(",") ? (name.split(",")[1] ?? "") : name).trim().split(" ")[0] || name;
+  if (params.tipo === "cita") {
+    return {
+      studentId: studentId.data,
+      studentName: name,
+      title: `Cita para hablar de ${first}`,
+      body: `Queremos reunirnos con ustedes para conversar sobre cómo va ${first}. Les proponemos el día ___ a las ___, en ___.\n\nSi no pueden, respondan con otra fecha que les quede.`,
+      response: "asistencia",
+    };
+  }
+  return { studentId: studentId.data, studentName: name, response: "enterado" };
+}
 
 export const metadata: Metadata = { title: "Avisos" };
 
-export default async function AnnouncementsPage() {
+export default async function AnnouncementsPage({ searchParams }: PageProps<"/panel/avisos">) {
   const session = await requireRole("admin", "coordinador", "secretaria", "docente");
+  const preset = presetFrom(await searchParams);
   const teacher = session.user.role === "docente";
   const [items, sections] = await Promise.all([
     academic.announcements(session.accessToken),
@@ -78,11 +102,17 @@ export default async function AnnouncementsPage() {
           )}
         </section>
         {canPublish && (
-          <aside className="card h-fit p-5">
+          <aside className={`card h-fit p-5 ${preset ? "order-first lg:order-none" : ""}`}>
             <h2 className="mb-4 font-semibold text-slate-900">
-              {teacher ? "Aviso para las familias" : "Nuevo aviso"}
+              {preset
+                ? preset.response === "asistencia"
+                  ? "Pedir una cita"
+                  : "Avisar a la familia"
+                : teacher
+                  ? "Aviso para las familias"
+                  : "Nuevo aviso"}
             </h2>
-            <AnnouncementForm sections={sections} teacher={teacher} />
+            <AnnouncementForm sections={sections} teacher={teacher} preset={preset} />
           </aside>
         )}
       </div>
