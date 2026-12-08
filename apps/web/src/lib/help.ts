@@ -291,6 +291,20 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Facturas con CAI (SAR)",
+        steps: [
+          "Primero el centro pide a la SAR, en su Oficina Virtual, la autorización para emitir facturas con su propio sistema (autoimpresor). La SAR entrega el CAI, el rango de números autorizado y la fecha límite de emisión.",
+          "En «Pagos» → «Facturación (CAI)», escribe los datos del centro tal como están en el RTN (razón social, RTN, dirección y teléfono), marca «Emitir facturas con CAI» y toca «Guardar datos del emisor».",
+          "Toca «Registrar un CAI» y escribe el CAI, el establecimiento, el punto de emisión, el primer y el último número del rango y la fecha límite; luego «Registrar rango». Si ya emitiste facturas de ese rango en otro sistema, pon en «Siguiente número a usar» el que sigue.",
+          "Con «Emitir la factura sola al confirmar cada pago», cada pago confirmado (en caja, por depósito o con tarjeta) sale con su factura. Si la apagas, la oficina la emite desde el recibo con «Emitir factura».",
+          "En cada cobro eliges el ISV: la matrícula y la colegiatura van exentas; útiles, uniformes o transporte pueden ir gravados al 15 % o al 18 % (el monto ya incluye el impuesto). Confírmalo con el contador del centro.",
+          "Cuando falten pocos números o se acerque la fecha límite, «Pagos» muestra un aviso: pide a tiempo el siguiente CAI y regístralo. Si se acaba, los pagos se siguen registrando, pero salen sin factura hasta registrar el nuevo.",
+          "Solo la dirección anula una factura («Anular factura», con el motivo). El número queda usado y anulado, como pide la SAR. Si se anula el pago, su factura se anula sola.",
+          "«Facturas del mes» es el libro de ventas: exento, gravado, ISV y total de cada factura. «Descargar para Excel» es para el contador y la declaración del ISV.",
+        ],
+        tip: "CONECTA todavía no emite notas de crédito ni notas de débito: si hace falta una, hazla en el sistema del contador.",
+      },
+      {
         title: "Solicitudes de la secretaría",
         steps: [
           "La secretaría pide crear grados, secciones y materias, o registrar el permiso de un maestro. Te llega un mensaje.",
@@ -507,6 +521,17 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Facturas",
+        steps: [
+          "Si la dirección activó la facturación con CAI, cada pago confirmado sale con su factura: la ves en el recibo y en el estado de cuenta del alumno («Factura 000-001-01-…»).",
+          "Si la familia pide la factura a nombre de una empresa o con su RTN, en el estado de cuenta del alumno, «Datos para la factura» → «Cambiar». Desde ahí todas sus facturas salen a ese nombre; en blanco salen a «Consumidor final».",
+          "Para una sola factura con otro nombre (o con orden de compra exenta, constancia de exonerado o registro de la SAG), en el recibo toca «Otro nombre o RTN» y luego «Emitir factura» (solo cuando el pago todavía no tiene factura). Si ya salió a «Consumidor final» y la piden con RTN, la dirección la anula y desde el mismo recibo se emite la nueva.",
+          "«Imprimir o guardar PDF» saca el original (cliente) y la copia (centro).",
+          "«Facturas del mes» muestra el libro de ventas para el contador, con «Descargar para Excel».",
+        ],
+        tip: "Si en «Pagos» aparece un aviso de facturación (por ejemplo, que se acaba el rango), avísale a la dirección.",
+      },
+      {
         title: "Pedir grados, materias y permisos de maestros",
         steps: [
           "En «Año, grados y materias» llena «Grado», «Sección» o «Materia» y toca «Pedir a la dirección».",
@@ -659,6 +684,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Al terminar vuelves a CONECTA con tu recibo. También quedan todos tus recibos en «Pagos».",
           "Si pagaste en el banco (depósito o transferencia), abre «¿Ya pagaste por depósito o transferencia? Avisa al centro»: marca lo que pagaste, escribe el banco, el número de referencia y la fecha, y sube la foto o captura del comprobante.",
           "Mientras el centro lo revisa, esos cobros dicen «En revisión». Cuando lo confirma, te aparece el recibo; si no lo encuentra, ves el motivo y puedes volver a avisar.",
+          "Si el centro entrega factura, junto a cada recibo aparece «Factura 000-001-01-…». Para que salga a tu nombre o al de tu empresa con RTN, en «Factura» toca «Cambiar». Si no, sale a «Consumidor final».",
         ],
       },
       {

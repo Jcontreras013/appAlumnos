@@ -31,6 +31,7 @@ import { finalRoutes } from "./routes/finals";
 import { followUpRoutes } from "./routes/followups";
 import { importRoutes } from "./routes/import";
 import { inquiryRoutes } from "./routes/inquiries";
+import { invoicingRoutes } from "./routes/invoicing";
 import { libraryRoutes } from "./routes/library";
 import { observationRoutes } from "./routes/observations";
 import { paymentRoutes } from "./routes/payments";
@@ -123,6 +124,7 @@ export async function buildApp(options: BuildAppOptions) {
     await searchRoutes(scope, deps);
     await excuseRoutes(scope, deps);
     await observationRoutes(scope, deps);
+    await invoicingRoutes(scope, deps);
   });
   return app;
 }

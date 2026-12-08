@@ -267,6 +267,13 @@
       "when": 1796750695401,
       "tag": "0037_observaciones_de_boleta",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796763532350,
+      "tag": "0038_facturacion_cai",
+      "breakpoints": true
     }
   ]
 }

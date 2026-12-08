@@ -1,11 +1,12 @@
 import { formatDay, formatLempiras, PAYMENT_METHOD_LABELS } from "@escolar/shared";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
 import { FeeForm, RecordPaymentForm, VoidPaymentForm } from "../../forms";
+import { BillingForm } from "../../invoice-forms";
 
 export const metadata: Metadata = { title: "Estado de cuenta" };
 
@@ -67,8 +68,16 @@ export default async function StudentAccountPage({ params }: PageProps<"/panel/p
                       >
                         Recibo {p.receiptNumber}
                       </Link>
+                      {p.invoice && (
+                        <Link
+                          href={`/panel/pagos/factura/${p.invoice.id}` as Route}
+                          className={`font-mono text-xs hover:underline ${p.invoice.status === "anulada" ? "text-slate-400 line-through" : "text-brand-700"}`}
+                        >
+                          Factura {p.invoice.number}
+                        </Link>
+                      )}
                       <span
-                        className={`tabular-nums ${p.status === "anulado" ? "text-slate-400 line-through" : ""}`}
+                        className={`ml-auto tabular-nums ${p.status === "anulado" ? "text-slate-400 line-through" : ""}`}
                       >
                         {formatLempiras(p.amountCents)}
                       </span>
@@ -102,10 +111,18 @@ export default async function StudentAccountPage({ params }: PageProps<"/panel/p
           )}
         </div>
 
-        <aside className="card h-fit p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">Cobro solo a este alumno</h2>
-          <FeeForm grades={[]} sections={[]} studentId={id} />
-        </aside>
+        <div className="space-y-6">
+          {acct.invoicing && (
+            <aside className="card p-5">
+              <h2 className="mb-3 font-semibold text-slate-900">Datos para la factura</h2>
+              <BillingForm studentId={id} billing={acct.billing} />
+            </aside>
+          )}
+          <aside className="card h-fit p-5">
+            <h2 className="mb-4 font-semibold text-slate-900">Cobro solo a este alumno</h2>
+            <FeeForm grades={[]} sections={[]} studentId={id} invoicing={acct.invoicing} />
+          </aside>
+        </div>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type BillingDto, type PaymentInvoiceRefDto, TAX_KINDS, type TaxKind } from "./invoicing";
 import { parseToCents } from "./money";
 
 /*
@@ -85,6 +86,8 @@ export const feeInputSchema = z
     amount: moneySchema,
     dueOn: z.iso.date({ error: "Elige la fecha de vencimiento" }),
     scope: z.enum(FEE_SCOPES, { error: "Elige a quiénes se cobra" }),
+    /** ISV del cobro en la factura: la colegiatura y la matrícula son exentas; un uniforme puede ser gravado. */
+    taxKind: z.enum(TAX_KINDS).default("exento"),
     /** El grado, la sección o el alumno (vacío para todo el centro). */
     targetId: z.preprocess((v) => (v === "" ? undefined : v), z.uuid().optional()),
   })
@@ -221,6 +224,7 @@ export interface FeeDto {
   scope: FeeScope;
   /** «Séptimo grado A», «Primer grado», el nombre del alumno o «Todo el centro». */
   scopeLabel: string;
+  taxKind: TaxKind;
   createdByName: string;
   createdAt: string;
   cancelled: boolean;
@@ -266,6 +270,8 @@ export interface PaymentDto {
   paidOn: string | null;
   /** Hay foto o PDF del comprobante (se abre en /payments/:id/proof). */
   hasProof: boolean;
+  /** La factura con CAI del pago (la vigente, o la última anulada). */
+  invoice: PaymentInvoiceRefDto | null;
   /** Quién de la oficina confirmó o rechazó el aviso de la familia. */
   reviewedByName: string | null;
   reviewedAt: string | null;
@@ -303,6 +309,10 @@ export interface StudentAccountDto {
   reports: PaymentDto[];
   /** Cuentas del centro para depositar o transferir (lo escribe la dirección). */
   bankInfo: string;
+  /** El centro emite factura con CAI. */
+  invoicing: boolean;
+  /** A nombre de quién salen las facturas de este alumno. */
+  billing: BillingDto;
 }
 
 /** Quién debe: un renglón por alumno con cobros pendientes. */

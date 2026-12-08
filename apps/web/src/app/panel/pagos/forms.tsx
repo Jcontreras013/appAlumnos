@@ -12,6 +12,8 @@ import {
   OFFICE_PAYMENT_METHODS,
   PAYMENT_METHOD_LABELS,
   type PaymentSettingsDto,
+  TAX_KIND_LABELS,
+  TAX_KINDS,
   todayInHonduras,
 } from "@escolar/shared";
 import { useRouter } from "next/navigation";
@@ -92,10 +94,13 @@ export function FeeForm({
   grades,
   sections,
   studentId,
+  invoicing = false,
 }: {
   grades: Option[];
   sections: Option[];
   studentId?: string;
+  /** El centro factura con CAI: se pregunta si el cobro lleva ISV. */
+  invoicing?: boolean;
 }) {
   const [state, action] = useActionState(createFeeAction, initialFormState);
   const [scope, setScope] = useState(studentId ? "alumno" : (state.values?.scope ?? "centro"));
@@ -151,6 +156,21 @@ export function FeeForm({
           )}
           {state.fields?.targetId && <p className="text-xs text-red-600">{state.fields.targetId}</p>}
         </>
+      )}
+      {invoicing && (
+        <div>
+          <SelectField
+            name="taxKind"
+            label="ISV en la factura"
+            options={TAX_KINDS.map((k) => ({ value: k, label: TAX_KIND_LABELS[k] }))}
+            defaultValue="exento"
+            state={state}
+          />
+          <p className="mt-1 text-xs text-slate-500">
+            La enseñanza va exenta. Útiles, uniformes o transporte pueden llevar ISV: confírmalo con el
+            contador.
+          </p>
+        </div>
       )}
       <p className="text-xs text-slate-500">Se crea un cobro para cada alumno matriculado a quien aplique.</p>
       <SubmitButton pendingText="Creando…">Crear cobro</SubmitButton>

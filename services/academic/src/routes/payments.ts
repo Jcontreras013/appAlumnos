@@ -31,6 +31,7 @@ import {
   receivedQuerySchema,
   rejectPaymentSchema,
   type StudentAccountDto,
+  type TaxKind,
   voidPaymentSchema,
 } from "@escolar/shared";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -42,6 +43,7 @@ import {
   enrollments,
   feeItems,
   grades,
+  invoices,
   type Payment,
   paymentItems,
   paymentSettings,
@@ -53,6 +55,7 @@ import {
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { childrenOf, studentOf } from "../lib/family";
+import { autoInvoice, fiscalOf, voidPaymentInvoices } from "../lib/invoicing";
 import { findCurrentYear, sectionLabel } from "../lib/queries";
 import { openSecret, sealSecret } from "../lib/secret-box";
 import { consultOrder, createPaymentLink, type TilopayAccount, TilopayError } from "../lib/tilopay";
@@ -132,12 +135,34 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     if (!rows.length) return [];
     const ids = rows.map((p) => p.id);
     const studentIds = [...new Set(rows.map((p) => p.studentId))];
-    const [items, people, sectionsOf] = await Promise.all([
+    const [items, people, sectionsOf, invoiceRows] = await Promise.all([
       tx.select().from(paymentItems).where(inArray(paymentItems.paymentId, ids)),
       tx.select().from(students).where(inArray(students.id, studentIds)),
       currentSections(tx, schoolId, studentIds),
+      tx
+        .select({
+          id: invoices.id,
+          paymentId: invoices.paymentId,
+          number: invoices.fullNumber,
+          status: invoices.status,
+        })
+        .from(invoices)
+        .where(and(eq(invoices.schoolId, schoolId), inArray(invoices.paymentId, ids)))
+        .orderBy(desc(invoices.issuedAt)),
     ]);
     const nameOf = new Map(people.map((s) => [s.id, studentName(s)]));
+    // La factura vigente del pago; si todas se anularon, la última.
+    const invoiceOf = new Map<string, { id: string; number: string; status: "emitida" | "anulada" }>();
+    for (const inv of invoiceRows) {
+      if (!inv.paymentId) continue;
+      const seen = invoiceOf.get(inv.paymentId);
+      if (!seen || (seen.status === "anulada" && inv.status === "emitida"))
+        invoiceOf.set(inv.paymentId, {
+          id: inv.id,
+          number: inv.number,
+          status: inv.status === "anulada" ? "anulada" : "emitida",
+        });
+    }
     return rows.map((p) => ({
       id: p.id,
       studentId: p.studentId,
@@ -158,6 +183,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       bank: p.bank,
       paidOn: p.paidOn,
       hasProof: Boolean(p.proofKey),
+      invoice: invoiceOf.get(p.id) ?? null,
       reviewedByName: p.reviewedByName,
       reviewedAt: p.reviewedAt?.toISOString() ?? null,
       rejectReason: p.rejectReason,
@@ -200,7 +226,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
   async function account(tx: DbOrTx, schoolId: string, studentId: string): Promise<StudentAccountDto> {
     const student = await studentOrThrow(tx, schoolId, studentId);
     const today = todayIso(deps.today);
-    const [charges, paymentRows, sectionsOf, gateway, reportRows, settings] = await Promise.all([
+    const [charges, paymentRows, sectionsOf, gateway, reportRows, settings, fiscal] = await Promise.all([
       tx
         .select({ charge: studentCharges, name: feeItems.name })
         .from(studentCharges)
@@ -236,6 +262,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         .orderBy(desc(payments.createdAt))
         .limit(20),
       settingsOf(tx, schoolId),
+      fiscalOf(tx, schoolId),
     ]);
     const reportItems = reportRows.length
       ? await tx
@@ -273,6 +300,8 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       onlinePayments: gateway !== null,
       reports: await paymentDtos(tx, schoolId, reportRows),
       bankInfo: settings?.bankInfo ?? "",
+      invoicing: fiscal?.enabled ?? false,
+      billing: { name: student.billingName, rtn: student.billingRtn },
     };
   }
 
@@ -432,6 +461,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       dueOn: fee.dueOn,
       scope: fee.scope as FeeScope,
       scopeLabel: fee.scopeLabel,
+      taxKind: fee.taxKind as TaxKind,
       createdByName: fee.createdByName,
       createdAt: fee.createdAt.toISOString(),
       cancelled: fee.cancelledAt !== null,
@@ -498,6 +528,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
           scope: input.scope,
           targetId: input.targetId ?? null,
           scopeLabel,
+          taxKind: input.taxKind,
           createdByUserId: request.auth.userId,
           createdByName: request.auth.name,
         })
@@ -656,6 +687,13 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         })),
       );
       await markPaid(tx, created);
+      await autoInvoice(tx, {
+        schoolId,
+        payment: created,
+        today: todayIso(deps.today),
+        byUserId: request.auth.userId,
+        byName: request.auth.name,
+      });
       await audit(tx, request, {
         action: "payment.recorded",
         entityType: "payment",
@@ -711,11 +749,19 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         .update(studentCharges)
         .set({ status: "pendiente", paymentId: null, paidAt: null })
         .where(and(eq(studentCharges.paymentId, id), eq(studentCharges.status, "pagado")));
+      // Su factura también se anula (conserva su número).
+      const voidedInvoices = await voidPaymentInvoices(
+        tx,
+        schoolId,
+        id,
+        `Pago anulado: ${reason}`,
+        request.auth.name,
+      );
       await audit(tx, request, {
         action: "payment.voided",
         entityType: "payment",
         entityId: id,
-        data: { receiptNumber: row.receiptNumber, reason },
+        data: { receiptNumber: row.receiptNumber, reason, invoices: voidedInvoices.map((i) => i.fullNumber) },
       });
       return row;
     });
@@ -904,6 +950,13 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         .returning();
       if (!done) throw new Error("No se confirmó el pago");
       await markPaid(tx, done);
+      await autoInvoice(tx, {
+        schoolId,
+        payment: done,
+        today: todayIso(deps.today),
+        byUserId: request.auth.userId,
+        byName: request.auth.name,
+      });
       await audit(tx, request, {
         action: "payment.report_confirmed",
         entityType: "payment",
@@ -1220,6 +1273,13 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         .returning();
       if (!confirmed) throw new Error("No se confirmó el pago");
       await markPaid(tx, confirmed);
+      await autoInvoice(tx, {
+        schoolId,
+        payment: confirmed,
+        today: todayIso(deps.today),
+        byUserId: null,
+        byName: "Pago en línea",
+      });
       // Lo confirma la pasarela (no hay una persona en sesión): queda en la bitácora sin autor.
       await tx.insert(auditEvents).values({
         schoolId,

@@ -78,6 +78,14 @@ import type {
   PaymentReportInput,
   PaymentSettingsDto,
   PaymentSettingsInput,
+  BillingDto,
+  BillingInput,
+  FiscalRangeInput,
+  FiscalSettingsDto,
+  FiscalSettingsInput,
+  InvoiceBookDto,
+  InvoiceDto,
+  IssueInvoiceInput,
   PeriodsInput,
   PilotIndicatorsDto,
   PlanAssistantStatusDto,
@@ -616,6 +624,31 @@ export const academic = {
     call<PaymentSettingsDto>("/payment-settings", { method: "PUT", token, body: input }),
   saveBankInfo: (token: string, bankInfo: string) =>
     call<PaymentSettingsDto>("/payment-settings/bank-info", { method: "PUT", token, body: { bankInfo } }),
+  // Facturación con CAI
+  fiscalSettings: (token: string) => call<FiscalSettingsDto>("/fiscal-settings", { token }),
+  saveFiscalSettings: (token: string, input: FiscalSettingsInput) =>
+    call<FiscalSettingsDto>("/fiscal-settings", { method: "PUT", token, body: input }),
+  addFiscalRange: (token: string, input: FiscalRangeInput) =>
+    call<FiscalSettingsDto>("/fiscal-ranges", { method: "POST", token, body: input }),
+  retireFiscalRange: (token: string, id: string) =>
+    call<FiscalSettingsDto>(`/fiscal-ranges/${id}/retire`, { method: "POST", token, body: {} }),
+  issueInvoice: (token: string, paymentId: string, input: IssueInvoiceInput) =>
+    call<InvoiceDto>(`/payments/${paymentId}/invoice`, { method: "POST", token, body: input }),
+  invoice: (token: string, id: string) => call<InvoiceDto>(`/invoices/${id}`, { token }),
+  voidInvoice: (token: string, id: string, reason: string) =>
+    call<InvoiceDto>(`/invoices/${id}/void`, { method: "POST", token, body: { reason } }),
+  invoiceBook: (token: string, month?: string) =>
+    call<InvoiceBookDto>(`/invoices${month ? `?mes=${month}` : ""}`, { token }),
+  /** A nombre de quién se factura: la oficina (alumno), la familia (su hijo) o el alumno que paga lo suyo. */
+  saveBilling: (token: string, who: { studentId: string; as: "office" | "family" } | "me", input: BillingInput) =>
+    call<BillingDto>(
+      who === "me"
+        ? "/student/me/billing"
+        : who.as === "office"
+          ? `/students/${who.studentId}/billing`
+          : `/family/children/${who.studentId}/billing`,
+      { method: "PUT", token, body: input },
+    ),
   // Avisos de pago por depósito o transferencia
   reportChildPayment: (token: string, studentId: string, input: PaymentReportInput) =>
     call<PaymentDto>(`/family/children/${studentId}/report`, { method: "POST", token, body: input }),
