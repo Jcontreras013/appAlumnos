@@ -42,6 +42,9 @@ import type {
   ConductIncidentDto,
   ConductOverviewDto,
   ConductStudentOptionDto,
+  CounselingCaseDto,
+  CounselingNoteDto,
+  CounselingStudentDto,
   CoverageDto,
   CreateDocumentInput,
   CreatePlanInput,
@@ -55,6 +58,7 @@ import type {
   ExcuseReviewInput,
   FamilyChildDto,
   FamilyChildSummaryDto,
+  FamilyHealthDto,
   FamilyWeekDto,
   FeeDto,
   FeeRequest,
@@ -70,6 +74,8 @@ import type {
   GradingPeriodDto,
   GuardianInput,
   GuardianUpdate,
+  HealthRecordDto,
+  HealthStudentDto,
   ImportResultDto,
   IncidentInput,
   InquiryAnswerInput,
@@ -86,6 +92,7 @@ import type {
   LibraryItemDto,
   LibraryLinkInput,
   MeasureInput,
+  NurseVisitDto,
   OfficePaymentInput,
   OnlinePaymentStartDto,
   PaymentDto,
@@ -116,6 +123,7 @@ import type {
   ReceivedQuery,
   ReceivedReportDto,
   RecoveriesInput,
+  ReferralDto,
   RegionalExportDto,
   RegionalOverviewDto,
   RegionalSchoolDetailDto,
@@ -810,6 +818,41 @@ export const academic = {
   ) => call<AdmissionDetailDto>(`/admissions/${id}/status`, { method: "POST", token, body: input }),
   enrollAdmission: (token: string, id: string, sectionId: string) =>
     call<AdmissionDetailDto>(`/admissions/${id}/enroll`, { method: "POST", token, body: { sectionId } }),
+
+  // Enfermería y psicología
+  healthStudents: (token: string, q = "") =>
+    call<HealthStudentDto[]>(`/health/students?q=${encodeURIComponent(q)}`, { token }),
+  healthRecord: (token: string, studentId: string) =>
+    call<HealthRecordDto>(`/health/students/${studentId}`, { token }),
+  saveHealthRecord: (token: string, studentId: string, input: unknown) =>
+    call<void>(`/health/students/${studentId}`, { method: "PUT", token, body: input }),
+  studentVisits: (token: string, studentId: string) =>
+    call<NurseVisitDto[]>(`/health/students/${studentId}/visits`, { token }),
+  nurseVisits: (token: string, range: { desde?: string; hasta?: string } = {}) => {
+    const qs = new URLSearchParams(Object.entries(range).filter((e): e is [string, string] => Boolean(e[1])));
+    return call<NurseVisitDto[]>(`/nurse-visits${qs.size ? `?${qs}` : ""}`, { token });
+  },
+  createNurseVisit: (token: string, input: unknown) =>
+    call<NurseVisitDto>("/nurse-visits", { method: "POST", token, body: input }),
+  familyHealth: (token: string, studentId: string) =>
+    call<FamilyHealthDto>(`/family/children/${studentId}/health`, { token }),
+  counselingCases: (token: string) => call<CounselingCaseDto[]>("/counseling/cases", { token }),
+  counselingSummary: (token: string) =>
+    call<{ pendingReferrals: number; followUpsThisWeek: number }>("/counseling/summary", { token }),
+  counselingStudent: (token: string, studentId: string) =>
+    call<CounselingStudentDto>(`/counseling/students/${studentId}`, { token }),
+  createCounselingNote: (token: string, input: unknown) =>
+    call<CounselingNoteDto>("/counseling/notes", { method: "POST", token, body: input }),
+  updateCounselingNote: (token: string, id: string, input: unknown) =>
+    call<CounselingNoteDto>(`/counseling/notes/${id}`, { method: "PUT", token, body: input }),
+  referrals: (token: string, estado: "abiertas" | "cerradas" = "abiertas") =>
+    call<ReferralDto[]>(`/counseling/referrals?estado=${estado}`, { token }),
+  referralStudents: (token: string, q: string) =>
+    call<HealthStudentDto[]>(`/counseling/referral-students?q=${encodeURIComponent(q)}`, { token }),
+  createReferral: (token: string, input: unknown) =>
+    call<ReferralDto>("/counseling/referrals", { method: "POST", token, body: input }),
+  updateReferral: (token: string, id: string, input: unknown) =>
+    call<ReferralDto>(`/counseling/referrals/${id}`, { method: "PUT", token, body: input }),
 
   importStudents: (token: string, rows: Record<string, string>[], dryRun: boolean) =>
     call<ImportResultDto>("/students/import", { method: "POST", token, body: { rows, dryRun } }),

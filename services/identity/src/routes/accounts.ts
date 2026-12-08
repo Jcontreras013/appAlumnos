@@ -42,7 +42,16 @@ const loginSchema = z.object({
     .trim()
     .min(3, { error: "Escribe el correo o la identidad" }),
 });
-const SCHOOL_STAFF_ROLES = ["docente", "coordinador", "secretaria", "finanzas", "padre", "estudiante"];
+const SCHOOL_STAFF_ROLES = [
+  "docente",
+  "coordinador",
+  "secretaria",
+  "finanzas",
+  "enfermeria",
+  "psicologia",
+  "padre",
+  "estudiante",
+];
 
 /** Centros sobre los que tiene autoridad quien pide (null = todos, solo el equipo de la plataforma). */
 async function schoolsUnder(db: DbOrTx, request: FastifyRequest): Promise<Set<string> | null> {

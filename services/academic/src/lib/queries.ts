@@ -7,7 +7,7 @@ import {
   type SectionDto,
   type SubjectDto,
 } from "@escolar/shared";
-import { and, asc, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, type SQL, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
 import {
   enrollments,
@@ -23,6 +23,14 @@ import {
 } from "../db/schema";
 
 export const sectionLabel = (gradeName: string, sectionName: string) => `${gradeName} ${sectionName}`;
+
+/** Sin tildes y en minúsculas, igual que `searchText` de shared (sin pedir la extensión unaccent). */
+const fold = (value: SQL) =>
+  sql`translate(lower(${value}), 'áàäâéèëêíìïîóòöôúùüûñç', 'aaaaeeeeiiiioooouuuunc')`;
+
+/** Todas las palabras (de `searchWords`) aparecen en el texto, en cualquier orden. */
+export const allWords = (value: SQL, words: string[]) =>
+  and(...words.map((w) => sql`${fold(value)} like ${`%${w}%`}`));
 
 /** Días de clase de una sección: los de su jornada, o lunes a viernes si no tiene. */
 export const classDaysOf = (days: number[] | null | undefined): number[] =>

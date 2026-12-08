@@ -142,6 +142,17 @@ const REPORT_OBSERVATIONS: HelpSection = {
   tip: "Escriben el maestro de la sección, la coordinación y la dirección; la secretaría solo las ve. El asistente tiene un límite de pedidos por día.",
 };
 
+const REFERRAL_STEPS: HelpSection = {
+  title: "Derivar a un alumno a psicología",
+  steps: [
+    "Si notas que un alumno necesita apoyo (tristeza, cambios bruscos, conflictos), entra a «Derivar a psicología».",
+    "Busca al alumno por su nombre (el maestro solo encuentra a los de sus secciones) y tócalo.",
+    "En «Qué observaste» cuenta lo que viste y desde cuándo, y toca «Derivar a psicología». Psicología recibe un aviso en el teléfono.",
+    "En la misma pantalla ves cómo va: «Por atender», «En atención» o «Cerrada», con una respuesta corta de psicología.",
+  ],
+  tip: "Lo que psicología escribe en el expediente es confidencial: tú solo ves su respuesta corta. La familia no ve la derivación.",
+};
+
 export const HELP_GUIDES: HelpGuide[] = [
   {
     key: "docente",
@@ -238,6 +249,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
         tip: "La familia ve el tipo de falta y la medida, no tu descripción: puede nombrar a otros alumnos.",
       },
+      REFERRAL_STEPS,
       {
         title: "Cuando cubres a un compañero",
         steps: [
@@ -272,6 +284,16 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Para una sola persona, usa el formulario «Nuevo usuario»: escribe sus nombres y apellidos; la identidad y el correo son opcionales.",
           "El usuario se crea solo: la inicial del nombre y el primer apellido (Lucía Paz Mejía → lpaz). Si ya existe, se agrega el segundo apellido (lpazm). Lo ves en la lista del personal.",
           "Para corregir un nombre o una identidad mal escrita, usa «Corregir datos». Para cambiar el cargo, «Cambiar cargo».",
+          "Para la enfermera y la psicóloga u orientadora, elige el cargo «Enfermería» o «Psicología y orientación»: entran directo a su pantalla.",
+        ],
+      },
+      {
+        title: "Enfermería y psicología del centro",
+        steps: [
+          "En «Enfermería» ves las fichas de salud y las visitas de la semana. Si el centro no tiene enfermera, la secretaría o la dirección anotan los primeros auxilios ahí mismo.",
+          "En «Psicología» ves las derivaciones abiertas y cuántas atenciones tuvo cada alumno, y cuándo es su próximo seguimiento.",
+          "Lo que escribe psicología es confidencial: ni la dirección lee las notas. Cada vez que alguien abre un expediente queda en la «Bitácora».",
+          "Para pedir que psicología atienda a un alumno, «Derivar a un alumno».",
         ],
       },
       {
@@ -686,6 +708,46 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
   },
   {
+    key: "salud",
+    title: "Enfermería y psicología",
+    intro:
+      "La ficha de salud de cada alumno, las visitas a enfermería (con aviso a la familia) y el expediente confidencial de psicología.",
+    roles: ["enfermeria", "psicologia", "admin", "coordinador", "secretaria"],
+    sections: [
+      FIRST_LOGIN,
+      {
+        title: "La ficha de salud",
+        steps: [
+          "En «Enfermería», busca al alumno por su nombre. Sin buscar, la lista muestra a los que tienen alergias o condiciones anotadas.",
+          "En su ficha ves arriba, en amarillo, lo que hay que tener en cuenta (alergias, condiciones y lo que se anotó al matricular) y los teléfonos de su familia para llamar con un toque.",
+          "En «Ficha de salud» llena el tipo de sangre, alergias, condiciones, medicamentos, a quién llamar en una emergencia y el seguro médico. Toca «Guardar ficha».",
+        ],
+        tip: "Corrigen la ficha la enfermería, la secretaría y la dirección. La familia ve el tipo de sangre, las alergias, las condiciones y los medicamentos.",
+      },
+      {
+        title: "Anotar una visita a enfermería",
+        steps: [
+          "En la ficha del alumno, «Anotar visita a enfermería»: el motivo, qué se hizo, el medicamento (si se dio) y la temperatura.",
+          "Elige cómo terminó: regresó a clase, descansó, se fue a casa, se recomendó ir al médico o fue una emergencia.",
+          "Deja marcado «Avisar a la familia en su teléfono» y toca «Anotar visita». La familia recibe el aviso y ve la visita en CONECTA.",
+          "En «Enfermería» → «Visitas de los últimos 7 días» ves todas las de la semana.",
+        ],
+        tip: "En una emergencia, llama primero a la familia: el aviso del teléfono no reemplaza la llamada.",
+      },
+      {
+        title: "Psicología: derivaciones y expediente",
+        steps: [
+          "Cuando un maestro, la enfermería o la oficina deriva a un alumno, te llega un aviso y sale en «Psicología» → «Derivaciones abiertas» (el número del menú dice cuántas están por atender).",
+          "Toca «Responder», elige «En atención» o «Cerrada» y escribe una respuesta corta para quien derivó, sin detalles confidenciales.",
+          "«Abrir expediente» (o busca al alumno) para escribir una «Nueva nota de atención»: fecha, tipo (entrevista, reunión con la familia, seguimiento, derivación a especialista), lo principal, acuerdos y el próximo seguimiento.",
+          "Solo quien escribió una nota la puede «Corregir». Las notas no se borran: son el registro del centro.",
+        ],
+        tip: "Solo el personal de psicología lee las notas; la dirección ve cuántas atenciones hubo y cuándo. Cada vez que se abre un expediente queda en la bitácora.",
+      },
+      REFERRAL_STEPS,
+    ],
+  },
+  {
     key: "familias",
     title: "Familias",
     intro: "Ves las notas, la asistencia y las tareas de tus hijos el mismo día, desde el teléfono.",
@@ -697,6 +759,14 @@ export const HELP_GUIDES: HelpGuide[] = [
           "El centro te entrega una carta con tu usuario (tu número de identidad o tu correo) y una contraseña temporal.",
           "Al entrar por primera vez eliges tu propia contraseña.",
           "Si la olvidas, pídele una nueva a la secretaría del centro.",
+        ],
+      },
+      {
+        title: "Salud y enfermería",
+        steps: [
+          "En la página de cada hijo, «Salud y enfermería» muestra el tipo de sangre, las alergias, las condiciones y los medicamentos que tiene anotados el centro.",
+          "Cada vez que pasa por enfermería te llega un aviso al teléfono y ahí ves el motivo, qué se le hizo, si se le dio algún medicamento y cómo terminó.",
+          "Si algo cambió (una alergia nueva, otro medicamento), avísale a la enfermería o a la secretaría.",
         ],
       },
       {

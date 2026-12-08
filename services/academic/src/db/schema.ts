@@ -9,6 +9,7 @@ import {
   CONDUCT_CATEGORIES,
   CONDUCT_MEASURES,
   CONDUCT_SEVERITIES,
+  type CounselingKind,
   DAY_OFF_KINDS,
   DEFAULT_PASSING_GRADE,
   type DocContent,
@@ -23,10 +24,12 @@ import {
   type LibraryAudience,
   type LibraryKind,
   type MeetingPlace,
+  type NurseOutcome,
   PLAN_STATUSES,
   type PlanContent,
   type PlanField,
   type QuestionKind,
+  type ReferralStatus,
   type SubjectLanguage,
   type TransferSnapshot,
 } from "@escolar/shared";
@@ -1944,6 +1947,136 @@ export const admissionDocuments = pgTable(
   ],
 );
 
+// ───────────────────────────── Enfermería y psicología ─────────────────────────────
+
+/** Ficha de salud del alumno: lo que la enfermería necesita a mano (una por alumno). */
+export const studentHealth = pgTable(
+  "student_health",
+  {
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    bloodType: text("blood_type"),
+    allergies: text("allergies"),
+    conditions: text("conditions"),
+    medications: text("medications"),
+    emergencyName: text("emergency_name"),
+    emergencyPhone: text("emergency_phone"),
+    insurance: text("insurance"),
+    doctor: text("doctor"),
+    notes: text("notes"),
+    updatedByUserId: uuid("updated_by_user_id").notNull(),
+    updatedByName: text("updated_by_name").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: "student_health_pk", columns: [t.schoolId, t.studentId] }),
+    check(
+      "student_health_blood_type",
+      sql`${t.bloodType} is null or ${t.bloodType} in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')`,
+    ),
+    foreignKey({
+      name: "student_health_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Cada vez que un alumno pasa por enfermería (o primeros auxilios en la oficina). */
+export const nurseVisits = pgTable(
+  "nurse_visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    reason: text("reason").notNull(),
+    care: text("care"),
+    medication: text("medication"),
+    temperature: numeric("temperature", { precision: 3, scale: 1, mode: "number" }),
+    outcome: text("outcome").$type<NurseOutcome>().notNull(),
+    familyNotified: boolean("family_notified").notNull().default(false),
+    byUserId: uuid("by_user_id").notNull(),
+    byName: text("by_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("nurse_visits_school_idx").on(t.schoolId, t.occurredAt),
+    index("nurse_visits_student_idx").on(t.studentId, t.occurredAt),
+    check(
+      "nurse_visits_outcome",
+      sql`${t.outcome} in ('regreso_a_clase', 'descanso', 'enviado_a_casa', 'referido', 'emergencia')`,
+    ),
+    foreignKey({
+      name: "nurse_visits_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Notas de psicología u orientación: confidenciales, solo las lee el personal de psicología. */
+export const counselingNotes = pgTable(
+  "counseling_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    sessionDate: date("session_date", { mode: "string" }).notNull(),
+    kind: text("kind").$type<CounselingKind>().notNull(),
+    summary: text("summary").notNull(),
+    agreements: text("agreements"),
+    followUpOn: date("follow_up_on", { mode: "string" }),
+    byUserId: uuid("by_user_id").notNull(),
+    byName: text("by_name").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("counseling_notes_student_idx").on(t.schoolId, t.studentId, t.sessionDate),
+    check(
+      "counseling_notes_kind",
+      sql`${t.kind} in ('entrevista_alumno', 'reunion_familia', 'seguimiento', 'derivacion_externa', 'otro')`,
+    ),
+    foreignKey({
+      name: "counseling_notes_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Un maestro (u otro del personal) pide que psicología atienda a un alumno. */
+export const counselingReferrals = pgTable(
+  "counseling_referrals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    reason: text("reason").notNull(),
+    byUserId: uuid("by_user_id").notNull(),
+    byName: text("by_name").notNull(),
+    status: text("status").$type<ReferralStatus>().notNull().default("pendiente"),
+    /** Lo que ve quien derivó: corto, sin detalles confidenciales. */
+    response: text("response"),
+    attendedByUserId: uuid("attended_by_user_id"),
+    attendedByName: text("attended_by_name"),
+    attendedAt: timestamp("attended_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("counseling_referrals_status_idx").on(t.schoolId, t.status, t.createdAt),
+    index("counseling_referrals_by_idx").on(t.schoolId, t.byUserId),
+    check("counseling_referrals_status", sql`${t.status} in ('pendiente', 'en_atencion', 'cerrada')`),
+    foreignKey({
+      name: "counseling_referrals_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 export type Activity = typeof activities.$inferSelect;
 export type StudentFollowUp = typeof studentFollowUps.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
@@ -1969,3 +2102,7 @@ export type FiscalRange = typeof fiscalRanges.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type AdmissionApplication = typeof admissionApplications.$inferSelect;
 export type AdmissionDocument = typeof admissionDocuments.$inferSelect;
+export type StudentHealth = typeof studentHealth.$inferSelect;
+export type NurseVisit = typeof nurseVisits.$inferSelect;
+export type CounselingNote = typeof counselingNotes.$inferSelect;
+export type CounselingReferral = typeof counselingReferrals.$inferSelect;

@@ -25,6 +25,7 @@ let admin: string;
 let teacher: { id: string; token: string };
 let secretary: { id: string; token: string };
 let parent: { id: string; token: string };
+let psychologist: { id: string; token: string };
 let otherAdmin: { id: string; token: string };
 const phoneOf = new Map<string, string>();
 
@@ -57,6 +58,7 @@ beforeAll(async () => {
   admin = school.adminToken;
   teacher = await staff("escuela-avisos", admin, "Ana Docente", "docente");
   secretary = await staff("escuela-avisos", admin, "Sara Secretaria", "secretaria");
+  psychologist = await staff("escuela-avisos", admin, "Pedro Orientador", "psicologia");
   const account = (
     await ctx.app.inject({
       method: "POST",
@@ -78,6 +80,7 @@ beforeAll(async () => {
   await phone(teacher, "maestra");
   await phone(secretary, "secretaria");
   await phone(parent, "familia");
+  await phone(psychologist, "psicologia");
   await phone(otherAdmin, "otro-centro");
 });
 afterAll(() => ctx.close());
@@ -106,6 +109,14 @@ describe("avisos de consultas y del centro", () => {
     sent.length = 0;
     expect(await notify(teacher.token, { kind: "consulta_nueva", direction: true })).toBe(204);
     expect(reached()).toEqual(["direccion"]);
+  });
+
+  it("la derivación de un maestro llega a psicología sin saber quiénes son; la familia no puede pedirla", async () => {
+    sent.length = 0;
+    expect(await notify(teacher.token, { kind: "derivacion_nueva", psychology: true })).toBe(204);
+    expect(reached()).toEqual(["psicologia"]);
+    expect(sent[0]?.payload.url).toBe("/panel/psicologia");
+    expect(await notify(parent.token, { kind: "derivacion_nueva", psychology: true })).toBe(403);
   });
 
   it("una familia no puede avisar a otras familias, a la secretaría ni a otro centro", async () => {

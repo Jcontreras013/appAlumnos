@@ -1,0 +1,2 @@
+ALTER TABLE "push_notices" DROP CONSTRAINT "push_notices_kind_check";--> statement-breakpoint
+ALTER TABLE "push_notices" ADD CONSTRAINT "push_notices_kind_check" CHECK ("push_notices"."kind" in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso', 'justificacion_nueva', 'justificacion_revisada', 'resumen_semanal', 'enfermeria_visita', 'derivacion_nueva'));

@@ -251,6 +251,8 @@ export interface PushPayload {
 export const PUSH_ROLES = [
   ...MESSAGING_ROLES,
   "coordinador",
+  "enfermeria",
+  "psicologia",
   "padre",
 ] as const satisfies readonly SchoolRole[];
 
@@ -266,6 +268,8 @@ export const NOTICE_KINDS = [
   "justificacion_nueva",
   "justificacion_revisada",
   "resumen_semanal",
+  "enfermeria_visita",
+  "derivacion_nueva",
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -305,6 +309,16 @@ export const NOTICE_TEXTS: Record<NoticeKind, Omit<PushPayload, "tag">> = {
     body: "Mira cómo les fue esta semana: asistencia, tareas, notas y pagos.",
     url: "/panel/familia",
   },
+  enfermeria_visita: {
+    title: "Visita a enfermería",
+    body: "Tu hijo o hija pasó por enfermería. Mira los detalles en CONECTA.",
+    url: "/panel/familia",
+  },
+  derivacion_nueva: {
+    title: "Derivación a psicología",
+    body: "Un maestro derivó a un alumno. Revísalo en CONECTA.",
+    url: "/panel/psicologia",
+  },
 };
 
 /** Quién puede pedir cada aviso (lo revisa identity). */
@@ -317,13 +331,22 @@ export const NOTICE_SENDERS: Record<NoticeKind, readonly SchoolRole[]> = {
   justificacion_revisada: ["admin", "coordinador", "secretaria", "docente"],
   // Lo manda el propio servicio de identidad cada viernes, nadie lo pide.
   resumen_semanal: [],
+  enfermeria_visita: ["enfermeria", "admin", "coordinador", "secretaria"],
+  derivacion_nueva: ["admin", "coordinador", "secretaria", "docente", "enfermeria"],
 };
 
 /**
  * Preferencias de avisos al teléfono: cada persona elige qué temas le avisan y en qué horario (dentro
  * del horario de atención del centro). Lo que llega fuera de su horario se le avisa al empezar.
  */
-export const NOTICE_TOPICS = ["mensajes", "consultas", "justificaciones", "avisos", "resumen"] as const;
+export const NOTICE_TOPICS = [
+  "mensajes",
+  "consultas",
+  "justificaciones",
+  "avisos",
+  "salud",
+  "resumen",
+] as const;
 export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
 
 export const NOTICE_TOPIC_OF: Record<NoticeKind, NoticeTopic> = {
@@ -334,6 +357,8 @@ export const NOTICE_TOPIC_OF: Record<NoticeKind, NoticeTopic> = {
   justificacion_nueva: "justificaciones",
   justificacion_revisada: "justificaciones",
   resumen_semanal: "resumen",
+  enfermeria_visita: "salud",
+  derivacion_nueva: "salud",
 };
 
 export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: string; family: string }> = {
@@ -357,6 +382,11 @@ export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: st
     staff: "Cuando la dirección publica un aviso.",
     family: "Cuando el centro publica un aviso para ti.",
   },
+  salud: {
+    label: "Enfermería y psicología",
+    staff: "Cuando un maestro deriva a un alumno a psicología.",
+    family: "Cuando tu hijo o hija pasa por enfermería.",
+  },
   resumen: {
     label: "Resumen de la semana",
     staff: "",
@@ -366,8 +396,10 @@ export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: st
 
 /** Los temas que le tocan a cada rol (los demás no se muestran). */
 export function noticeTopicsFor(role: SchoolRole): NoticeTopic[] {
-  if (role === "padre") return ["avisos", "consultas", "justificaciones", "resumen"];
+  if (role === "padre") return ["avisos", "consultas", "justificaciones", "salud", "resumen"];
   if (role === "secretaria") return ["mensajes", "avisos"];
+  if (role === "enfermeria") return ["avisos"];
+  if (role === "psicologia") return ["salud", "avisos"];
   return ["mensajes", "consultas", "justificaciones", "avisos"];
 }
 
@@ -430,6 +462,8 @@ export const noticeRequestSchema = z
     userIds: z.array(z.uuid()).max(MAX_NOTICE_TARGETS).default([]),
     /** Además (o en vez), a la dirección y la coordinación del centro. */
     direction: z.boolean().default(false),
+    /** Además (o en vez), al personal de psicología y orientación del centro. */
+    psychology: z.boolean().default(false),
   })
-  .refine((v) => v.userIds.length > 0 || v.direction, { error: "¿A quién se avisa?" });
+  .refine((v) => v.userIds.length > 0 || v.direction || v.psychology, { error: "¿A quién se avisa?" });
 export type NoticeRequest = z.input<typeof noticeRequestSchema>;

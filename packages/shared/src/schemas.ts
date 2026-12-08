@@ -225,10 +225,17 @@ export const accountUpdateSchema = z
 export type AccountUpdate = z.infer<typeof accountUpdateSchema>;
 
 /**
- * Cargos del personal que se asignan en un centro público. Las familias se manejan aparte (desde la
- * ficha del alumno) y "finanzas" queda reservado para colegios privados.
+ * Cargos del personal que se asignan en un centro. Las familias se manejan aparte (desde la ficha del
+ * alumno) y "finanzas" queda reservado para colegios privados.
  */
-export const STAFF_ROLES = ["admin", "coordinador", "secretaria", "docente"] as const;
+export const STAFF_ROLES = [
+  "admin",
+  "coordinador",
+  "secretaria",
+  "docente",
+  "enfermeria",
+  "psicologia",
+] as const;
 
 /** Cualquier acceso de personal (incluido "finanzas") se puede cambiar a uno de STAFF_ROLES. */
 const ANY_STAFF_ROLE = SCHOOL_ROLES.filter((r) => r !== "padre" && r !== "estudiante") as Exclude<

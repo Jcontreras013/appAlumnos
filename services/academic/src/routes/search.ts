@@ -1,6 +1,6 @@
 import { parseOrThrow, requireRole, tenantOf } from "@escolar/service-kit";
 import { type GlobalSearchDto, searchWords } from "@escolar/shared";
-import { and, asc, desc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -13,18 +13,10 @@ import {
   students,
 } from "../db/schema";
 import type { AcademicDeps } from "../deps";
-import { findCurrentYear, sectionLabel } from "../lib/queries";
+import { allWords, findCurrentYear, sectionLabel } from "../lib/queries";
 import { teacherSectionIds } from "../lib/teacher-enrollment";
 
 const query = z.object({ q: z.string().trim().max(80).default("") });
-
-/** Sin tildes y en minúsculas, igual que `searchText` de shared (sin pedir la extensión unaccent). */
-const fold = (value: SQL) =>
-  sql`translate(lower(${value}), 'áàäâéèëêíìïîóòöôúùüûñç', 'aaaaeeeeiiiioooouuuunc')`;
-
-/** Todas las palabras aparecen en el texto (en cualquier orden). */
-const allWords = (value: SQL, words: string[]) =>
-  and(...words.map((w) => sql`${fold(value)} like ${`%${w}%`}`));
 
 const LIMIT = 8;
 

@@ -281,6 +281,13 @@
       "when": 1796765566745,
       "tag": "0039_admisiones_en_linea",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796766566922,
+      "tag": "0040_enfermeria_y_psicologia",
+      "breakpoints": true
     }
   ]
 }

@@ -30,6 +30,7 @@ import { exportRoutes } from "./routes/exports";
 import { familyRoutes } from "./routes/family";
 import { finalRoutes } from "./routes/finals";
 import { followUpRoutes } from "./routes/followups";
+import { healthRoutes } from "./routes/health";
 import { importRoutes } from "./routes/import";
 import { inquiryRoutes } from "./routes/inquiries";
 import { invoicingRoutes } from "./routes/invoicing";
@@ -112,6 +113,7 @@ export async function buildApp(options: BuildAppOptions) {
     await teacherTodayRoutes(scope, deps);
     await exportRoutes(scope, deps);
     await followUpRoutes(scope, deps);
+    await healthRoutes(scope, deps);
     await announcementRoutes(scope, deps);
     await inquiryRoutes(scope, deps);
     await auditLogRoutes(scope, deps);
