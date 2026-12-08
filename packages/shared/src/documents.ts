@@ -122,8 +122,9 @@ export const DOCUMENT_TEMPLATE_INFO: Record<DocumentTemplate, { label: string; d
   oficio: { label: "Oficio o carta", description: "Carta formal a una autoridad o institución." },
   constancia: { label: "Constancia", description: "Hace constar un hecho, con lugar, fecha y firma." },
   finiquito: {
-    label: "Finiquito",
-    description: "Liquidación al terminar la relación laboral de un empleado: conceptos, montos y firmas.",
+    label: "Finiquito de graduación",
+    description:
+      "Constancia de que el alumno canceló todo y queda apto para graduarse, con campos en blanco.",
   },
   listado: { label: "Listado", description: "Tabla numerada para listas de alumnos, entregas o firmas." },
 };
@@ -305,44 +306,24 @@ export function documentTemplate(
       };
     case "finiquito":
       return {
-        title: "Finiquito",
+        title: "Finiquito de graduación",
         content: doc([
-          heading(1, "FINIQUITO DE PRESTACIONES LABORALES", "center"),
-          para([text("Centro educativo: ", ["bold"]), school]),
-          para([text("Fecha de liquidación: ", ["bold"]), date]),
+          heading(1, "FINIQUITO DE GRADUACIÓN", "center"),
           para(),
           para(
             [
-              `Yo, ________________, con número de identidad ________________, declaro que di por terminada mi relación laboral con ${school} en el cargo de ________________, desempeñado desde el ____ de ________ de ______ hasta el ____ de ________ de ______, con un salario mensual de L. ________.`,
+              `La Dirección del centro educativo ${school} hace constar que ________________________________, con número de identidad ________________, cursó el ________________ en el año lectivo ________, y ha cancelado en su totalidad sus obligaciones económicas con el centro. Queda apto(a) para graduarse.`,
             ],
             "justify",
           ),
           para(
-            ["Recibo a mi entera satisfacción las siguientes cantidades, en concepto de liquidación final:"],
-            "justify",
-          ),
-          docTable(
-            ["Concepto", "Monto (L.)"],
             [
-              ["Salario proporcional pendiente", ""],
-              ["Vacaciones proporcionales no gozadas", ""],
-              ["Décimo tercer mes (proporcional)", ""],
-              ["Décimo cuarto mes (proporcional)", ""],
-              ["Preaviso", ""],
-              ["Auxilio de cesantía", ""],
-              ["Otros conceptos", ""],
-              ["Total a recibir", ""],
-            ],
-          ),
-          para(),
-          para(
-            [
-              "Con mi firma declaro que he recibido en este acto la totalidad de las cantidades indicadas y que no tengo reclamos laborales pendientes contra el centro educativo.",
+              `Y para los fines que a la persona interesada convengan, se extiende la presente a los ${day} días del mes de ${MONTH_NAMES[month - 1]} de ${year}.`,
             ],
             "justify",
           ),
-          ...signature("", "Empleado(a)"),
-          ...signature(ctx.authorName, `Dirección de ${school}`),
+          ...signature(ctx.authorName, "Director(a)"),
+          ...signature("", "Secretario(a)"),
         ]),
       };
     case "listado":
