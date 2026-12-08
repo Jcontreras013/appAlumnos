@@ -15,6 +15,7 @@ import {
   type AnnouncementDto,
   type AnnouncementFileDto,
   addDays,
+  announcementAnswerSchema,
   announcementInputSchema,
   CLASS_FILE_MAX_BYTES,
   isIsoDate,
@@ -53,7 +54,12 @@ const DEFAULT_DAYS = 30;
  * matriculados este año (en la sección del aviso, o en todo el centro). Una cuenta con varios hijos
  * aparece una vez, con todos sus hijos.
  */
-async function familiesOf(db: DbOrTx, schoolId: string, sectionId: string | null) {
+async function familiesOf(
+  db: DbOrTx,
+  schoolId: string,
+  sectionId: string | null,
+  studentId: string | null = null,
+) {
   const year = await findCurrentYear(db, schoolId);
   if (!year) return new Map<string, { name: string; students: string[] }>();
   const rows = await db
@@ -73,6 +79,7 @@ async function familiesOf(db: DbOrTx, schoolId: string, sectionId: string | null
         eq(enrollments.schoolYearId, year.id),
         eq(enrollments.status, "activa"),
         sectionId ? eq(enrollments.sectionId, sectionId) : undefined,
+        studentId ? eq(enrollments.studentId, studentId) : undefined,
         isNotNull(guardians.userId),
       ),
     );
@@ -90,7 +97,8 @@ async function familiesOf(db: DbOrTx, schoolId: string, sectionId: string | null
 /**
  * Avisos del centro: reuniones, suspensión de clases, entrega de boletas… La dirección, coordinación
  * y secretaría los publican para el personal o las familias; el maestro, para las familias de una de
- * sus secciones. Un aviso puede pedir que cada familia confirme con «Enterado».
+ * sus secciones o de uno de sus alumnos (un aviso personal o una cita). Un aviso puede pedir que cada
+ * familia responda: «Enterado», autorizo / no autorizo, o asistiré / no podré.
  */
 export async function announcementRoutes(app: FastifyInstance, { db, today, identity, files }: AcademicDeps) {
   const office = ["admin", "coordinador", "secretaria"] as const;
@@ -116,41 +124,58 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
     viewer: "personal" | "familia",
   ) {
     const rows = await db
-      .select({ a: announcements, sectionName: sections.name, gradeName: grades.name })
+      .select({
+        a: announcements,
+        sectionName: sections.name,
+        gradeName: grades.name,
+        studentFirst: students.firstNames,
+        studentLast: students.lastNames,
+      })
       .from(announcements)
       .leftJoin(sections, eq(sections.id, announcements.sectionId))
       .leftJoin(grades, eq(grades.id, sections.gradeId))
+      .leftJoin(students, eq(students.id, announcements.studentId))
       .where(and(eq(announcements.schoolId, schoolId), where))
       .orderBy(desc(announcements.createdAt))
       .limit(100);
     const withAck = rows.filter((r) => r.a.requiresAck).map((r) => r.a.id);
     const me = request.auth.userId;
-    // Familia: cuáles ya confirmó. Personal: cuántas familias confirmaron cada uno.
-    const myAcks = new Set<string>();
-    const ackCounts = new Map<string, number>();
+    // Familia: cuáles ya respondió y qué. Personal: cuántas familias respondieron cada uno (y sí o no).
+    const myAcks = new Map<string, boolean | null>();
+    const ackCounts = new Map<string, { acked: number; yes: number; no: number }>();
     if (withAck.length && viewer === "familia") {
       const mine = await db
-        .select({ id: announcementAcks.announcementId })
+        .select({ id: announcementAcks.announcementId, answer: announcementAcks.answer })
         .from(announcementAcks)
         .where(and(inArray(announcementAcks.announcementId, withAck), eq(announcementAcks.userId, me)));
-      for (const m of mine) myAcks.add(m.id);
+      for (const m of mine) myAcks.set(m.id, m.answer);
     }
     const expected = new Map<string, Set<string>>();
     if (withAck.length && viewer === "personal") {
       const acks = await db
-        .select({ id: announcementAcks.announcementId, userId: announcementAcks.userId })
+        .select({
+          id: announcementAcks.announcementId,
+          userId: announcementAcks.userId,
+          answer: announcementAcks.answer,
+        })
         .from(announcementAcks)
         .where(inArray(announcementAcks.announcementId, withAck));
-      const bySection = new Map<string | null, Set<string>>();
+      const byScope = new Map<string, Set<string>>();
       for (const { a } of rows) {
         if (!a.requiresAck || !canSeeAcks(request, a)) continue;
-        if (!bySection.has(a.sectionId)) {
-          bySection.set(a.sectionId, new Set((await familiesOf(db, schoolId, a.sectionId)).keys()));
+        const scope = `${a.sectionId ?? ""}|${a.studentId ?? ""}`;
+        if (!byScope.has(scope)) {
+          byScope.set(scope, new Set((await familiesOf(db, schoolId, a.sectionId, a.studentId)).keys()));
         }
-        expected.set(a.id, bySection.get(a.sectionId) ?? new Set());
+        expected.set(a.id, byScope.get(scope) ?? new Set());
       }
       for (const ack of acks) {
-        if (expected.get(ack.id)?.has(ack.userId)) ackCounts.set(ack.id, (ackCounts.get(ack.id) ?? 0) + 1);
+        if (!expected.get(ack.id)?.has(ack.userId)) continue;
+        const c = ackCounts.get(ack.id) ?? { acked: 0, yes: 0, no: 0 };
+        c.acked++;
+        if (ack.answer === true) c.yes++;
+        if (ack.answer === false) c.no++;
+        ackCounts.set(ack.id, c);
       }
     }
     const filesOf = new Map<string, AnnouncementFileDto[]>();
@@ -171,12 +196,17 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
         filesOf.set(f.announcementId, list);
       }
     }
-    return rows.map(({ a, sectionName, gradeName }) =>
+    return rows.map(({ a, sectionName, gradeName, studentFirst, studentLast }) =>
       toDto(request, a, sectionName, gradeName, {
         files: filesOf.get(a.id) ?? [],
+        studentName: studentFirst ? `${studentFirst} ${studentLast}` : null,
         acked: viewer === "familia" && a.requiresAck ? myAcks.has(a.id) : null,
+        answer: viewer === "familia" ? (myAcks.get(a.id) ?? null) : null,
         ackStats: expected.has(a.id)
-          ? { acked: ackCounts.get(a.id) ?? 0, expected: expected.get(a.id)?.size ?? 0 }
+          ? {
+              expected: expected.get(a.id)?.size ?? 0,
+              ...(ackCounts.get(a.id) ?? { acked: 0, yes: 0, no: 0 }),
+            }
           : null,
       }),
     );
@@ -191,7 +221,7 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
     a: Announcement,
     sectionName: string | null,
     gradeName: string | null,
-    extra: Pick<AnnouncementDto, "acked" | "ackStats" | "files">,
+    extra: Pick<AnnouncementDto, "acked" | "answer" | "ackStats" | "files" | "studentName">,
   ): AnnouncementDto => ({
     id: a.id,
     title: a.title,
@@ -204,6 +234,7 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
     expiresOn: a.expiresOn,
     canDelete: canManage(request, a),
     requiresAck: a.requiresAck,
+    responseKind: a.responseKind,
     ...extra,
   });
 
@@ -230,11 +261,11 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
     );
   });
 
-  /** Secciones de este año de la familia (las de sus hijos). */
-  async function familySections(schoolId: string, userId: string) {
+  /** Los hijos de la familia y sus secciones de este año. */
+  async function familyScope(schoolId: string, userId: string) {
     const kids = await childrenOf(db, schoolId, userId);
     const year = await findCurrentYear(db, schoolId);
-    if (!kids.length || !year) return [];
+    if (!kids.length || !year) return { kids, sectionIds: [] as string[] };
     const rows = await db
       .select({ sectionId: enrollments.sectionId })
       .from(enrollments)
@@ -246,27 +277,32 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
           inArray(enrollments.studentId, kids),
         ),
       );
-    return rows.map((e) => e.sectionId);
+    return { kids, sectionIds: rows.map((e) => e.sectionId) };
   }
 
-  const visibleToFamily = (sectionIds: string[]) =>
+  const visibleToFamily = ({ kids, sectionIds }: { kids: string[]; sectionIds: string[] }) =>
     and(
       gte(announcements.expiresOn, today()),
       inArray(announcements.audience, ["todos", "familias"]),
       sectionIds.length
         ? or(isNull(announcements.sectionId), inArray(announcements.sectionId, sectionIds))
         : isNull(announcements.sectionId),
+      // Los avisos para un solo alumno, solo a su familia.
+      kids.length
+        ? or(isNull(announcements.studentId), inArray(announcements.studentId, kids))
+        : isNull(announcements.studentId),
     );
 
   /** Lo mismo que muestran las listas: si quien pide puede ver este aviso. */
   async function canSeeAnnouncement(request: FastifyRequest, a: Announcement) {
     const now = today();
     if (request.auth.role === "padre") {
-      const sectionIds = await familySections(a.schoolId, request.auth.userId);
+      const { kids, sectionIds } = await familyScope(a.schoolId, request.auth.userId);
       return (
         a.expiresOn >= now &&
         a.audience !== "personal" &&
-        (a.sectionId === null || sectionIds.includes(a.sectionId))
+        (a.sectionId === null || sectionIds.includes(a.sectionId)) &&
+        (a.studentId === null || kids.includes(a.studentId))
       );
     }
     if (isOffice(request) || a.authorUserId === request.auth.userId) return true;
@@ -276,27 +312,43 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
   /** Familias: los vigentes para familias, del centro o de la sección de alguno de sus hijos. */
   app.get("/family/announcements", family, async (request): Promise<AnnouncementDto[]> => {
     const schoolId = tenantOf(request);
-    const sectionIds = await familySections(schoolId, request.auth.userId);
-    return list(schoolId, visibleToFamily(sectionIds), request, "familia");
+    const scope = await familyScope(schoolId, request.auth.userId);
+    return list(schoolId, visibleToFamily(scope), request, "familia");
   });
 
-  /** «Enterado»: la familia confirma que leyó el aviso. Tocarlo dos veces no hace nada. */
+  /**
+   * La familia responde: «Enterado» (tocarlo dos veces no hace nada) o, en una autorización o
+   * asistencia, sí o no con una nota. Mientras el aviso esté vigente puede cambiar su respuesta.
+   */
   app.post("/family/announcements/:id/ack", family, async (request, reply) => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
-    const sectionIds = await familySections(schoolId, request.auth.userId);
+    const input = parseOrThrow(announcementAnswerSchema, request.body ?? {});
+    const scope = await familyScope(schoolId, request.auth.userId);
     const [row] = await db
-      .select({ id: announcements.id, requiresAck: announcements.requiresAck })
+      .select({
+        id: announcements.id,
+        requiresAck: announcements.requiresAck,
+        responseKind: announcements.responseKind,
+      })
       .from(announcements)
-      .where(
-        and(eq(announcements.schoolId, schoolId), eq(announcements.id, id), visibleToFamily(sectionIds)),
-      );
+      .where(and(eq(announcements.schoolId, schoolId), eq(announcements.id, id), visibleToFamily(scope)));
     if (!row) throw notFound("Aviso no encontrado");
     if (!row.requiresAck) throw badRequest("Este aviso no pide confirmación");
+    const values = { schoolId, announcementId: id, userId: request.auth.userId };
+    if (row.responseKind === "enterado") {
+      await db.insert(announcementAcks).values(values).onConflictDoNothing();
+      return reply.status(204).send();
+    }
+    if (input.answer === undefined) throw badRequest("Elige tu respuesta");
+    const answer = { answer: input.answer, note: input.note ?? null, ackedAt: new Date() };
     await db
       .insert(announcementAcks)
-      .values({ schoolId, announcementId: id, userId: request.auth.userId })
-      .onConflictDoNothing();
+      .values({ ...values, ...answer })
+      .onConflictDoUpdate({
+        target: [announcementAcks.announcementId, announcementAcks.userId],
+        set: answer,
+      });
     return reply.status(204).send();
   });
 
@@ -309,14 +361,14 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
       .from(announcements)
       .where(and(eq(announcements.schoolId, schoolId), eq(announcements.id, id)));
     if (!row || !canSeeAcks(request, row)) throw notFound("Aviso no encontrado");
-    const families = await familiesOf(db, schoolId, row.sectionId);
+    const families = await familiesOf(db, schoolId, row.sectionId, row.studentId);
     const acks = await db.select().from(announcementAcks).where(eq(announcementAcks.announcementId, id));
-    const ackedAt = new Map(acks.map((a) => [a.userId, a.ackedAt]));
+    const ackOf = new Map(acks.map((a) => [a.userId, a]));
     const byName = <T extends { name: string }>(a: T, b: T) => a.name.localeCompare(b.name, "es");
     const result: AnnouncementAcksDto = { acked: [], pending: [] };
     for (const [userId, f] of families) {
-      const at = ackedAt.get(userId);
-      if (at) result.acked.push({ ...f, at: at.toISOString() });
+      const ack = ackOf.get(userId);
+      if (ack) result.acked.push({ ...f, at: ack.ackedAt.toISOString(), answer: ack.answer, note: ack.note });
       else result.pending.push(f);
     }
     result.acked.sort(byName);
@@ -333,8 +385,28 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
         fields: [{ path: "expiresOn", message: "Debe ser hoy o después" }],
       });
     }
+    // Aviso para la familia de un alumno: va a su sección de este año y solo a las familias.
+    if (input.studentId) {
+      const year = await findCurrentYear(db, schoolId);
+      const [enrolled] = year
+        ? await db
+            .select({ sectionId: enrollments.sectionId })
+            .from(enrollments)
+            .where(
+              and(
+                eq(enrollments.schoolId, schoolId),
+                eq(enrollments.schoolYearId, year.id),
+                eq(enrollments.studentId, input.studentId),
+                eq(enrollments.status, "activa"),
+              ),
+            )
+        : [];
+      if (!enrolled) throw notFound("El alumno no tiene matrícula vigente");
+      input.sectionId = enrolled.sectionId;
+      input.audience = "familias";
+    }
     if (!isOffice(request)) {
-      // El maestro escribe a las familias de una de sus secciones.
+      // El maestro escribe a las familias de una de sus secciones (o de uno de sus alumnos).
       if (input.audience !== "familias") throw forbidden("Los maestros publican avisos para las familias");
       if (!input.sectionId) {
         throw badRequest("Elige la sección", {
@@ -368,6 +440,8 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
           sectionId: input.sectionId ?? null,
           expiresOn,
           requiresAck: input.requiresAck,
+          responseKind: input.requiresAck ? input.responseKind : "enterado",
+          studentId: input.studentId ?? null,
           authorUserId: request.auth.userId,
           authorName: request.auth.name,
         })
@@ -377,13 +451,19 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
         action: "announcement.published",
         entityType: "announcement",
         entityId: row.id,
-        data: { title: row.title, audience: row.audience, requiresAck: row.requiresAck },
+        data: {
+          title: row.title,
+          audience: row.audience,
+          requiresAck: row.requiresAck,
+          responseKind: row.responseKind,
+          studentId: row.studentId,
+        },
       });
       return row;
     });
     // A las familias les llega un aviso al teléfono (identity respeta el horario de atención).
     if (created.audience !== "personal") {
-      const families = [...(await familiesOf(db, schoolId, created.sectionId)).keys()];
+      const families = [...(await familiesOf(db, schoolId, created.sectionId, created.studentId)).keys()];
       if (families.length > 0) {
         void identity
           .notify(bearerOf(request), { kind: "aviso", userIds: families.slice(0, MAX_NOTICE_TARGETS) })
@@ -530,7 +610,7 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
   /** Familia: avisos que piden «Enterado» y todavía no confirmó (para el número del menú). */
   app.get("/family/announcements/pending", family, async (request): Promise<{ count: number }> => {
     const schoolId = tenantOf(request);
-    const sectionIds = await familySections(schoolId, request.auth.userId);
+    const scope = await familyScope(schoolId, request.auth.userId);
     const [row] = await db
       .select({ n: count() })
       .from(announcements)
@@ -546,7 +626,7 @@ export async function announcementRoutes(app: FastifyInstance, { db, today, iden
           eq(announcements.schoolId, schoolId),
           eq(announcements.requiresAck, true),
           isNull(announcementAcks.userId),
-          visibleToFamily(sectionIds),
+          visibleToFamily(scope),
         ),
       );
     return { count: row?.n ?? 0 };

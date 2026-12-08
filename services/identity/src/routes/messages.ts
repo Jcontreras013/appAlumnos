@@ -25,7 +25,9 @@ import {
   type MessageDto,
   messageInputSchema,
   NOTICE_SENDERS,
+  type NotificationPreferencesDto,
   noticeRequestSchema,
+  notificationPreferencesSchema,
   PUSH_ROLES,
   type PushKeyDto,
   pushDeviceSchema,
@@ -36,6 +38,7 @@ import {
   startConversationSchema,
   type UnreadMessagesDto,
   withinNotifyHours,
+  withinPersonalHours,
 } from "@escolar/shared";
 import { and, count, desc, eq, inArray, isNotNull, lt, ne, notInArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -48,6 +51,7 @@ import {
   type MessageAttachment,
   messageAttachments,
   messages,
+  notificationPreferences,
   pushDevices,
   pushSubscriptions,
   schools,
@@ -57,6 +61,7 @@ import type { IdentityDeps } from "../deps";
 import { checkedUpload, contentDisposition, parseRange } from "../lib/attachments";
 import { messagePayload, messagingStaff, pairKeyOf, pushToUsers } from "../lib/messages";
 import { requestNotices } from "../lib/notices";
+import { preferencesOf, prefsFor } from "../lib/preferences";
 
 const idParams = z.object({ id: z.uuid() });
 const conversationQuery = z.object({
@@ -332,7 +337,15 @@ export async function messageRoutes(
       .select({ weekendNotices: schools.weekendNotices })
       .from(schools)
       .where(eq(schools.id, c.schoolId));
-    const notifyNow = canNotify && withinNotifyHours(now(), { weekends: school?.weekendNotices ?? false });
+    // Según el horario del centro y lo que eligió quien recibe: con los mensajes apagados se da por
+    // avisado (no suena después); fuera de su horario, se le avisa cuando empiece.
+    const recipient = prefsFor(await preferencesOf(db, [c.otherUserId]), c.otherUserId);
+    const muted = recipient.muted.includes("mensajes");
+    const markNotified =
+      canNotify &&
+      withinNotifyHours(now(), { weekends: school?.weekendNotices ?? false }) &&
+      (muted || withinPersonalHours(now(), recipient));
+    const notifyNow = markNotified && !muted;
     const { message, saved } = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(messages)
@@ -363,7 +376,7 @@ export async function messageRoutes(
             eq(conversationMembers.userId, c.me),
           ),
         );
-      if (notifyNow) {
+      if (markNotified) {
         await tx
           .update(conversationMembers)
           .set({ notifiedAt: row.createdAt })
@@ -524,6 +537,27 @@ export async function messageRoutes(
       now(),
     );
     return reply.status(204).send();
+  });
+
+  /** Qué avisos quiere recibir en el teléfono y en qué horario. */
+  app.get(
+    "/notifications/preferences",
+    pushGuard,
+    async (request): Promise<NotificationPreferencesDto> =>
+      prefsFor(await preferencesOf(db, [request.auth.userId]), request.auth.userId),
+  );
+
+  app.put("/notifications/preferences", pushGuard, async (request): Promise<NotificationPreferencesDto> => {
+    const input = parseOrThrow(notificationPreferencesSchema, request.body);
+    const muted = [...new Set(input.muted)];
+    await db
+      .insert(notificationPreferences)
+      .values({ userId: request.auth.userId, muted, fromHour: input.fromHour, toHour: input.toHour })
+      .onConflictDoUpdate({
+        target: notificationPreferences.userId,
+        set: { muted, fromHour: input.fromHour, toHour: input.toHour, updatedAt: new Date() },
+      });
+    return { muted, fromHour: input.fromHour, toHour: input.toHour };
   });
 
   app.get(

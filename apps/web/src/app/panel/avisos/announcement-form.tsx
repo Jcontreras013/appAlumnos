@@ -1,24 +1,45 @@
 "use client";
 
-import { ANNOUNCEMENT_AUDIENCE_LABELS, ANNOUNCEMENT_AUDIENCES } from "@escolar/shared";
+import {
+  ANNOUNCEMENT_AUDIENCE_LABELS,
+  ANNOUNCEMENT_AUDIENCES,
+  ANNOUNCEMENT_RESPONSE_LABELS,
+  ANNOUNCEMENT_RESPONSES,
+  type AnnouncementResponse,
+} from "@escolar/shared";
+import Link from "next/link";
 import { useActionState } from "react";
 import { Field, FormAlert, SelectField, SubmitButton, TextAreaField } from "@/components/form-controls";
 import { initialFormState } from "@/lib/form-state";
 import { publishAnnouncementAction } from "./actions";
 
+/** Aviso para la familia de un alumno (desde «Avisar a la familia» o «Pedir cita»). */
+export interface AnnouncementPreset {
+  studentId: string;
+  studentName: string;
+  title?: string;
+  body?: string;
+  response?: AnnouncementResponse;
+}
+
 /**
  * Nuevo aviso. La oficina elige para quién; el maestro solo escribe a las familias de una de sus
- * secciones. Cualquiera puede pedir que las familias confirmen «Enterado».
+ * secciones o de uno de sus alumnos. Cualquiera puede pedir que las familias respondan: «Enterado»,
+ * autorizo / no autorizo, o si asisten.
  */
 export function AnnouncementForm({
   sections,
   teacher = false,
+  preset,
 }: {
   sections: Array<{ value: string; label: string }>;
   teacher?: boolean;
+  preset?: AnnouncementPreset;
 }) {
   const [state, action] = useActionState(publishAnnouncementAction, initialFormState);
   const v = state.ok ? undefined : state.values;
+  // Después de enviar el aviso de una sola familia, el formulario vuelve a ser el general.
+  const forStudent = preset && !state.ok ? preset : undefined;
   return (
     <form action={action} className="space-y-3" noValidate key={state.ok ? state.message : "aviso"}>
       <FormAlert state={state} />
@@ -27,6 +48,7 @@ export function AnnouncementForm({
         label="Título"
         required
         placeholder={teacher ? "Traer materiales el lunes" : "Reunión de padres"}
+        defaultValue={v?.title ?? forStudent?.title}
         state={state}
       />
       <TextAreaField
@@ -34,10 +56,19 @@ export function AnnouncementForm({
         label="Aviso"
         rows={5}
         placeholder="Qué, cuándo y dónde."
-        defaultValue={v?.body}
+        defaultValue={v?.body ?? forStudent?.body}
         state={state}
       />
-      {teacher ? (
+      {forStudent ? (
+        <div className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
+          <input type="hidden" name="studentId" value={forStudent.studentId} />
+          <input type="hidden" name="audience" value="familias" />
+          Solo para la familia de <strong>{forStudent.studentName}</strong>.{" "}
+          <Link href="/panel/avisos" className="font-semibold text-brand-700 hover:underline">
+            Escribir a todos
+          </Link>
+        </div>
+      ) : teacher ? (
         <>
           <input type="hidden" name="audience" value="familias" />
           <SelectField
@@ -72,18 +103,20 @@ export function AnnouncementForm({
         </>
       )}
       <Field name="expiresOn" label="Se muestra hasta" type="date" hint="Vacío: 30 días." state={state} />
-      <label className="flex items-start gap-2 text-sm text-slate-700">
-        <input
-          type="checkbox"
-          name="requiresAck"
-          defaultChecked={v?.requiresAck === "on"}
-          className="mt-0.5 size-4 rounded border-slate-300"
-        />
-        <span>
-          Pedir que las familias confirmen «Enterado»
-          <span className="block text-xs text-slate-500">Verás quién lo confirmó y a quién le falta.</span>
-        </span>
-      </label>
+      <SelectField
+        name="response"
+        label="Respuesta de las familias"
+        options={ANNOUNCEMENT_RESPONSES.map((r) => ({
+          value: r,
+          label: ANNOUNCEMENT_RESPONSE_LABELS[r].option,
+        }))}
+        placeholder="No pedir respuesta"
+        defaultValue={v?.response ?? forStudent?.response}
+        state={state}
+      />
+      <p className="-mt-2 text-xs text-slate-500">
+        Verás cuántas respondieron, qué dijeron y a quién le falta. Solo para avisos a las familias.
+      </p>
       {state.fields?.requiresAck && <p className="text-xs text-red-600">{state.fields.requiresAck}</p>}
       <SubmitButton pendingText="Publicando…">Publicar aviso</SubmitButton>
     </form>

@@ -7,7 +7,7 @@ export function MaterialView({ material }: { material: ClassMaterialDto }) {
   if (material.kind === "video" && material.youtubeId) {
     return (
       <figure className="max-w-2xl space-y-1">
-        <div className="aspect-video w-full overflow-hidden rounded-lg bg-slate-900">
+        <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
           <iframe
             src={`https://www.youtube-nocookie.com/embed/${material.youtubeId}`}
             title={material.title}

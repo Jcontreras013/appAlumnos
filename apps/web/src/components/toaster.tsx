@@ -65,7 +65,7 @@ export function Toaster() {
             t.kind === "error"
               ? "bg-red-600 text-white ring-red-700/20"
               : t.kind === "info"
-                ? "bg-slate-900 text-white ring-black/10"
+                ? "bg-slate-900 text-slate-50 ring-black/10"
                 : "bg-brand-700 text-white ring-black/10"
           }`}
         >
@@ -76,7 +76,7 @@ export function Toaster() {
           <button
             type="button"
             onClick={() => close(t.id)}
-            className="-my-1 -mr-2 rounded-md px-2 py-1 text-white/70 hover:bg-white/10 hover:text-white"
+            className="-my-1 -mr-2 rounded-md px-2 py-1 text-slate-50/70 hover:bg-slate-50/10 hover:text-slate-50"
             aria-label="Cerrar aviso"
           >
             ✕

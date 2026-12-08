@@ -28,6 +28,7 @@ const PATHS = {
   layers: "M12 3 3 8l9 5 9-5-9-5zM3 13l9 5 9-5",
   download: "M12 3v12M7 10l5 5 5-5M4 21h16",
   flag: "M5 21V4M5 4h11l-2 4 2 4H5",
+  comment: "M6 3h8l5 5v13H6V3zM14 3v5h5M9 13h7M9 17h4M16 15l1.5 1.5L20 14",
   list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
   building: "M4 21V7l8-4 8 4v14M9 21v-5h6v5M8 10h.01M12 10h.01M16 10h.01M8 13.5h.01M16 13.5h.01",
   help: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.7M12 17h.01",
@@ -55,6 +56,14 @@ const PATHS = {
   heart: "M12 20s-7.5-4.6-9.2-9.4A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 9.2 4.2C19.5 15.4 12 20 12 20z",
   tools: "M14.5 6.5a4 4 0 0 0 5 5L21 13l-8 8-8-8 1.5-1.5a4 4 0 0 0 5-5L13 5zM4 20l4-4",
   leaf: "M5 20c0-9 6-15 15-15 0 9-6 15-15 15zM5 20 13 12",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  moon: "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z",
+  bell: "M6 16v-5a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0",
+  volume: "M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12",
+  sparkle:
+    "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z",
+  stop: "M7 7h10v10H7z",
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -91,6 +100,8 @@ const BY_HREF: Array<[string, IconName]> = [
   ["/panel/planificacion", "planner"],
   ["/panel/horario", "clock"],
   ["/panel/conducta", "shield"],
+  ["/panel/justificaciones", "leave"],
+  ["/panel/observaciones", "comment"],
   ["/panel/alumnos", "users"],
   ["/panel/traslados", "transfer"],
   ["/panel/seguimiento", "chart"],

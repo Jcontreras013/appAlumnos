@@ -1,4 +1,4 @@
-import { type NoticeKind, ROLES, SCHOOL_SECTORS } from "@escolar/shared";
+import { type NoticeKind, type NoticeTopic, ROLES, SCHOOL_SECTORS } from "@escolar/shared";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -382,7 +382,30 @@ export const pushNotices = pgTable(
     // Los mismos valores que NOTICE_KINDS.
     check(
       "push_notices_kind_check",
-      sql`${t.kind} in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso')`,
+      sql`${t.kind} in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso', 'justificacion_nueva', 'justificacion_revisada', 'resumen_semanal')`,
+    ),
+  ],
+);
+
+/**
+ * Qué avisos al teléfono quiere cada persona y en qué horario. Sin fila: todos, en el horario de
+ * atención del centro.
+ */
+export const notificationPreferences = pgTable(
+  "notification_preferences",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    muted: text("muted").array().$type<NoticeTopic[]>().notNull().default(sql`'{}'::text[]`),
+    fromHour: integer("from_hour").notNull().default(6),
+    toHour: integer("to_hour").notNull().default(19),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "notification_preferences_hours",
+      sql`${t.fromHour} >= 0 and ${t.toHour} <= 24 and ${t.toHour} > ${t.fromHour}`,
     ),
   ],
 );

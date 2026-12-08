@@ -3,6 +3,7 @@ import type {
   AssignmentDto,
   FamilyChildDto,
   FamilyChildSummaryDto,
+  FamilyWeekDto,
   GradingPeriodDto,
   PlanDetailDto,
   PortalAccessDto,
@@ -193,6 +194,25 @@ describe("acceso al portal", () => {
           homework: "Página 45, ejercicios 1 al 10",
         },
       ]);
+    });
+
+    it("el resumen de la semana: notas de esta semana, tareas y pagos", async () => {
+      const res = await ctx.call<FamilyWeekDto[]>(mom, "GET", "/family/weekly-summary");
+      expect(res.status).toBe(200);
+      const week = res.body.find((w) => w.studentId === luis.id);
+      expect(week).toMatchObject({
+        weekStart: TODAY,
+        // La asistencia de la demo es de la semana pasada.
+        attendance: { days: 0, present: 0, absent: 0 },
+        homework: [{ subjectName: "Matemáticas", homework: "Página 45, ejercicios 1 al 10" }],
+        nextCharge: null,
+        overdueCharges: 0,
+      });
+      expect(week?.newGrades.map((g) => [g.activity, g.points])).toEqual([
+        ["Tarea 1", 18],
+        ["Prueba", 25],
+      ]);
+      expect(res.body.map((w) => w.name).sort()).toEqual(["Luis López", "Sofía López"]);
     });
 
     it("no ve a hijos de otras familias ni datos de otro centro", async () => {

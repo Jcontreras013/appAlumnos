@@ -501,7 +501,7 @@ export function Chat({ initial }: { initial: ConversationDto }) {
                 <button
                   type="button"
                   onClick={() => unstage(i)}
-                  className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-slate-800 text-xs text-white shadow"
+                  className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-slate-800 text-xs text-slate-50 shadow"
                   aria-label={`Quitar ${file.name}`}
                 >
                   ✕

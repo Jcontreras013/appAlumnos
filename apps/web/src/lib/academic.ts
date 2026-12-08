@@ -1,7 +1,9 @@
 import "server-only";
 import type {
+  AbsenceExcuseDto,
   ActivityInput,
   AnnouncementAcksDto,
+  AnnouncementAnswerInput,
   AnnouncementDto,
   AnnouncementInput,
   AssignmentDto,
@@ -41,12 +43,16 @@ import type {
   DocumentDto,
   DocumentSummaryDto,
   EnrollmentSettingsDto,
+  ExcuseInput,
+  ExcuseReviewInput,
   FamilyChildDto,
   FamilyChildSummaryDto,
+  FamilyWeekDto,
   FeeDto,
   FeeRequest,
   FollowUpDto,
   FollowUpInput,
+  GlobalSearchDto,
   GradebookDto,
   GradeDto,
   GradeInput,
@@ -99,6 +105,10 @@ import type {
   RegionalOverviewDto,
   RegionalSchoolDetailDto,
   RegionalStudentDto,
+  ReportObservationDraftsDto,
+  ReportObservationsDraftInput,
+  ReportObservationsDto,
+  ReportObservationsSaveInput,
   ReviewPlanInput,
   SaveDocumentInput,
   SavePlanInput,
@@ -161,6 +171,9 @@ export interface StudentFilters {
 }
 
 export const academic = {
+  /** Búsqueda global del panel (lupa o Ctrl+K). */
+  search: (token: string, q: string) =>
+    call<GlobalSearchDto>(`/search?${new URLSearchParams({ q })}`, { token }),
   listYears: (token: string) => call<SchoolYearDto[]>("/school-years", { token }),
   createYear: (token: string, input: SchoolYearInput) =>
     call<SchoolYearDto>("/school-years", { method: "POST", token, body: input }),
@@ -340,8 +353,8 @@ export const academic = {
     call<void>(`/announcement-files/${fileId}`, { method: "DELETE", token }),
   announcementAcks: (token: string, id: string) =>
     call<AnnouncementAcksDto>(`/announcements/${id}/acks`, { token }),
-  ackAnnouncement: (token: string, id: string) =>
-    call<void>(`/family/announcements/${id}/ack`, { method: "POST", token }),
+  ackAnnouncement: (token: string, id: string, answer: AnnouncementAnswerInput = {}) =>
+    call<void>(`/family/announcements/${id}/ack`, { method: "POST", token, body: answer }),
   pendingAcks: (token: string) => call<InquiryCountDto>("/family/announcements/pending", { token }),
 
   // Consultas de las familias (preguntas y pedidos de cita)
@@ -356,6 +369,19 @@ export const academic = {
   staffInquiries: (token: string, all: boolean) =>
     call<InquiryDto[]>(`/inquiries?estado=${all ? "todas" : "pendientes"}`, { token }),
   pendingInquiries: (token: string) => call<InquiryCountDto>("/inquiries/count", { token }),
+
+  // Justificación de ausencias (la familia la manda; el maestro o la oficina la revisa)
+  familyExcuses: (token: string, studentId: string) =>
+    call<AbsenceExcuseDto[]>(`/family/children/${studentId}/excuses`, { token }),
+  createExcuse: (token: string, studentId: string, input: ExcuseInput) =>
+    call<AbsenceExcuseDto>(`/family/children/${studentId}/excuses`, { method: "POST", token, body: input }),
+  withdrawExcuse: (token: string, id: string) =>
+    call<void>(`/family/excuses/${id}`, { method: "DELETE", token }),
+  excuses: (token: string, estado: "pendientes" | "revisadas") =>
+    call<AbsenceExcuseDto[]>(`/excuses?estado=${estado}`, { token }),
+  pendingExcuses: (token: string) => call<{ count: number }>("/excuses/pending", { token }),
+  reviewExcuse: (token: string, id: string, input: ExcuseReviewInput) =>
+    call<AbsenceExcuseDto>(`/excuses/${id}/review`, { method: "POST", token, body: input }),
   answerInquiry: (token: string, id: string, input: InquiryAnswerInput) =>
     call<InquiryDto>(`/inquiries/${id}/answer`, { method: "POST", token, body: input }),
   forwardInquiry: (token: string, id: string, note?: string) =>
@@ -665,9 +691,27 @@ export const academic = {
     }),
   studentMe: (token: string) => call<FamilyChildDto>("/student/me", { token }),
   studentSchedule: (token: string) => call<ScheduleDto>("/student/me/schedule", { token }),
+  reportObservations: (token: string, sectionId: string, periodId?: string) =>
+    call<ReportObservationsDto>(
+      `/sections/${sectionId}/observations${periodId ? `?periodId=${periodId}` : ""}`,
+      { token },
+    ),
+  draftReportObservations: (token: string, sectionId: string, input: ReportObservationsDraftInput) =>
+    call<ReportObservationDraftsDto>(`/sections/${sectionId}/observations/draft`, {
+      method: "POST",
+      token,
+      body: input,
+    }),
+  saveReportObservations: (token: string, sectionId: string, input: ReportObservationsSaveInput) =>
+    call<{ saved: number; removed: number }>(`/sections/${sectionId}/observations`, {
+      method: "PUT",
+      token,
+      body: input,
+    }),
   reportCard: (token: string, studentId: string) =>
     call<FamilyChildDto>(`/students/${studentId}/report-card`, { token }),
   familyChildren: (token: string) => call<FamilyChildSummaryDto[]>("/family/children", { token }),
+  familyWeek: (token: string) => call<FamilyWeekDto[]>("/family/weekly-summary", { token }),
   familyChild: (token: string, studentId: string) =>
     call<FamilyChildDto>(`/family/children/${studentId}`, { token }),
 

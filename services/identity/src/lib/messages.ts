@@ -5,7 +5,7 @@ import {
   type PushPayload,
   withinNotifyHours,
 } from "@escolar/shared";
-import { and, asc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, not, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
 import {
   conversationMembers,
@@ -18,6 +18,7 @@ import {
 } from "../db/schema";
 import { noticeText } from "./attachments";
 import { sendQueuedNotices } from "./notices";
+import { outsidePersonalHours, preferencesOf, prefsFor } from "./preferences";
 import type { Notifier } from "./push";
 
 /** Personas del centro que usan los mensajes: cuenta y acceso activos, con un cargo habilitado. */
@@ -118,13 +119,20 @@ export async function sendPendingNotices(db: DbOrTx, notifier: Notifier, now: Da
         onlyWeekendSchools
           ? sql`${conversations.schoolId} in (select ${schools.id} from ${schools} where ${schools.weekendNotices})`
           : undefined,
+        // Quien eligió un horario más corto lo recibe cuando empiece el suyo.
+        not(outsidePersonalHours(conversationMembers.userId, now)),
       ),
     )
     .returning({ userId: conversationMembers.userId });
   // Lo que pidió el servicio académico fuera de horario (consultas, avisos del centro).
   let sent = await sendQueuedNotices(db, notifier, onlyWeekendSchools, now);
+  // Quien apagó los mensajes en sus preferencias queda marcado, pero no se le avisa.
+  const prefs = await preferencesOf(db, [...new Set(claimed.map((c) => c.userId))]);
   const perUser = new Map<string, number>();
-  for (const { userId } of claimed) perUser.set(userId, (perUser.get(userId) ?? 0) + 1);
+  for (const { userId } of claimed) {
+    if (prefsFor(prefs, userId).muted.includes("mensajes")) continue;
+    perUser.set(userId, (perUser.get(userId) ?? 0) + 1);
+  }
   for (const [userId, count] of perUser) {
     sent += await pushToUsers(db, notifier, [userId], {
       title: "Mensajes nuevos",

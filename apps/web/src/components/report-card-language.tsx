@@ -6,7 +6,7 @@ import type { ReportCardLanguage } from "@/components/report-card";
 export function ReportCardLanguageSwitch({ base, current }: { base: string; current: ReportCardLanguage }) {
   const option = (language: ReportCardLanguage, label: string) =>
     current === language ? (
-      <span className="rounded-md bg-slate-900 px-2 py-1 font-semibold text-white" aria-current="true">
+      <span className="rounded-md bg-slate-900 px-2 py-1 font-semibold text-slate-50" aria-current="true">
         {label}
       </span>
     ) : (

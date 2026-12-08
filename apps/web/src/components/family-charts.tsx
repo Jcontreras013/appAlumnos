@@ -152,8 +152,15 @@ function LineaPromedio({
         role="img"
         aria-label="Promedio general por parcial"
       >
-        <line x1={0} x2={W} y1={y(minima)} y2={y(minima)} stroke="#94a3b8" strokeDasharray="4 4" />
-        <text x={2} y={y(minima) + 11} textAnchor="start" fontSize="9" fill="#64748b">
+        <line
+          x1={0}
+          x2={W}
+          y1={y(minima)}
+          y2={y(minima)}
+          stroke="var(--color-slate-400)"
+          strokeDasharray="4 4"
+        />
+        <text x={2} y={y(minima) + 11} textAnchor="start" fontSize="9" fill="var(--color-slate-500)">
           mínima {minima}
         </text>
         {trazo && (
@@ -184,7 +191,7 @@ function LineaPromedio({
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight="700"
-                  fill={p.v < minima ? "#b91c1c" : "#0f172a"}
+                  fill={p.v < minima ? "var(--color-red-700)" : "var(--color-slate-900)"}
                 >
                   {p.v}
                 </text>
@@ -192,7 +199,7 @@ function LineaPromedio({
             ),
         )}
         {etiquetas.map((e, i) => (
-          <text key={e} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="#64748b">
+          <text key={e} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="var(--color-slate-500)">
             {e}
           </text>
         ))}

@@ -5,6 +5,7 @@ import { fcmSender } from "./lib/fcm";
 import { DEFAULT_FILES_DIR, localFileStore, s3FileStore } from "./lib/files";
 import { loadSigningKeys } from "./lib/keys";
 import { sendPendingNotices } from "./lib/messages";
+import { sendWeeklyDigests } from "./lib/notices";
 import { webPushSender } from "./lib/push";
 import { assignMissingStaffUsernames } from "./lib/usernames";
 
@@ -48,6 +49,10 @@ const notices =
         () => {
           sendPendingNotices(db, { web: push, native: nativePush }, new Date()).catch((err) =>
             app.log.error({ err }, "No se enviaron los avisos pendientes de mensajes"),
+          );
+          // Los viernes en la tarde: el resumen de la semana a las familias.
+          sendWeeklyDigests(db, { web: push, native: nativePush }, new Date()).catch((err) =>
+            app.log.error({ err }, "No se envió el resumen semanal"),
           );
         },
         5 * 60 * 1000,

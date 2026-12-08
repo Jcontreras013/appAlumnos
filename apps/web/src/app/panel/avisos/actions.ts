@@ -1,6 +1,6 @@
 "use server";
 
-import { announcementInputSchema } from "@escolar/shared";
+import { announcementAnswerSchema, announcementInputSchema } from "@escolar/shared";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { academic } from "@/lib/academic";
@@ -13,11 +13,15 @@ export async function publishAnnouncementAction(_prev: FormState, formData: Form
   const { accessToken } = await requireRole("admin", "coordinador", "secretaria", "docente");
   return runFormAction(formData, {
     schema: announcementInputSchema,
-    fields: ["title", "body", "audience", "sectionId", "expiresOn", "requiresAck"],
+    fields: ["title", "body", "audience", "sectionId", "expiresOn", "response", "studentId"],
+    // «response» vacío: no pide respuesta; si no, qué responden las familias.
+    build: (v) => ({ ...v, requiresAck: v.response !== "", responseKind: v.response || undefined }),
     submit: async (input) => {
-      await academic.publishAnnouncement(accessToken, input);
+      const created = await academic.publishAnnouncement(accessToken, input);
       revalidatePath("/panel/avisos");
-      return `Aviso «${input.title}» publicado. Si quieres, agrégale fotos o archivos en la lista.`;
+      return created.studentName
+        ? `Aviso «${input.title}» enviado a la familia de ${created.studentName}.`
+        : `Aviso «${input.title}» publicado. Si quieres, agrégale fotos o archivos en la lista.`;
     },
   });
 }
@@ -34,9 +38,13 @@ export async function removeAnnouncementFileAction(formData: FormData) {
   revalidatePath("/panel/avisos");
 }
 
-/** La familia confirma que leyó el aviso. */
+/** La familia responde el aviso: «Enterado», o sí / no (con una nota) en una autorización o cita. */
 export async function ackAnnouncementAction(formData: FormData) {
   const { accessToken } = await requireRole("padre");
-  await academic.ackAnnouncement(accessToken, z.uuid().parse(formData.get("id")));
+  const answer = announcementAnswerSchema.parse({
+    answer: formData.get("answer") || undefined,
+    note: formData.get("note") || undefined,
+  });
+  await academic.ackAnnouncement(accessToken, z.uuid().parse(formData.get("id")), answer);
   revalidatePath("/panel/familia");
 }

@@ -2,6 +2,7 @@ import { FOLLOW_UP_LABELS, formatDay, isIsoDate, RISK_RULES, todayInHonduras } f
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { FamilyActions } from "@/components/family-actions";
 import { Fold, FoldTag } from "@/components/fold";
 import { FollowUpEditor } from "@/components/follow-up-editor";
 import { Kpi } from "@/components/kpi";
@@ -185,6 +186,7 @@ export default async function FollowUpPage({ searchParams }: PageProps<"/panel/s
                       <span className="block text-xs font-semibold text-amber-700">Sin seguimiento</span>
                     )}
                     {canFollowUp && <FollowUpEditor studentId={s.studentId} studentName={s.name} />}
+                    <FamilyActions studentId={s.studentId} name={s.name} />
                   </td>
                 </FilterRow>
               ))}

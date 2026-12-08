@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { memoryFileStore } from "@escolar/service-kit";
-import type { AnnouncementDto, PortalAccessDto, StudentDetailDto } from "@escolar/shared";
+import type {
+  AnnouncementAcksDto,
+  AnnouncementDto,
+  PortalAccessDto,
+  StudentDetailDto,
+} from "@escolar/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type AcademicTestContext, guardian, setupAcademic, type TestUser } from "./helpers";
 
@@ -12,6 +17,7 @@ let director: TestUser;
 let secretary: TestUser;
 let teacher: TestUser;
 let mom: TestUser;
+let luisId: string;
 let structure: Awaited<ReturnType<AcademicTestContext["seedStructure"]>>;
 const schoolId = randomUUID();
 const store = memoryFileStore();
@@ -30,6 +36,7 @@ beforeAll(async () => {
       sectionId: structure.sectionA.id,
     })
   ).body;
+  luisId = kid.id;
   const access = await ctx.call<PortalAccessDto>(
     secretary,
     "POST",
@@ -124,6 +131,91 @@ describe("avisos del centro", () => {
         })
       ).status,
     ).toBe(404);
+  });
+});
+
+describe("autorizaciones y avisos para una sola familia", () => {
+  it("la familia autoriza o no, con nota, y puede cambiar; la dirección ve el conteo y la lista", async () => {
+    const res = await publish(director, {
+      title: "Excursión al museo",
+      body: "Viernes 8 am. Costo L 50.",
+      audience: "familias",
+      sectionId: structure.sectionA.id,
+      requiresAck: true,
+      responseKind: "autorizacion",
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ responseKind: "autorizacion", ackStats: { acked: 0, yes: 0, no: 0 } });
+    const id = res.body.id;
+    const ack = (body?: object) => ctx.call(mom, "POST", `/family/announcements/${id}/ack`, body);
+    expect((await ack()).status).toBe(400);
+    expect((await ack({ answer: "no", note: "Ese día tiene cita médica" })).status).toBe(204);
+    let mine = (await ctx.call<AnnouncementDto[]>(mom, "GET", "/family/announcements")).body.find(
+      (a) => a.id === id,
+    );
+    expect(mine).toMatchObject({ acked: true, answer: false });
+    expect((await ack({ answer: "si" })).status).toBe(204);
+    mine = (await ctx.call<AnnouncementDto[]>(mom, "GET", "/family/announcements")).body.find(
+      (a) => a.id === id,
+    );
+    expect(mine?.answer).toBe(true);
+    const stats = (await ctx.call<AnnouncementDto[]>(director, "GET", "/announcements")).body.find(
+      (a) => a.id === id,
+    );
+    expect(stats?.ackStats).toEqual({ acked: 1, expected: 1, yes: 1, no: 0 });
+    const acks = (await ctx.call<AnnouncementAcksDto>(director, "GET", `/announcements/${id}/acks`)).body;
+    expect(acks.acked).toMatchObject([{ students: ["Luis Alumno"], answer: true, note: null }]);
+  });
+
+  it("un aviso para la familia de un alumno solo lo ve esa familia", async () => {
+    const other = (
+      await ctx.call<StudentDetailDto>(director, "POST", "/students", {
+        firstNames: "Ana",
+        lastNames: "Compañera",
+        guardians: [guardian({ nationalId: "0801198000077", fullName: "Papá de Ana" })],
+        sectionId: structure.sectionA.id,
+      })
+    ).body;
+    const access = await ctx.call<PortalAccessDto>(
+      secretary,
+      "POST",
+      `/guardians/${other.guardians[0]?.id}/portal-access`,
+      {},
+    );
+    const dad = await ctx.user("padre", schoolId, "Papá de Ana", access.body.userId);
+    const res = await publish(director, {
+      title: "Cita con la dirección",
+      body: "Martes 10 am, para hablar de las notas de Luis.",
+      audience: "todos",
+      studentId: luisId,
+      requiresAck: true,
+      responseKind: "asistencia",
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      audience: "familias",
+      sectionId: structure.sectionA.id,
+      studentName: "Luis Alumno",
+      ackStats: { expected: 1 },
+    });
+    expect(await titles(mom, "/family/announcements")).toContain("Cita con la dirección");
+    expect(await titles(dad, "/family/announcements")).not.toContain("Cita con la dirección");
+    expect(
+      (await ctx.call(dad, "POST", `/family/announcements/${res.body.id}/ack`, { answer: "si" })).status,
+    ).toBe(404);
+    expect(
+      (
+        await ctx.call(mom, "POST", `/family/announcements/${res.body.id}/ack`, {
+          answer: "no",
+          note: "¿El jueves?",
+        })
+      ).status,
+    ).toBe(204);
+    // Un maestro solo puede escribirle a la familia de un alumno de sus secciones.
+    expect(
+      (await publish(teacher, { title: "Hola", body: "Aviso", audience: "familias", studentId: luisId }))
+        .status,
+    ).toBe(403);
   });
 });
 

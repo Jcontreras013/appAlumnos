@@ -1,13 +1,35 @@
-import { formatNationalId, ROLE_LABELS } from "@escolar/shared";
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  formatNationalId,
+  noticeTopicsFor,
+  PUSH_ROLES,
+  ROLE_LABELS,
+  type Role,
+  type SchoolRole,
+} from "@escolar/shared";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { ChangePasswordForm } from "@/components/change-password-form";
+import { PushToggle } from "@/components/messages/push-toggle";
 import { MfaSetup } from "@/components/mfa-setup";
+import { NotificationPreferences } from "@/components/notification-preferences";
+import { ThemePicker } from "@/components/theme-toggle";
 import { getSession } from "@/lib/dal";
+import { identity } from "@/lib/identity";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
 
 export default async function AccountPage() {
-  const { user, current, mfa } = await getSession();
+  const [{ user, current, mfa, accessToken }, jar] = await Promise.all([getSession(), cookies()]);
+  // Avisos al teléfono: solo los roles que pueden recibirlos.
+  const pushable = (PUSH_ROLES as readonly Role[]).includes(user.role);
+  const [prefs, push] = pushable
+    ? await Promise.all([
+        identity.notificationPreferences(accessToken).catch(() => DEFAULT_NOTIFICATION_PREFERENCES),
+        identity.pushKey(accessToken).catch(() => null),
+      ])
+    : [null, null];
   return (
     <div className="space-y-6">
       <div>
@@ -23,6 +45,39 @@ export default async function AccountPage() {
           <p className="font-medium tabular-nums text-slate-900">{formatNationalId(user.nationalId)}</p>
         )}
       </section>
+      <section className="card space-y-3 p-5">
+        <div>
+          <h2 className="font-semibold text-slate-900">Apariencia</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            El modo oscuro cansa menos la vista de noche y gasta menos batería. Se recuerda en este navegador;
+            al imprimir siempre sale en claro.
+          </p>
+        </div>
+        <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
+      </section>
+      {prefs && (
+        <section className="card space-y-4 p-5" id="avisos">
+          <div>
+            <h2 className="font-semibold text-slate-900">Avisos al teléfono</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Elige qué te avisamos y en qué horario. Los avisos no dicen nombres ni detalles: se pueden leer
+              con el teléfono bloqueado.
+            </p>
+          </div>
+          {push && (
+            <PushToggle
+              publicKey={push.publicKey}
+              nativeAvailable={push.nativeAvailable}
+              about="de lo que marques abajo"
+            />
+          )}
+          <NotificationPreferences
+            topics={noticeTopicsFor(user.role as SchoolRole)}
+            initial={prefs}
+            family={user.role === "padre"}
+          />
+        </section>
+      )}
       <section className="card p-5">
         <h2 className="mb-3 font-semibold text-slate-900">Cambiar contraseña</h2>
         <ChangePasswordForm />

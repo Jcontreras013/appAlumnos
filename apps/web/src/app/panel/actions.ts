@@ -5,7 +5,12 @@ import {
   accountUpdateSchema,
   changePasswordInputSchema,
   mfaCodeInputSchema,
+  noticeTopicsFor,
+  notificationPreferencesSchema,
   type PasswordResetDto,
+  PUSH_ROLES,
+  type Role,
+  type SchoolRole,
 } from "@escolar/shared";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
@@ -18,7 +23,7 @@ import { formValues, fromServiceError, fromZodError, runFormAction } from "@/lib
 import { identity } from "@/lib/identity";
 import { qrPath } from "@/lib/qr";
 import { clearSessionCookies, setSessionCookies } from "@/lib/session";
-import { REFRESH_COOKIE } from "@/lib/session-cookies";
+import { REFRESH_COOKIE, SETUP_COOKIE } from "@/lib/session-cookies";
 
 export async function logoutAction() {
   const refreshToken = (await cookies()).get(REFRESH_COOKIE)?.value;
@@ -218,4 +223,49 @@ export async function resetMfaAction(_prev: FormState, formData: FormData): Prom
       return `Listo: ${login} vuelve a entrar solo con su contraseña y activa la verificación de nuevo.`;
     },
   });
+}
+
+/** Mi cuenta: qué avisos llegan al teléfono y en qué horario. Lo no marcado queda apagado. */
+export async function saveNotificationPreferencesAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const { accessToken, user } = await getSession();
+  const on = new Set(formData.getAll("on").map(String));
+  const topics = (PUSH_ROLES as readonly Role[]).includes(user.role)
+    ? noticeTopicsFor(user.role as SchoolRole)
+    : [];
+  const muted = topics.filter((t) => !on.has(t));
+  const parsed = notificationPreferencesSchema.safeParse({
+    muted,
+    fromHour: formData.get("fromHour"),
+    toHour: formData.get("toHour"),
+  });
+  if (!parsed.success) return fromZodError(parsed.error);
+  try {
+    await identity.saveNotificationPreferences(accessToken, parsed.data);
+  } catch (err) {
+    return fromServiceError(err);
+  }
+  revalidatePath("/panel/cuenta");
+  return {
+    ok: true,
+    message:
+      muted.length === topics.length
+        ? "Listo: apagaste todos los avisos al teléfono."
+        : "Listo: guardamos tus avisos.",
+  };
+}
+
+/** Oculta la lista «Para empezar» del inicio (la dirección ya no la necesita). */
+export async function hideSetupChecklistAction() {
+  await requireRole("admin");
+  (await cookies()).set(SETUP_COOKIE, "oculta", {
+    path: "/",
+    maxAge: 365 * 24 * 3600,
+    sameSite: "lax",
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+  });
+  revalidatePath("/panel");
 }

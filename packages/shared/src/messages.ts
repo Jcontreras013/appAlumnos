@@ -258,7 +258,15 @@ export const PUSH_ROLES = [
  * Avisos al teléfono que pide el servicio académico (consultas de familias y avisos del centro). El
  * texto es siempre el mismo y no dice nombres ni detalles: se lee en la pantalla bloqueada.
  */
-export const NOTICE_KINDS = ["consulta_nueva", "consulta_respondida", "cita_cancelada", "aviso"] as const;
+export const NOTICE_KINDS = [
+  "consulta_nueva",
+  "consulta_respondida",
+  "cita_cancelada",
+  "aviso",
+  "justificacion_nueva",
+  "justificacion_revisada",
+  "resumen_semanal",
+] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export const NOTICE_TEXTS: Record<NoticeKind, Omit<PushPayload, "tag">> = {
@@ -282,6 +290,21 @@ export const NOTICE_TEXTS: Record<NoticeKind, Omit<PushPayload, "tag">> = {
     body: "Tienes un aviso nuevo. Ábrelo en CONECTA.",
     url: "/panel/familia",
   },
+  justificacion_nueva: {
+    title: "Justificación de una falta",
+    body: "Una familia justificó una ausencia. Revísala en CONECTA.",
+    url: "/panel/justificaciones",
+  },
+  justificacion_revisada: {
+    title: "Justificación revisada",
+    body: "Ya revisaron la justificación que enviaste. Mírala en CONECTA.",
+    url: "/panel/familia",
+  },
+  resumen_semanal: {
+    title: "Resumen de la semana",
+    body: "Mira cómo les fue esta semana: asistencia, tareas, notas y pagos.",
+    url: "/panel/familia",
+  },
 };
 
 /** Quién puede pedir cada aviso (lo revisa identity). */
@@ -290,7 +313,113 @@ export const NOTICE_SENDERS: Record<NoticeKind, readonly SchoolRole[]> = {
   consulta_respondida: ["admin", "coordinador", "docente"],
   cita_cancelada: ["padre"],
   aviso: ["admin", "coordinador", "secretaria", "docente"],
+  justificacion_nueva: ["padre"],
+  justificacion_revisada: ["admin", "coordinador", "secretaria", "docente"],
+  // Lo manda el propio servicio de identidad cada viernes, nadie lo pide.
+  resumen_semanal: [],
 };
+
+/**
+ * Preferencias de avisos al teléfono: cada persona elige qué temas le avisan y en qué horario (dentro
+ * del horario de atención del centro). Lo que llega fuera de su horario se le avisa al empezar.
+ */
+export const NOTICE_TOPICS = ["mensajes", "consultas", "justificaciones", "avisos", "resumen"] as const;
+export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
+
+export const NOTICE_TOPIC_OF: Record<NoticeKind, NoticeTopic> = {
+  consulta_nueva: "consultas",
+  consulta_respondida: "consultas",
+  cita_cancelada: "consultas",
+  aviso: "avisos",
+  justificacion_nueva: "justificaciones",
+  justificacion_revisada: "justificaciones",
+  resumen_semanal: "resumen",
+};
+
+export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: string; family: string }> = {
+  mensajes: {
+    label: "Mensajes",
+    staff: "Cuando un compañero te escribe.",
+    family: "Cuando te escriben.",
+  },
+  consultas: {
+    label: "Consultas y citas",
+    staff: "Cuando una familia te escribe o cancela una cita.",
+    family: "Cuando el maestro o la dirección responde tu consulta.",
+  },
+  justificaciones: {
+    label: "Justificaciones de faltas",
+    staff: "Cuando una familia justifica una ausencia de tus alumnos.",
+    family: "Cuando revisan la justificación que enviaste.",
+  },
+  avisos: {
+    label: "Avisos del centro",
+    staff: "Cuando la dirección publica un aviso.",
+    family: "Cuando el centro publica un aviso para ti.",
+  },
+  resumen: {
+    label: "Resumen de la semana",
+    staff: "",
+    family: "Cada viernes en la tarde: asistencia, tareas, notas y el próximo pago.",
+  },
+};
+
+/** Los temas que le tocan a cada rol (los demás no se muestran). */
+export function noticeTopicsFor(role: SchoolRole): NoticeTopic[] {
+  if (role === "padre") return ["avisos", "consultas", "justificaciones", "resumen"];
+  if (role === "secretaria") return ["mensajes", "avisos"];
+  return ["mensajes", "consultas", "justificaciones", "avisos"];
+}
+
+export interface NotificationPreferencesDto {
+  muted: NoticeTopic[];
+  /** Hora en que empiezan los avisos (Honduras), entre 6 y 18. */
+  fromHour: number;
+  /** Hora en que terminan, entre 7 y 19. */
+  toHour: number;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferencesDto = {
+  muted: [],
+  fromHour: NOTIFY_HOURS.from,
+  toHour: NOTIFY_HOURS.to,
+};
+
+export const notificationPreferencesSchema = z
+  .object({
+    muted: z.array(z.enum(NOTICE_TOPICS)).max(NOTICE_TOPICS.length),
+    fromHour: z.coerce
+      .number()
+      .int()
+      .min(NOTIFY_HOURS.from)
+      .max(NOTIFY_HOURS.to - 1),
+    toHour: z.coerce
+      .number()
+      .int()
+      .min(NOTIFY_HOURS.from + 1)
+      .max(NOTIFY_HOURS.to),
+  })
+  .refine((v) => v.toHour > v.fromHour, {
+    error: "La hora final va después de la inicial",
+    path: ["toHour"],
+  });
+
+/** Hora (0 a 23) en Honduras. */
+export function hondurasHour(at: Date): number {
+  return new Date(at.getTime() - HONDURAS_OFFSET_MS).getUTCHours();
+}
+
+/** ¿Está dentro del horario que la persona eligió? */
+export function withinPersonalHours(at: Date, prefs: { fromHour: number; toHour: number }): boolean {
+  const hour = hondurasHour(at);
+  return hour >= prefs.fromHour && hour < prefs.toHour;
+}
+
+/** El resumen semanal sale los viernes desde las 14:00 de Honduras. */
+export function isWeeklyDigestTime(at: Date): boolean {
+  const local = new Date(at.getTime() - HONDURAS_OFFSET_MS);
+  return local.getUTCDay() === 5 && local.getUTCHours() >= 14 && local.getUTCHours() < NOTIFY_HOURS.to;
+}
 
 /** Máximo de personas por pedido (todas las familias de un centro grande). */
 export const MAX_NOTICE_TARGETS = 3000;

@@ -106,7 +106,7 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
       <div className="space-y-2">
         <svg
           viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`}
-          className="size-52 rounded-lg border border-slate-200 bg-white"
+          className="size-52 rounded-lg border border-slate-200 bg-[#fff]"
           role="img"
           aria-label="Código QR para la app de autenticación"
           shapeRendering="crispEdges"

@@ -1,5 +1,6 @@
 import {
   ANNOUNCEMENT_AUDIENCES,
+  type AnnouncementResponse,
   ATTENDANCE_STATUSES,
   type ClassMaterialKind,
   type ClassPostKind,
@@ -11,6 +12,7 @@ import {
   type DocContent,
   type DocumentTemplate,
   type DocumentVisibility,
+  type ExcuseStatus,
   FOLLOW_UP_KINDS,
   type InquiryKind,
   type InquiryStatus,
@@ -760,18 +762,32 @@ export const announcements = pgTable(
     authorUserId: uuid("author_user_id").notNull(),
     authorName: text("author_name").notNull(),
     expiresOn: date("expires_on", { mode: "string" }).notNull(),
-    /** Las familias confirman con «Enterado». */
+    /** Las familias responden (con «Enterado» o lo que diga `responseKind`). */
     requiresAck: boolean("requires_ack").notNull().default(false),
+    /** enterado | autorizacion (autorizo / no autorizo) | asistencia (asistiré / no podré). */
+    responseKind: text("response_kind").$type<AnnouncementResponse>().notNull().default("enterado"),
+    /** Solo para la familia de este alumno (un aviso personal o una cita). */
+    studentId: uuid("student_id"),
     createdAt: createdAt(),
   },
   (t) => [
     unique("announcements_tenant_key").on(t.schoolId, t.id),
     index("announcements_school_idx").on(t.schoolId, t.expiresOn),
+    index("announcements_student_idx").on(t.studentId),
     foreignKey({
       name: "announcements_section_fk",
       columns: [t.schoolId, t.sectionId],
       foreignColumns: [sections.schoolId, sections.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "announcements_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+    check(
+      "announcements_response_kind_check",
+      sql`${t.responseKind} in ('enterado', 'autorizacion', 'asistencia')`,
+    ),
   ],
 );
 
@@ -783,6 +799,10 @@ export const announcementAcks = pgTable(
     announcementId: uuid("announcement_id").notNull(),
     userId: uuid("user_id").notNull(),
     ackedAt: timestamp("acked_at", { withTimezone: true }).notNull().defaultNow(),
+    /** En una autorización o asistencia: sí (true) o no (false). Vacío en «Enterado». */
+    answer: boolean("answer"),
+    /** Lo que agregó la familia (por qué no autoriza, otra fecha para la cita). */
+    note: text("note"),
   },
   (t) => [
     primaryKey({ name: "announcement_acks_pk", columns: [t.announcementId, t.userId] }),
@@ -790,6 +810,39 @@ export const announcementAcks = pgTable(
       name: "announcement_acks_announcement_fk",
       columns: [t.schoolId, t.announcementId],
       foreignColumns: [announcements.schoolId, announcements.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/**
+ * Observación del maestro en la boleta de un alumno, por parcial. La ve la familia en la boleta. El
+ * asistente con IA solo propone el borrador: aquí llega lo que el maestro revisó y guardó.
+ */
+export const reportObservations = pgTable(
+  "report_observations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    periodId: uuid("period_id").notNull(),
+    text: text("text").notNull(),
+    authorUserId: uuid("author_user_id").notNull(),
+    authorName: text("author_name").notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("report_observations_student_period_key").on(t.studentId, t.periodId),
+    check("report_observations_text", sql`length(${t.text}) between 1 and 600`),
+    foreignKey({
+      name: "report_observations_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "report_observations_period_fk",
+      columns: [t.schoolId, t.periodId],
+      foreignColumns: [gradingPeriods.schoolId, gradingPeriods.id],
     }).onDelete("cascade"),
   ],
 );
@@ -1601,10 +1654,53 @@ export type Enrollment = typeof enrollments.$inferSelect;
 export type TeacherLeave = typeof teacherLeaves.$inferSelect;
 export type Substitution = typeof substitutions.$inferSelect;
 export type GradingPeriod = typeof gradingPeriods.$inferSelect;
+/**
+ * Justificación de una ausencia que manda la familia (motivo y, si hay, la foto de la constancia).
+ * El maestro de la sección o la oficina la acepta o no; al aceptarla, las faltas de esos días pasan a
+ * «justificada». La sección es la de la matrícula al mandarla (para saber a quién le toca revisarla).
+ */
+export const absenceExcuses = pgTable(
+  "absence_excuses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    sectionId: uuid("section_id"),
+    fromDate: date("from_date", { mode: "string" }).notNull(),
+    toDate: date("to_date", { mode: "string" }).notNull(),
+    reason: text("reason").notNull(),
+    status: text("status").$type<ExcuseStatus>().notNull().default("pendiente"),
+    submittedByUserId: uuid("submitted_by_user_id").notNull(),
+    submittedByName: text("submitted_by_name").notNull(),
+    reviewedByUserId: uuid("reviewed_by_user_id"),
+    reviewedByName: text("reviewed_by_name"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewNote: text("review_note"),
+    /** La constancia (foto o PDF), si la familia la subió. */
+    fileName: text("file_name"),
+    fileContentType: text("file_content_type"),
+    fileSize: integer("file_size"),
+    fileKey: text("file_key"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("absence_excuses_student_idx").on(t.schoolId, t.studentId, t.fromDate),
+    index("absence_excuses_pending_idx").on(t.schoolId, t.status, t.sectionId),
+    check("absence_excuses_status", sql`${t.status} in ('pendiente', 'aceptada', 'rechazada')`),
+    check("absence_excuses_dates", sql`${t.toDate} >= ${t.fromDate}`),
+    foreignKey({
+      name: "absence_excuses_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 export type Activity = typeof activities.$inferSelect;
 export type StudentFollowUp = typeof studentFollowUps.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
 export type FamilyInquiry = typeof familyInquiries.$inferSelect;
+export type AbsenceExcuse = typeof absenceExcuses.$inferSelect;
 export type StudentTransfer = typeof studentTransfers.$inferSelect;
 export type SchoolDayOff = typeof schoolDaysOff.$inferSelect;
 export type SchoolDocument = typeof documents.$inferSelect;

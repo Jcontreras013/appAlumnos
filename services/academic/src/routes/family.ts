@@ -12,16 +12,18 @@ import {
   type FamilyAccountDto,
   type FamilyChildDto,
   type FamilyChildSummaryDto,
+  type FamilyWeekDto,
+  mondayOf,
   type PortalAccessDto,
   portalAccessInputSchema,
   type SectionFamilyAccessDto,
   sectionFamilyAccessInputSchema,
 } from "@escolar/shared";
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { DbOrTx } from "../db/client";
-import { enrollments, guardians, studentGuardians, students } from "../db/schema";
+import { enrollments, feeItems, guardians, studentCharges, studentGuardians, students } from "../db/schema";
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { childrenOf, familyChild, summarize } from "../lib/family";
@@ -281,6 +283,73 @@ export async function familyRoutes(app: FastifyInstance, { db, identity, today }
     const result: FamilyChildSummaryDto[] = [];
     for (const studentId of ids)
       result.push(summarize(await familyChild(db, schoolId, studentId, today()), today()));
+    return result;
+  });
+
+  /**
+   * El resumen de la semana de cada hijo: asistencia de lunes a hoy, notas de actividades de esta
+   * semana, tareas de la planificación y el próximo pago pendiente.
+   */
+  app.get("/family/weekly-summary", family, async (request): Promise<FamilyWeekDto[]> => {
+    const schoolId = tenantOf(request);
+    const now = today();
+    const monday = mondayOf(now);
+    const ids = await childrenOf(db, schoolId, request.auth.userId);
+    if (!ids.length) return [];
+    const pending = await db
+      .select({
+        studentId: studentCharges.studentId,
+        name: feeItems.name,
+        amountCents: studentCharges.amountCents,
+        dueOn: studentCharges.dueOn,
+      })
+      .from(studentCharges)
+      .innerJoin(feeItems, eq(feeItems.id, studentCharges.feeItemId))
+      .where(
+        and(
+          eq(studentCharges.schoolId, schoolId),
+          inArray(studentCharges.studentId, ids),
+          eq(studentCharges.status, "pendiente"),
+        ),
+      )
+      .orderBy(asc(studentCharges.dueOn), asc(feeItems.name));
+    const result: FamilyWeekDto[] = [];
+    for (const studentId of ids) {
+      const child = await familyChild(db, schoolId, studentId, now);
+      const week = child.attendance.days.filter((d) => d.date >= monday && d.date <= now);
+      const count = (status: string) => week.filter((d) => d.status === status).length;
+      const charges = pending.filter((c) => c.studentId === studentId);
+      const next = charges[0];
+      result.push({
+        studentId,
+        name: child.student.name,
+        weekStart: monday,
+        attendance: {
+          days: week.length,
+          present: count("presente"),
+          absent: count("ausente"),
+          late: count("tarde"),
+          justified: count("justificada"),
+        },
+        newGrades: child.subjects.flatMap((s) =>
+          s.activities
+            .filter((a) => a.date >= monday && a.date <= now && a.points !== null)
+            .map((a) => ({
+              subjectName: s.subjectName,
+              activity: a.name,
+              points: a.points ?? 0,
+              maxPoints: a.maxPoints,
+            })),
+        ),
+        homework: child.homework
+          .filter((h) => h.weekStart === monday && h.homework)
+          .map((h) => ({ subjectName: h.subjectName, homework: h.homework ?? "" })),
+        nextCharge: next
+          ? { name: next.name, amountCents: next.amountCents, dueOn: next.dueOn, overdue: next.dueOn < now }
+          : null,
+        overdueCharges: charges.filter((c) => c.dueOn < now).length,
+      });
+    }
     return result;
   });
 

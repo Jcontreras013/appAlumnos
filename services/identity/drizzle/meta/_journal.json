@@ -127,6 +127,13 @@
       "when": 1796490566653,
       "tag": "0017_avisos_de_consultas",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796749040448,
+      "tag": "0018_preferencias_de_avisos",
+      "breakpoints": true
     }
   ]
 }

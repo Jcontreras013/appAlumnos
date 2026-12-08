@@ -28,7 +28,15 @@ export default async function StaffReportCardPage({
         <Link href={`/panel/alumnos/${id}`} className="text-sm text-slate-500 hover:text-slate-900">
           ← Ficha del alumno
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {child.student.sectionId && (
+            <Link
+              href={`/panel/observaciones?seccion=${child.student.sectionId}`}
+              className="text-sm font-semibold text-brand-700 hover:underline"
+            >
+              Observaciones de la sección
+            </Link>
+          )}
           <ReportCardLanguageSwitch base={`/panel/alumnos/${id}/boleta`} current={language} />
           <PrintButton />
         </div>
