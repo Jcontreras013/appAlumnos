@@ -1,7 +1,9 @@
 import { formatDay, formatLempiras, PAYMENT_METHOD_LABELS, type StudentAccountDto } from "@escolar/shared";
+import type { Route } from "next";
 import Link from "next/link";
 import { withdrawReportAction } from "./actions";
 import { PayOnlineForm, ProofUpload, ReportPaymentForm } from "./forms";
+import { BillingForm } from "./invoice-forms";
 
 /**
  * Estado de cuenta de un alumno para quien paga (la familia, o el alumno que responde por sí mismo):
@@ -132,15 +134,30 @@ export function AccountCard({ account: a, email }: { account: StudentAccountDto;
           <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Recibos</h3>
           <ul className="space-y-1 text-sm">
             {a.payments.map((p) => (
-              <li key={p.id} className="flex justify-between gap-2">
+              <li key={p.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 <Link href={`/panel/pagos/recibo/${p.id}`} className="text-brand-700 hover:underline">
                   Recibo {p.receiptNumber} · {PAYMENT_METHOD_LABELS[p.method]}
                   {p.status === "anulado" && " (anulado)"}
                 </Link>
-                <span className="tabular-nums">{formatLempiras(p.amountCents)}</span>
+                {p.invoice?.status === "emitida" && (
+                  <Link
+                    href={`/panel/pagos/factura/${p.invoice.id}` as Route}
+                    className="font-mono text-xs text-brand-700 hover:underline"
+                  >
+                    Factura {p.invoice.number}
+                  </Link>
+                )}
+                <span className="ml-auto tabular-nums">{formatLempiras(p.amountCents)}</span>
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {a.invoicing && (
+        <div className="border-t border-slate-100 pt-3">
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Factura</h3>
+          <BillingForm studentId={a.studentId} billing={a.billing} />
         </div>
       )}
     </section>

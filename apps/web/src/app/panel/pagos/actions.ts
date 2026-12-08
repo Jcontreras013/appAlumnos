@@ -23,7 +23,7 @@ export async function createFeeAction(_prev: FormState, formData: FormData): Pro
   const { accessToken } = await office();
   return runFormAction(formData, {
     schema: feeInputSchema,
-    fields: ["name", "amount", "dueOn", "scope", "gradeId", "sectionId", "targetId"],
+    fields: ["name", "amount", "dueOn", "scope", "gradeId", "sectionId", "targetId", "taxKind"],
     build: (v) => ({
       ...v,
       targetId: v.scope === "grado" ? v.gradeId : v.scope === "seccion" ? v.sectionId : v.targetId,

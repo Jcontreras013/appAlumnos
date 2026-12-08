@@ -15,6 +15,8 @@ export const ROLES = [
   "finanzas",
   "secretaria",
   "docente",
+  "enfermeria",
+  "psicologia",
   "padre",
   "estudiante",
 ] as const;
@@ -27,6 +29,8 @@ export const SCHOOL_ROLES = [
   "finanzas",
   "secretaria",
   "docente",
+  "enfermeria",
+  "psicologia",
   "padre",
   "estudiante",
 ] as const satisfies readonly Role[];
@@ -47,6 +51,8 @@ export const ROLE_LABELS: Record<Role, string> = {
   finanzas: "Finanzas",
   secretaria: "Secretaría",
   docente: "Docente",
+  enfermeria: "Enfermería",
+  psicologia: "Psicología y orientación",
   padre: "Familia",
   estudiante: "Alumno",
 };

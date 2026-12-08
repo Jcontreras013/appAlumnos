@@ -22,6 +22,15 @@ export interface SchoolDto {
   createdAt: string;
 }
 
+/** Lo que cualquiera puede ver de un centro activo (su página pública de admisiones). */
+export interface PublicSchoolDto {
+  id: string;
+  slug: string;
+  name: string;
+  logoVersion: number | null;
+  brandColor: string | null;
+}
+
 export interface UserDto {
   id: string;
   schoolId: string | null;

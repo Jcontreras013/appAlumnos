@@ -436,6 +436,23 @@ Está en **Mensajes**, con un contador de conversaciones sin leer en el menú.
   `-c fcmSecretArn=arn:aws:secretsmanager:...`. La app necesita además el `google-services.json` del
   mismo proyecto de Firebase (ver `apps/mobile/README.md`).
 
+## Entrar con Google o Microsoft
+
+- OpenID Connect con flujo de código y PKCE. La web (`/oidc/<proveedor>`) manda a la persona a la
+  página del proveedor con `state`, `nonce` y el reto PKCE guardados en una cookie httpOnly de 10
+  minutos; al volver (`/oidc/<proveedor>/callback`) revisa el `state` y le pasa el código a
+  `identity`, que lo cambia por el ID token directamente con el proveedor, revisa firma (JWKS),
+  emisor, audiencia, vigencia y `nonce`, y abre la sesión como con la contraseña (con el código de la
+  verificación en dos pasos si la persona la tiene).
+- No crea cuentas: la cuenta de Google o Microsoft se conecta a una cuenta de CONECTA que ya existe
+  (tabla `user_identities`, una por proveedor). Se conecta sola solo si el proveedor responde por el
+  correo: Gmail o Google Workspace (`hd`) con `email_verified`, cuentas personales de Microsoft, o
+  Microsoft 365 con el dominio verificado (`xms_edov`). Si no, la persona la conecta desde «Mi
+  cuenta» después de entrar con su contraseña.
+- Se activa con `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` y `MICROSOFT_CLIENT_ID`/
+  `MICROSOFT_CLIENT_SECRET` en `identity` (opcional `MICROSOFT_TENANT`, por defecto `common`); en AWS,
+  con los secretos `escolar/<ambiente>/google` y `/microsoft` (ver `docs/despliegue.md`).
+
 ## Documentos del centro
 
 «Documentos» en el panel (dirección, coordinación, secretaría y maestros): circulares, actas,

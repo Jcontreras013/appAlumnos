@@ -44,6 +44,7 @@ async function openSession(
   user: User,
   chosen: ResolvedMembership,
   action: string,
+  data?: Record<string, unknown>,
 ): Promise<LoginResponseDto> {
   const { refreshTokenId: _, ...pair } = await tokens.issuePair(tx, { user, membership: chosen.membership });
   await tx.update(users).set({ lastMembershipId: chosen.membership.id }).where(eq(users.id, user.id));
@@ -53,6 +54,7 @@ async function openSession(
     actorUserId: user.id,
     entityType: "membership",
     entityId: chosen.membership.id,
+    data,
   });
   return { ...pair, user: toUserDto(user, chosen.membership) };
 }
@@ -89,6 +91,49 @@ async function registerFailure(db: Db, request: FastifyRequest, user: User, reas
     entityId: user.id,
     data: { reason },
   });
+}
+
+/**
+ * La persona ya probó quién es (contraseña, o su cuenta de Google o Microsoft): entra al último centro
+ * que usó o, si tiene la verificación en dos pasos, recibe el desafío para el código.
+ */
+export async function completeLogin(
+  db: Db,
+  tokens: TokenService,
+  request: FastifyRequest,
+  user: User,
+  via?: string,
+): Promise<LoginResultDto> {
+  const options = await usableMemberships(db, user.id);
+  if (options.length === 0) {
+    throw forbidden("Tu cuenta no tiene acceso activo a ningún centro. Comunícate con la dirección.");
+  }
+
+  // Con verificación en dos pasos: todavía no hay sesión, solo un desafío para el código.
+  if (user.totpEnabledAt && user.totpSecret) {
+    const challenge = randomBytes(32).toString("base64url");
+    await db
+      .update(users)
+      .set({
+        failedLogins: 0,
+        lockedUntil: null,
+        mfaChallengeHash: sha256(challenge),
+        mfaChallengeExpiresAt: new Date(Date.now() + MFA_CHALLENGE_MINUTES * 60_000),
+      })
+      .where(eq(users.id, user.id));
+    return { mfaRequired: true, challenge };
+  }
+
+  await db
+    .update(users)
+    .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() })
+    .where(eq(users.id, user.id));
+  // Se entra directo al último centro usado; desde el panel se puede cambiar.
+  const chosen = options.find((o) => o.membership.id === user.lastMembershipId) ?? options[0];
+  if (!chosen) throw forbidden();
+  return db.transaction((tx) =>
+    openSession(tx, tokens, request, user, chosen, "auth.login", via ? { via } : undefined),
+  );
 }
 
 /** Con qué entra la persona (para la app de autenticación). */
@@ -139,34 +184,7 @@ export async function authRoutes(app: FastifyInstance, { db, keys, tokens, setti
         throw unauthorized(INVALID_CREDENTIALS);
       }
 
-      const options = await usableMemberships(db, user.id);
-      if (options.length === 0) {
-        throw forbidden("Tu cuenta no tiene acceso activo a ningún centro. Comunícate con la dirección.");
-      }
-
-      // Con verificación en dos pasos: todavía no hay sesión, solo un desafío para el código.
-      if (user.totpEnabledAt && user.totpSecret) {
-        const challenge = randomBytes(32).toString("base64url");
-        await db
-          .update(users)
-          .set({
-            failedLogins: 0,
-            lockedUntil: null,
-            mfaChallengeHash: sha256(challenge),
-            mfaChallengeExpiresAt: new Date(Date.now() + MFA_CHALLENGE_MINUTES * 60_000),
-          })
-          .where(eq(users.id, user.id));
-        return { mfaRequired: true, challenge };
-      }
-
-      await db
-        .update(users)
-        .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() })
-        .where(eq(users.id, user.id));
-      // Se entra directo al último centro usado; desde el panel se puede cambiar.
-      const chosen = options.find((o) => o.membership.id === user.lastMembershipId) ?? options[0];
-      if (!chosen) throw forbidden();
-      return db.transaction((tx) => openSession(tx, tokens, request, user, chosen, "auth.login"));
+      return completeLogin(db, tokens, request, user);
     },
   );
 

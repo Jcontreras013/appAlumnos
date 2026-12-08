@@ -87,6 +87,23 @@ registros; las llaves se crean y se guardan directo en AWS Secrets Manager.
    `FCM_SERVICE_ACCOUNT` y el JSON de la cuenta de servicio de Firebase (ver
    [`apps/mobile/README.md`](../apps/mobile/README.md)). Volver a desplegar.
 
+   **Entrar con Google o Microsoft (opcional):** la persona conecta su cuenta en «Mi cuenta» y luego
+   entra con un botón. La dirección de regreso es `https://<DOMINIO>/oidc/google/callback` (o
+   `/oidc/microsoft/callback`).
+   - Google: en Google Cloud Console → APIs y servicios → Pantalla de consentimiento de OAuth (tipo
+     «Externo», con el nombre CONECTA y la política de privacidad), y luego Credenciales → Crear ID de
+     cliente de OAuth → «Aplicación web», con esa dirección de regreso. Secreto
+     `escolar/prod/google` con las claves `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
+   - Microsoft: en Microsoft Entra ID → Registros de aplicaciones → Nuevo registro, «Cuentas de
+     cualquier directorio organizativo y cuentas personales de Microsoft», plataforma «Web» con esa
+     dirección de regreso; en «Certificados y secretos», un secreto de cliente (vence: anotar la
+     fecha). Secreto `escolar/prod/microsoft` con `MICROSOFT_CLIENT_ID` (el «Id. de aplicación») y
+     `MICROSOFT_CLIENT_SECRET`. Para que las cuentas de Microsoft 365 del colegio se conecten solas
+     por su correo, en «Configuración del token» agregar la notificación opcional `xms_edov`.
+   - Volver a desplegar. Sin estos secretos, los botones no aparecen. En la app de Android tampoco
+     aparecen (Google no deja entrar desde dentro de una app): ahí se entra con la contraseña y la
+     huella.
+
 10. **Centro de demostración (opcional):** un secreto `DEMO_PASSWORD` en el ambiente y **Actions →
     «Cargar el centro de demostración» → Run workflow**. La contraseña sigue la misma regla que en
     CONECTA: mínimo 10 caracteres y que no sea de las muy usadas (nada de «demo», «colegio», «escuela»

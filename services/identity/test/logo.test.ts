@@ -129,3 +129,37 @@ describe("color del colegio", () => {
     expect((await setColor(parent, "rojo")).statusCode).toBe(403);
   });
 });
+
+describe("página pública del centro", () => {
+  it("muestra nombre, logo y color sin iniciar sesión, solo de centros activos", async () => {
+    expect((await upload(school.adminToken, `data:image/png;base64,${b64(PNG)}`)).statusCode).toBe(200);
+    const res = await ctx.app.inject({ url: "/public/schools/colegio-logo" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      id: school.schoolId,
+      slug: "colegio-logo",
+      name: expect.any(String),
+      logoVersion: expect.any(Number),
+      brandColor: "azul",
+    });
+    // Nada de RTN, código ni datos internos
+    expect(res.json()).not.toHaveProperty("rtn");
+    const logo = await ctx.app.inject({ url: "/public/schools/colegio-logo/logo" });
+    expect(logo.statusCode).toBe(200);
+    expect(logo.headers["content-type"]).toMatch(/^image\//);
+
+    expect((await ctx.app.inject({ url: "/public/schools/no-existe" })).statusCode).toBe(404);
+    expect((await ctx.app.inject({ url: "/public/schools/..%2Fadmin" })).statusCode).toBe(404);
+
+    const superToken = await ctx.tokenFor(SUPERADMIN.email, SUPERADMIN.password);
+    const off = await ctx.app.inject({
+      method: "POST",
+      url: `/schools/${school.schoolId}/status`,
+      headers: ctx.auth(superToken),
+      payload: { active: false },
+    });
+    expect(off.statusCode).toBe(200);
+    expect((await ctx.app.inject({ url: "/public/schools/colegio-logo" })).statusCode).toBe(404);
+    expect((await ctx.app.inject({ url: "/public/schools/colegio-logo/logo" })).statusCode).toBe(404);
+  });
+});

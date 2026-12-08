@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChildOverview } from "@/components/child-overview";
 import { ExcusePanel } from "@/components/excuse-panel";
+import { FamilyHealth } from "@/components/family-health";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
@@ -14,13 +15,14 @@ export default async function ChildPage({ params }: PageProps<"/panel/familia/[i
   const session = await requireRole("padre");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [child, schedule, excuses] = await Promise.all([
+  const [child, schedule, excuses, health] = await Promise.all([
     academic.familyChild(session.accessToken, id).catch((err) => {
       if (err instanceof ServiceError && (err.status === 404 || err.status === 400)) notFound();
       throw err;
     }),
     academic.childSchedule(session.accessToken, id).catch(() => null),
     academic.familyExcuses(session.accessToken, id).catch(() => []),
+    academic.familyHealth(session.accessToken, id).catch(() => null),
   ]);
   const today = todayInHonduras();
   const absences = child.attendance.recent
@@ -51,6 +53,8 @@ export default async function ChildPage({ params }: PageProps<"/panel/familia/[i
       <ChildOverview child={child} schedule={schedule} viewer="familia" />
 
       <ExcusePanel studentId={student.id} today={today} absences={absences} excuses={excuses} />
+
+      {health && <FamilyHealth health={health} />}
     </div>
   );
 }

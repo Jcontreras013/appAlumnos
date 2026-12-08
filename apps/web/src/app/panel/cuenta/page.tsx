@@ -1,11 +1,14 @@
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
+  formatDay,
   formatNationalId,
   noticeTopicsFor,
+  OIDC_PROVIDER_LABELS,
   PUSH_ROLES,
   ROLE_LABELS,
   type Role,
   type SchoolRole,
+  todayInHonduras,
 } from "@escolar/shared";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
@@ -13,15 +16,31 @@ import { ChangePasswordForm } from "@/components/change-password-form";
 import { PushToggle } from "@/components/messages/push-toggle";
 import { MfaSetup } from "@/components/mfa-setup";
 import { NotificationPreferences } from "@/components/notification-preferences";
+import { OidcConnectLink, ProviderLogo } from "@/components/oidc-buttons";
 import { ThemePicker } from "@/components/theme-toggle";
 import { getSession } from "@/lib/dal";
 import { identity } from "@/lib/identity";
+import { oidcMessage } from "@/lib/oidc-messages";
+import { currentAccount } from "@/lib/session";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { unlinkAccountAction } from "../actions";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
 
-export default async function AccountPage() {
-  const [{ user, current, mfa, accessToken }, jar] = await Promise.all([getSession(), cookies()]);
+export default async function AccountPage({ searchParams }: PageProps<"/panel/cuenta">) {
+  const [{ user, current, mfa, accessToken }, jar, query, account] = await Promise.all([
+    getSession(),
+    cookies(),
+    searchParams,
+    currentAccount(),
+  ]);
+  // Entrar con Google o Microsoft: los que la instalación configuró y los que esta persona conectó.
+  const [{ providers }, linked] = await Promise.all([
+    identity.oidcProviders().catch(() => ({ providers: [] })),
+    identity.linkedAccounts(accessToken).catch(() => []),
+  ]);
+  const linkError = oidcMessage(query.conectar, query.con);
+  const justLinked = typeof query.conectada === "string" ? query.conectada : null;
   // Avisos al teléfono: solo los roles que pueden recibirlos.
   const pushable = (PUSH_ROLES as readonly Role[]).includes(user.role);
   const [prefs, push] = pushable
@@ -45,6 +64,71 @@ export default async function AccountPage() {
           <p className="font-medium tabular-nums text-slate-900">{formatNationalId(user.nationalId)}</p>
         )}
       </section>
+      {providers.length > 0 && (
+        <section className="card space-y-3 p-5" id="entrar-con">
+          <div>
+            <h2 className="font-semibold text-slate-900">Entrar con Google o Microsoft</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Conecta tu cuenta una vez y desde ahí entra con un botón, sin escribir la contraseña. Tu
+              contraseña de CONECTA sigue sirviendo.
+            </p>
+          </div>
+          {linkError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            >
+              {linkError}
+            </p>
+          )}
+          {justLinked && !linkError && (
+            <p
+              role="status"
+              className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900"
+            >
+              Listo: la próxima vez toca «Continuar con{" "}
+              {OIDC_PROVIDER_LABELS[justLinked as keyof typeof OIDC_PROVIDER_LABELS] ?? "Google"}» en la
+              pantalla de entrada.
+            </p>
+          )}
+          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {providers.map(({ id }) => {
+              const link = linked.find((l) => l.provider === id);
+              return (
+                <li
+                  key={id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-sm"
+                >
+                  <span className="flex items-center gap-3">
+                    <ProviderLogo provider={id} />
+                    <span>
+                      <span className="font-medium text-slate-900">{OIDC_PROVIDER_LABELS[id]}</span>
+                      <span className="block text-xs text-slate-500">
+                        {link
+                          ? `${link.email ?? "Conectada"} · desde ${formatDay(todayInHonduras(new Date(link.linkedAt)))}`
+                          : "Sin conectar"}
+                      </span>
+                    </span>
+                  </span>
+                  {link ? (
+                    <form action={unlinkAccountAction}>
+                      <input type="hidden" name="provider" value={id} />
+                      <button
+                        type="submit"
+                        className="text-sm font-semibold text-slate-500 hover:text-red-700"
+                      >
+                        Quitar
+                      </button>
+                    </form>
+                  ) : (
+                    <OidcConnectLink provider={id} account={account} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <section className="card space-y-3 p-5">
         <div>
           <h2 className="font-semibold text-slate-900">Apariencia</h2>

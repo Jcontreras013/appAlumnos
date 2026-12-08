@@ -2,6 +2,12 @@ import "server-only";
 import type {
   AbsenceExcuseDto,
   ActivityInput,
+  AdmissionCreatedDto,
+  AdmissionDetailDto,
+  AdmissionInboxDto,
+  AdmissionPublicStatusDto,
+  AdmissionSettingsDto,
+  AdmissionSettingsInput,
   AnnouncementAcksDto,
   AnnouncementAnswerInput,
   AnnouncementDto,
@@ -12,6 +18,8 @@ import type {
   AttendanceSheetDto,
   AuditEventDto,
   BalanceRowDto,
+  BillingDto,
+  BillingInput,
   ChangeRequestDto,
   ChangeRequestKind,
   ClassChatDto,
@@ -34,6 +42,9 @@ import type {
   ConductIncidentDto,
   ConductOverviewDto,
   ConductStudentOptionDto,
+  CounselingCaseDto,
+  CounselingNoteDto,
+  CounselingStudentDto,
   CoverageDto,
   CreateDocumentInput,
   CreatePlanInput,
@@ -47,9 +58,13 @@ import type {
   ExcuseReviewInput,
   FamilyChildDto,
   FamilyChildSummaryDto,
+  FamilyHealthDto,
   FamilyWeekDto,
   FeeDto,
   FeeRequest,
+  FiscalRangeInput,
+  FiscalSettingsDto,
+  FiscalSettingsInput,
   FollowUpDto,
   FollowUpInput,
   GlobalSearchDto,
@@ -59,6 +74,8 @@ import type {
   GradingPeriodDto,
   GuardianInput,
   GuardianUpdate,
+  HealthRecordDto,
+  HealthStudentDto,
   ImportResultDto,
   IncidentInput,
   InquiryAnswerInput,
@@ -66,12 +83,16 @@ import type {
   InquiryDto,
   InquiryInput,
   InquiryTargetsDto,
+  InvoiceBookDto,
+  InvoiceDto,
+  IssueInvoiceInput,
   LeaveDto,
   LeaveInput,
   LessonPlanDto,
   LibraryItemDto,
   LibraryLinkInput,
   MeasureInput,
+  NurseVisitDto,
   OfficePaymentInput,
   OnlinePaymentStartDto,
   PaymentDto,
@@ -91,6 +112,7 @@ import type {
   PortalAccessInput,
   PromotionInput,
   PromotionSummaryDto,
+  PublicAdmissionDto,
   QuizAiQuestionsDto,
   QuizAiQuestionsInput,
   QuizAiReviewDto,
@@ -101,6 +123,7 @@ import type {
   ReceivedQuery,
   ReceivedReportDto,
   RecoveriesInput,
+  ReferralDto,
   RegionalExportDto,
   RegionalOverviewDto,
   RegionalSchoolDetailDto,
@@ -616,6 +639,35 @@ export const academic = {
     call<PaymentSettingsDto>("/payment-settings", { method: "PUT", token, body: input }),
   saveBankInfo: (token: string, bankInfo: string) =>
     call<PaymentSettingsDto>("/payment-settings/bank-info", { method: "PUT", token, body: { bankInfo } }),
+  // Facturación con CAI
+  fiscalSettings: (token: string) => call<FiscalSettingsDto>("/fiscal-settings", { token }),
+  saveFiscalSettings: (token: string, input: FiscalSettingsInput) =>
+    call<FiscalSettingsDto>("/fiscal-settings", { method: "PUT", token, body: input }),
+  addFiscalRange: (token: string, input: FiscalRangeInput) =>
+    call<FiscalSettingsDto>("/fiscal-ranges", { method: "POST", token, body: input }),
+  retireFiscalRange: (token: string, id: string) =>
+    call<FiscalSettingsDto>(`/fiscal-ranges/${id}/retire`, { method: "POST", token, body: {} }),
+  issueInvoice: (token: string, paymentId: string, input: IssueInvoiceInput) =>
+    call<InvoiceDto>(`/payments/${paymentId}/invoice`, { method: "POST", token, body: input }),
+  invoice: (token: string, id: string) => call<InvoiceDto>(`/invoices/${id}`, { token }),
+  voidInvoice: (token: string, id: string, reason: string) =>
+    call<InvoiceDto>(`/invoices/${id}/void`, { method: "POST", token, body: { reason } }),
+  invoiceBook: (token: string, month?: string) =>
+    call<InvoiceBookDto>(`/invoices${month ? `?mes=${month}` : ""}`, { token }),
+  /** A nombre de quién se factura: la oficina (alumno), la familia (su hijo) o el alumno que paga lo suyo. */
+  saveBilling: (
+    token: string,
+    who: { studentId: string; as: "office" | "family" } | "me",
+    input: BillingInput,
+  ) =>
+    call<BillingDto>(
+      who === "me"
+        ? "/student/me/billing"
+        : who.as === "office"
+          ? `/students/${who.studentId}/billing`
+          : `/family/children/${who.studentId}/billing`,
+      { method: "PUT", token, body: input },
+    ),
   // Avisos de pago por depósito o transferencia
   reportChildPayment: (token: string, studentId: string, input: PaymentReportInput) =>
     call<PaymentDto>(`/family/children/${studentId}/report`, { method: "POST", token, body: input }),
@@ -737,6 +789,70 @@ export const academic = {
     call<PlanDetailDto>(`/plans/${id}/submit`, { method: "POST", token, body: input }),
   reviewPlan: (token: string, id: string, input: ReviewPlanInput) =>
     call<PlanDetailDto>(`/plans/${id}/review`, { method: "POST", token, body: input }),
+
+  // ── Admisiones en línea ──
+  /** Lo público va sin sesión; la IP de la familia viaja para frenar envíos en masa. */
+  publicAdmission: (schoolId: string) => call<PublicAdmissionDto>(`/public/admissions/${schoolId}`),
+  submitAdmission: (schoolId: string, input: unknown, clientIp: string | null) =>
+    call<AdmissionCreatedDto>(`/public/admissions/${schoolId}/applications`, {
+      method: "POST",
+      body: input,
+      headers: clientIp ? { "x-client-ip": clientIp } : {},
+    }),
+  lookupAdmission: (schoolId: string, input: { code: string; birthDate: string }, clientIp: string | null) =>
+    call<AdmissionPublicStatusDto & { uploadToken: string | null }>(`/public/admissions/${schoolId}/lookup`, {
+      method: "POST",
+      body: input,
+      headers: clientIp ? { "x-client-ip": clientIp } : {},
+    }),
+  admissionSettings: (token: string) => call<AdmissionSettingsDto>("/admissions/settings", { token }),
+  saveAdmissionSettings: (token: string, input: AdmissionSettingsInput) =>
+    call<AdmissionSettingsDto>("/admissions/settings", { method: "PUT", token, body: input }),
+  admissions: (token: string) => call<AdmissionInboxDto>("/admissions", { token }),
+  pendingAdmissions: (token: string) => call<{ count: number }>("/admissions/pending", { token }),
+  admission: (token: string, id: string) => call<AdmissionDetailDto>(`/admissions/${id}`, { token }),
+  setAdmissionStatus: (
+    token: string,
+    id: string,
+    input: { status: string; familyMessage?: string; staffNotes?: string },
+  ) => call<AdmissionDetailDto>(`/admissions/${id}/status`, { method: "POST", token, body: input }),
+  enrollAdmission: (token: string, id: string, sectionId: string) =>
+    call<AdmissionDetailDto>(`/admissions/${id}/enroll`, { method: "POST", token, body: { sectionId } }),
+
+  // Enfermería y psicología
+  healthStudents: (token: string, q = "") =>
+    call<HealthStudentDto[]>(`/health/students?q=${encodeURIComponent(q)}`, { token }),
+  healthRecord: (token: string, studentId: string) =>
+    call<HealthRecordDto>(`/health/students/${studentId}`, { token }),
+  saveHealthRecord: (token: string, studentId: string, input: unknown) =>
+    call<void>(`/health/students/${studentId}`, { method: "PUT", token, body: input }),
+  studentVisits: (token: string, studentId: string) =>
+    call<NurseVisitDto[]>(`/health/students/${studentId}/visits`, { token }),
+  nurseVisits: (token: string, range: { desde?: string; hasta?: string } = {}) => {
+    const qs = new URLSearchParams(Object.entries(range).filter((e): e is [string, string] => Boolean(e[1])));
+    return call<NurseVisitDto[]>(`/nurse-visits${qs.size ? `?${qs}` : ""}`, { token });
+  },
+  createNurseVisit: (token: string, input: unknown) =>
+    call<NurseVisitDto>("/nurse-visits", { method: "POST", token, body: input }),
+  familyHealth: (token: string, studentId: string) =>
+    call<FamilyHealthDto>(`/family/children/${studentId}/health`, { token }),
+  counselingCases: (token: string) => call<CounselingCaseDto[]>("/counseling/cases", { token }),
+  counselingSummary: (token: string) =>
+    call<{ pendingReferrals: number; followUpsThisWeek: number }>("/counseling/summary", { token }),
+  counselingStudent: (token: string, studentId: string) =>
+    call<CounselingStudentDto>(`/counseling/students/${studentId}`, { token }),
+  createCounselingNote: (token: string, input: unknown) =>
+    call<CounselingNoteDto>("/counseling/notes", { method: "POST", token, body: input }),
+  updateCounselingNote: (token: string, id: string, input: unknown) =>
+    call<CounselingNoteDto>(`/counseling/notes/${id}`, { method: "PUT", token, body: input }),
+  referrals: (token: string, estado: "abiertas" | "cerradas" = "abiertas") =>
+    call<ReferralDto[]>(`/counseling/referrals?estado=${estado}`, { token }),
+  referralStudents: (token: string, q: string) =>
+    call<HealthStudentDto[]>(`/counseling/referral-students?q=${encodeURIComponent(q)}`, { token }),
+  createReferral: (token: string, input: unknown) =>
+    call<ReferralDto>("/counseling/referrals", { method: "POST", token, body: input }),
+  updateReferral: (token: string, id: string, input: unknown) =>
+    call<ReferralDto>(`/counseling/referrals/${id}`, { method: "PUT", token, body: input }),
 
   importStudents: (token: string, rows: Record<string, string>[], dryRun: boolean) =>
     call<ImportResultDto>("/students/import", { method: "POST", token, body: { rows, dryRun } }),

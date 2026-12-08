@@ -9,6 +9,7 @@ import * as schema from "../src/db/schema";
 import type { NativePushSender } from "../src/lib/fcm";
 import { memoryFileStore } from "../src/lib/files";
 import { generateSigningKeys } from "../src/lib/keys";
+import type { OidcClient } from "../src/lib/oidc";
 import type { PushSender } from "../src/lib/push";
 import { grantAccess } from "../src/lib/users";
 
@@ -21,7 +22,7 @@ export const PASSWORD = "contraseña-de-prueba-1";
  */
 export async function setupIdentity(
   settings: Partial<TokenSettings> & { requireMfa?: boolean } = {},
-  options: { push?: PushSender; nativePush?: NativePushSender; now?: () => Date } = {},
+  options: { push?: PushSender; nativePush?: NativePushSender; now?: () => Date; oidc?: OidcClient } = {},
 ) {
   const client = new PGlite();
   const db = drizzle(client, { schema }) as unknown as Db;
@@ -37,6 +38,7 @@ export async function setupIdentity(
     push: options.push ?? null,
     nativePush: options.nativePush ?? null,
     files,
+    oidc: options.oidc ?? null,
     now: options.now,
   });
   await grantAccess(db, { name: "Root", role: "superadmin", ...SUPERADMIN });

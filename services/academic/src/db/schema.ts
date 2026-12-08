@@ -1,4 +1,6 @@
 import {
+  type AdmissionDocKind,
+  type AdmissionStatus,
   ANNOUNCEMENT_AUDIENCES,
   type AnnouncementResponse,
   ATTENDANCE_STATUSES,
@@ -7,6 +9,7 @@ import {
   CONDUCT_CATEGORIES,
   CONDUCT_MEASURES,
   CONDUCT_SEVERITIES,
+  type CounselingKind,
   DAY_OFF_KINDS,
   DEFAULT_PASSING_GRADE,
   type DocContent,
@@ -21,10 +24,12 @@ import {
   type LibraryAudience,
   type LibraryKind,
   type MeetingPlace,
+  type NurseOutcome,
   PLAN_STATUSES,
   type PlanContent,
   type PlanField,
   type QuestionKind,
+  type ReferralStatus,
   type SubjectLanguage,
   type TransferSnapshot,
 } from "@escolar/shared";
@@ -259,6 +264,9 @@ export const students = pgTable(
      * su cuenta ve sus cobros y paga.
      */
     selfResponsible: boolean("self_responsible").notNull().default(false),
+    /** A nombre de quién salen sus facturas (si no hay, «Consumidor final») y su RTN. */
+    billingName: text("billing_name"),
+    billingRtn: text("billing_rtn"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1148,6 +1156,8 @@ export const feeItems = pgTable(
     scope: text("scope").notNull(),
     targetId: uuid("target_id"),
     scopeLabel: text("scope_label").notNull(),
+    /** ISV en la factura: «exento» (la enseñanza), «gravado15» o «gravado18» (el monto incluye el ISV). */
+    taxKind: text("tax_kind").notNull().default("exento"),
     createdByUserId: uuid("created_by_user_id").notNull(),
     createdByName: text("created_by_name").notNull(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
@@ -1157,6 +1167,7 @@ export const feeItems = pgTable(
     unique("fee_items_tenant_key").on(t.schoolId, t.id),
     index("fee_items_school_idx").on(t.schoolId, t.createdAt),
     check("fee_items_scope", sql`${t.scope} in ('centro', 'grado', 'seccion', 'alumno')`),
+    check("fee_items_tax_kind", sql`${t.taxKind} in ('exento', 'gravado15', 'gravado18')`),
     check("fee_items_amount", sql`${t.amountCents} > 0`),
   ],
 );
@@ -1275,6 +1286,139 @@ export const paymentSettings = pgTable("payment_settings", {
   updatedByUserId: uuid("updated_by_user_id").notNull(),
   updatedAt: updatedAt(),
 });
+
+// ───────────────────────────── Facturación con CAI (SAR) ─────────────────────────────
+
+/** Los datos del centro como emisor de facturas (Régimen de Facturación del SAR). */
+export const fiscalSettings = pgTable("fiscal_settings", {
+  schoolId: uuid("school_id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  /** Emitir la factura sola al confirmar cada pago. */
+  autoIssue: boolean("auto_issue").notNull().default(true),
+  rtn: text("rtn").notNull(),
+  legalName: text("legal_name").notNull(),
+  tradeName: text("trade_name"),
+  address: text("address").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  updatedByUserId: uuid("updated_by_user_id").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * Un rango de numeración autorizado por la SAR (CAI) para el sistema del centro. Las facturas toman
+ * `next_number` y lo suben de uno en uno; con varios rangos vigentes se termina primero el más viejo.
+ */
+export const fiscalRanges = pgTable(
+  "fiscal_ranges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    docType: text("doc_type").notNull().default("01"),
+    cai: text("cai").notNull(),
+    establishment: text("establishment").notNull(),
+    emissionPoint: text("emission_point").notNull(),
+    rangeFrom: integer("range_from").notNull(),
+    rangeTo: integer("range_to").notNull(),
+    deadline: date("deadline", { mode: "string" }).notNull(),
+    nextNumber: integer("next_number").notNull(),
+    /** La dirección lo dio de baja (por ejemplo, se registró mal): ya no se usa. */
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+    createdByUserId: uuid("created_by_user_id").notNull(),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("fiscal_ranges_tenant_key").on(t.schoolId, t.id),
+    unique("fiscal_ranges_cai_unique").on(t.schoolId, t.cai),
+    index("fiscal_ranges_school_idx").on(t.schoolId, t.createdAt),
+    check("fiscal_ranges_bounds", sql`${t.rangeFrom} >= 1 and ${t.rangeTo} >= ${t.rangeFrom}`),
+    check(
+      "fiscal_ranges_next",
+      sql`${t.nextNumber} >= ${t.rangeFrom} and ${t.nextNumber} <= ${t.rangeTo} + 1`,
+    ),
+  ],
+);
+
+/**
+ * Una factura emitida. Guarda una copia de todo lo que se imprimió (emisor, CAI, rango, importes): si
+ * después cambian los datos del centro, la factura sigue diciendo lo mismo. Anulada conserva su número.
+ */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    rangeId: uuid("range_id").notNull(),
+    paymentId: uuid("payment_id"),
+    studentId: uuid("student_id").notNull(),
+    number: integer("number").notNull(),
+    fullNumber: text("full_number").notNull(),
+    cai: text("cai").notNull(),
+    rangeFrom: text("range_from").notNull(),
+    rangeTo: text("range_to").notNull(),
+    deadline: date("deadline", { mode: "string" }).notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    issuer: jsonb("issuer")
+      .$type<{
+        rtn: string;
+        legalName: string;
+        tradeName: string | null;
+        address: string;
+        phone: string;
+        email: string | null;
+      }>()
+      .notNull(),
+    buyerName: text("buyer_name").notNull(),
+    buyerRtn: text("buyer_rtn"),
+    studentName: text("student_name").notNull(),
+    lines: jsonb("lines")
+      .$type<
+        Array<{
+          description: string;
+          quantity: number;
+          unitCents: number;
+          discountCents: number;
+          taxKind: "exento" | "gravado15" | "gravado18";
+          totalCents: number;
+        }>
+      >()
+      .notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    exemptCents: integer("exempt_cents").notNull().default(0),
+    exoneratedCents: integer("exonerated_cents").notNull().default(0),
+    taxed15Cents: integer("taxed15_cents").notNull().default(0),
+    taxed18Cents: integer("taxed18_cents").notNull().default(0),
+    isv15Cents: integer("isv15_cents").notNull().default(0),
+    isv18Cents: integer("isv18_cents").notNull().default(0),
+    totalCents: integer("total_cents").notNull(),
+    exemptOrder: text("exempt_order"),
+    exoneratedRecord: text("exonerated_record"),
+    sagRecord: text("sag_record"),
+    status: text("status").notNull().default("emitida"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidReason: text("void_reason"),
+    voidedByName: text("voided_by_name"),
+    byUserId: uuid("by_user_id"),
+    byName: text("by_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("invoices_number_unique").on(t.rangeId, t.number),
+    index("invoices_school_idx").on(t.schoolId, t.issuedAt),
+    index("invoices_payment_idx").on(t.paymentId),
+    // Un pago tiene a lo sumo una factura vigente (las anuladas se quedan como historia).
+    uniqueIndex("invoices_payment_active")
+      .on(t.paymentId)
+      .where(sql`${t.status} = 'emitida' and ${t.paymentId} is not null`),
+    check("invoices_status", sql`${t.status} in ('emitida', 'anulada')`),
+    foreignKey({
+      name: "invoices_range_fk",
+      columns: [t.schoolId, t.rangeId],
+      foreignColumns: [fiscalRanges.schoolId, fiscalRanges.id],
+    }),
+  ],
+);
 
 /**
  * Solicitudes de la secretaría (crear un grado, una sección o una materia, o registrar el permiso de
@@ -1696,6 +1840,243 @@ export const absenceExcuses = pgTable(
   ],
 );
 
+// ───────────────────────────── Admisiones en línea ─────────────────────────────
+
+/** Si el centro recibe solicitudes de familias nuevas en su página pública, y para qué. */
+export const admissionSettings = pgTable("admission_settings", {
+  schoolId: uuid("school_id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  schoolYearId: uuid("school_year_id"),
+  gradeIds: jsonb("grade_ids").$type<string[]>().notNull().default([]),
+  intro: text("intro"),
+  requirements: text("requirements"),
+  updatedByUserId: uuid("updated_by_user_id").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * Una solicitud que llenó una familia nueva (sin cuenta). Guarda los datos tal como los escribió:
+ * el alumno y su responsable se crean solo al matricular. El código (8 letras y números) es lo que
+ * la familia usa, con la fecha de nacimiento, para ver cómo va.
+ */
+export const admissionApplications = pgTable(
+  "admission_applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    code: text("code").notNull(),
+    schoolYearId: uuid("school_year_id").notNull(),
+    gradeId: uuid("grade_id").notNull(),
+    status: text("status").$type<AdmissionStatus>().notNull().default("recibida"),
+    firstNames: text("first_names").notNull(),
+    lastNames: text("last_names").notNull(),
+    birthDate: date("birth_date", { mode: "string" }).notNull(),
+    sex: sexEnum("sex").notNull(),
+    nationalId: text("national_id"),
+    previousSchool: text("previous_school"),
+    medicalNotes: text("medical_notes"),
+    notes: text("notes"),
+    guardianName: text("guardian_name").notNull(),
+    guardianNationalId: text("guardian_national_id"),
+    guardianPhone: text("guardian_phone").notNull(),
+    guardianEmail: text("guardian_email"),
+    guardianRelationship: relationshipEnum("guardian_relationship").notNull(),
+    /** Lo que la secretaría le dice a la familia (lo ve al consultar). */
+    familyMessage: text("family_message"),
+    /** Notas internas: la familia nunca las ve. */
+    staffNotes: text("staff_notes"),
+    decidedByUserId: uuid("decided_by_user_id"),
+    decidedByName: text("decided_by_name"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** El alumno que se creó al matricular. */
+    studentId: uuid("student_id"),
+    /** Permiso para subir documentos (solo el hash; vence). */
+    uploadTokenHash: text("upload_token_hash"),
+    uploadTokenExpiresAt: timestamp("upload_token_expires_at", { withTimezone: true }),
+    /** Consultas fallidas seguidas con este código (se bloquea un rato para que no adivinen la fecha). */
+    failedLookups: integer("failed_lookups").notNull().default(0),
+    lookupLockedUntil: timestamp("lookup_locked_until", { withTimezone: true }),
+    /** Hash de la IP de quien envió (para frenar envíos en masa); nunca la IP en sí. */
+    sourceHash: text("source_hash"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("admission_applications_tenant_key").on(t.schoolId, t.id),
+    unique("admission_applications_code_unique").on(t.schoolId, t.code),
+    index("admission_applications_status_idx").on(t.schoolId, t.status, t.createdAt),
+    index("admission_applications_source_idx").on(t.schoolId, t.sourceHash, t.createdAt),
+    check(
+      "admission_applications_status",
+      sql`${t.status} in ('recibida', 'en_revision', 'aceptada', 'en_espera', 'rechazada', 'matriculada')`,
+    ),
+    foreignKey({
+      name: "admission_applications_grade_fk",
+      columns: [t.schoolId, t.gradeId],
+      foreignColumns: [grades.schoolId, grades.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "admission_applications_year_fk",
+      columns: [t.schoolId, t.schoolYearId],
+      foreignColumns: [schoolYears.schoolId, schoolYears.id],
+    }).onDelete("restrict"),
+  ],
+);
+
+export const admissionDocuments = pgTable(
+  "admission_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    applicationId: uuid("application_id").notNull(),
+    kind: text("kind").$type<AdmissionDocKind>().notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("admission_documents_application_idx").on(t.applicationId),
+    check("admission_documents_kind", sql`${t.kind} in ('partida', 'identidad', 'boleta', 'foto', 'otro')`),
+    foreignKey({
+      name: "admission_documents_application_fk",
+      columns: [t.schoolId, t.applicationId],
+      foreignColumns: [admissionApplications.schoolId, admissionApplications.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+// ───────────────────────────── Enfermería y psicología ─────────────────────────────
+
+/** Ficha de salud del alumno: lo que la enfermería necesita a mano (una por alumno). */
+export const studentHealth = pgTable(
+  "student_health",
+  {
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    bloodType: text("blood_type"),
+    allergies: text("allergies"),
+    conditions: text("conditions"),
+    medications: text("medications"),
+    emergencyName: text("emergency_name"),
+    emergencyPhone: text("emergency_phone"),
+    insurance: text("insurance"),
+    doctor: text("doctor"),
+    notes: text("notes"),
+    updatedByUserId: uuid("updated_by_user_id").notNull(),
+    updatedByName: text("updated_by_name").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: "student_health_pk", columns: [t.schoolId, t.studentId] }),
+    check(
+      "student_health_blood_type",
+      sql`${t.bloodType} is null or ${t.bloodType} in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')`,
+    ),
+    foreignKey({
+      name: "student_health_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Cada vez que un alumno pasa por enfermería (o primeros auxilios en la oficina). */
+export const nurseVisits = pgTable(
+  "nurse_visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+    reason: text("reason").notNull(),
+    care: text("care"),
+    medication: text("medication"),
+    temperature: numeric("temperature", { precision: 3, scale: 1, mode: "number" }),
+    outcome: text("outcome").$type<NurseOutcome>().notNull(),
+    familyNotified: boolean("family_notified").notNull().default(false),
+    byUserId: uuid("by_user_id").notNull(),
+    byName: text("by_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("nurse_visits_school_idx").on(t.schoolId, t.occurredAt),
+    index("nurse_visits_student_idx").on(t.studentId, t.occurredAt),
+    check(
+      "nurse_visits_outcome",
+      sql`${t.outcome} in ('regreso_a_clase', 'descanso', 'enviado_a_casa', 'referido', 'emergencia')`,
+    ),
+    foreignKey({
+      name: "nurse_visits_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Notas de psicología u orientación: confidenciales, solo las lee el personal de psicología. */
+export const counselingNotes = pgTable(
+  "counseling_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    sessionDate: date("session_date", { mode: "string" }).notNull(),
+    kind: text("kind").$type<CounselingKind>().notNull(),
+    summary: text("summary").notNull(),
+    agreements: text("agreements"),
+    followUpOn: date("follow_up_on", { mode: "string" }),
+    byUserId: uuid("by_user_id").notNull(),
+    byName: text("by_name").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("counseling_notes_student_idx").on(t.schoolId, t.studentId, t.sessionDate),
+    check(
+      "counseling_notes_kind",
+      sql`${t.kind} in ('entrevista_alumno', 'reunion_familia', 'seguimiento', 'derivacion_externa', 'otro')`,
+    ),
+    foreignKey({
+      name: "counseling_notes_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
+/** Un maestro (u otro del personal) pide que psicología atienda a un alumno. */
+export const counselingReferrals = pgTable(
+  "counseling_referrals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    reason: text("reason").notNull(),
+    byUserId: uuid("by_user_id").notNull(),
+    byName: text("by_name").notNull(),
+    status: text("status").$type<ReferralStatus>().notNull().default("pendiente"),
+    /** Lo que ve quien derivó: corto, sin detalles confidenciales. */
+    response: text("response"),
+    attendedByUserId: uuid("attended_by_user_id"),
+    attendedByName: text("attended_by_name"),
+    attendedAt: timestamp("attended_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("counseling_referrals_status_idx").on(t.schoolId, t.status, t.createdAt),
+    index("counseling_referrals_by_idx").on(t.schoolId, t.byUserId),
+    check("counseling_referrals_status", sql`${t.status} in ('pendiente', 'en_atencion', 'cerrada')`),
+    foreignKey({
+      name: "counseling_referrals_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 export type Activity = typeof activities.$inferSelect;
 export type StudentFollowUp = typeof studentFollowUps.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
@@ -1717,3 +2098,11 @@ export type ChangeRequest = typeof changeRequests.$inferSelect;
 export type FeeItem = typeof feeItems.$inferSelect;
 export type StudentCharge = typeof studentCharges.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
+export type FiscalRange = typeof fiscalRanges.$inferSelect;
+export type Invoice = typeof invoices.$inferSelect;
+export type AdmissionApplication = typeof admissionApplications.$inferSelect;
+export type AdmissionDocument = typeof admissionDocuments.$inferSelect;
+export type StudentHealth = typeof studentHealth.$inferSelect;
+export type NurseVisit = typeof nurseVisits.$inferSelect;
+export type CounselingNote = typeof counselingNotes.$inferSelect;
+export type CounselingReferral = typeof counselingReferrals.$inferSelect;

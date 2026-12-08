@@ -17,13 +17,14 @@ export default async function PaymentsPage() {
   const session = await requireRole("admin", "secretaria");
   const token = session.accessToken;
   const director = session.user.role === "admin";
-  const [balances, fees, recent, grades, sections, reported] = await Promise.all([
+  const [balances, fees, recent, grades, sections, reported, fiscal] = await Promise.all([
     academic.balances(token),
     academic.fees(token),
     academic.recentPayments(token),
     academic.listGrades(token),
     academic.listSections(token),
     academic.reportedPayments(token),
+    academic.fiscalSettings(token),
   ]);
   const pending = balances.reduce((sum, b) => sum + b.pendingCents, 0);
   const overdue = balances.reduce((sum, b) => sum + b.overdueCents, 0);
@@ -57,13 +58,44 @@ export default async function PaymentsPage() {
           <Link href="/panel/pagos/recibidos" className="btn-secondary">
             Reporte de lo recibido
           </Link>
-          {director && (
-            <Link href="/panel/pagos/configuracion" className="btn-secondary">
-              Configurar pagos
+          {fiscal.enabled && (
+            <Link href="/panel/pagos/facturas" className="btn-secondary">
+              Facturas del mes
             </Link>
+          )}
+          {director && (
+            <>
+              <Link href="/panel/pagos/facturacion" className="btn-secondary">
+                Facturación (CAI)
+              </Link>
+              <Link href="/panel/pagos/configuracion" className="btn-secondary">
+                Configurar pagos
+              </Link>
+            </>
           )}
         </div>
       </div>
+
+      {fiscal.enabled && fiscal.warnings.length > 0 && (
+        <div
+          className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          role="status"
+        >
+          <p className="font-semibold">Facturación</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {fiscal.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+          {director ? (
+            <Link href="/panel/pagos/facturacion" className="mt-2 inline-block font-semibold underline">
+              Ir a facturación
+            </Link>
+          ) : (
+            <p className="mt-1 text-xs">Avísale a la dirección.</p>
+          )}
+        </div>
+      )}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
@@ -288,6 +320,7 @@ export default async function PaymentsPage() {
           <FeeForm
             grades={grades.map((g) => ({ value: g.id, label: g.name }))}
             sections={sections.map((s) => ({ value: s.id, label: s.label }))}
+            invoicing={fiscal.enabled}
           />
         </aside>
       </div>

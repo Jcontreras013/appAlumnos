@@ -15,6 +15,7 @@ import type { IdentityClient } from "./lib/identity-client";
 import type { PlanDrafter } from "./lib/plan-assistant";
 import type { QuizAssistant } from "./lib/quiz-assistant";
 import type { ReportAssistant } from "./lib/report-assistant";
+import { admissionRoutes } from "./routes/admissions";
 import { announcementRoutes } from "./routes/announcements";
 import { auditLogRoutes } from "./routes/audit-log";
 import { calendarRoutes } from "./routes/calendar";
@@ -29,8 +30,10 @@ import { exportRoutes } from "./routes/exports";
 import { familyRoutes } from "./routes/family";
 import { finalRoutes } from "./routes/finals";
 import { followUpRoutes } from "./routes/followups";
+import { healthRoutes } from "./routes/health";
 import { importRoutes } from "./routes/import";
 import { inquiryRoutes } from "./routes/inquiries";
+import { invoicingRoutes } from "./routes/invoicing";
 import { libraryRoutes } from "./routes/library";
 import { observationRoutes } from "./routes/observations";
 import { paymentRoutes } from "./routes/payments";
@@ -110,6 +113,7 @@ export async function buildApp(options: BuildAppOptions) {
     await teacherTodayRoutes(scope, deps);
     await exportRoutes(scope, deps);
     await followUpRoutes(scope, deps);
+    await healthRoutes(scope, deps);
     await announcementRoutes(scope, deps);
     await inquiryRoutes(scope, deps);
     await auditLogRoutes(scope, deps);
@@ -123,6 +127,8 @@ export async function buildApp(options: BuildAppOptions) {
     await searchRoutes(scope, deps);
     await excuseRoutes(scope, deps);
     await observationRoutes(scope, deps);
+    await invoicingRoutes(scope, deps);
+    await admissionRoutes(scope, deps);
   });
   return app;
 }

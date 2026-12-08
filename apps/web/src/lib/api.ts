@@ -17,6 +17,7 @@ export class ServiceError extends Error {
 export type CallInit = Omit<RequestInit, "body"> & {
   token?: string;
   body?: unknown;
+  headers?: Record<string, string>;
   /** Cuánto esperar la respuesta (15 s por defecto; el asistente de planificación necesita más). */
   timeoutMs?: number;
 };
@@ -37,7 +38,7 @@ export function shouldRetry(method: string | undefined, err: unknown, attempt: n
 
 /** Llama a un microservicio desde el servidor de Next (BFF). El navegador nunca habla con ellos directo. */
 export async function serviceCall<T>(baseUrl: string, path: string, init: CallInit = {}): Promise<T> {
-  const { token, body, timeoutMs = 15_000, ...rest } = init;
+  const { token, body, timeoutMs = 15_000, headers: extraHeaders, ...rest } = init;
   const requestId = crypto.randomUUID();
   let response: Response | undefined;
   for (let attempt = 0; !response; attempt++) {
@@ -48,6 +49,7 @@ export async function serviceCall<T>(baseUrl: string, path: string, init: CallIn
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
         headers: {
+          ...extraHeaders,
           ...(body === undefined ? {} : { "content-type": "application/json" }),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
           "x-request-id": requestId,

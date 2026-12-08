@@ -9,7 +9,7 @@ import {
   withinNotifyHours,
   withinPersonalHours,
 } from "@escolar/shared";
-import { and, eq, gt, inArray, isNull, not, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, not, or, sql } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
 import { memberships, pushDevices, pushNotices, pushSubscriptions, schools, users } from "../db/schema";
 import { pushToUsers } from "./messages";
@@ -46,11 +46,11 @@ export async function requestNotices(
         eq(memberships.active, true),
         eq(users.active, true),
         inArray(memberships.role, [...allowedRoles]),
-        input.direction
-          ? input.userIds.length > 0
-            ? sql`(${inArray(memberships.userId, input.userIds)} or ${inArray(memberships.role, ["admin", "coordinador"])})`
-            : inArray(memberships.role, ["admin", "coordinador"])
-          : inArray(memberships.userId, input.userIds),
+        or(
+          input.userIds.length > 0 ? inArray(memberships.userId, input.userIds) : undefined,
+          input.direction ? inArray(memberships.role, ["admin", "coordinador"]) : undefined,
+          input.psychology ? eq(memberships.role, "psicologia") : undefined,
+        ),
       ),
     );
   let targets = rows.map((r) => r.userId).filter((id) => id !== sender.userId);

@@ -267,6 +267,27 @@
       "when": 1796750695401,
       "tag": "0037_observaciones_de_boleta",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796763532350,
+      "tag": "0038_facturacion_cai",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796765566745,
+      "tag": "0039_admisiones_en_linea",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796766566922,
+      "tag": "0040_enfermeria_y_psicologia",
+      "breakpoints": true
     }
   ]
 }

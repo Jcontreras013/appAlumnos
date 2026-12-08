@@ -47,6 +47,9 @@ export default async function PanelHome() {
   if (user.role === "padre" && !user.mustChangePassword) redirect("/panel/familia");
   // Los alumnos, a su aula virtual.
   if (user.role === "estudiante" && !user.mustChangePassword) redirect("/panel/aula");
+  // Enfermería y psicología, a su trabajo del día.
+  if (user.role === "enfermeria" && !user.mustChangePassword) redirect("/panel/enfermeria");
+  if (user.role === "psicologia" && !user.mustChangePassword) redirect("/panel/psicologia");
   const firstName = user.name.split(" ")[0];
   const greeting = (
     <div>

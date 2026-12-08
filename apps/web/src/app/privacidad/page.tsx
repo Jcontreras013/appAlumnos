@@ -34,6 +34,16 @@ export default function PrivacyPage() {
             los responsables de cada alumno.
           </li>
           <li>
+            De las familias que piden admisión en línea: los datos del alumno y del responsable que escriben
+            en la solicitud y los documentos que suben (partida, boleta, identidad). Solo los ven la dirección
+            y la secretaría de ese centro.
+          </li>
+          <li>
+            Si el centro usa enfermería o psicología: la ficha de salud del alumno (tipo de sangre, alergias,
+            condiciones, medicamentos y a quién llamar), sus visitas a enfermería y las notas de las
+            atenciones de psicología u orientación.
+          </li>
+          <li>
             De los alumnos con cuenta del aula virtual: su correo o número de identidad para entrar, las
             tareas que entregan (texto, fotos y documentos) y las respuestas de sus exámenes en línea.
           </li>
@@ -67,6 +77,11 @@ export default function PrivacyPage() {
           <li>
             Cada alumno ve solo sus clases, tareas, exámenes y notas. Sus entregas y respuestas las ven sus
             maestros y su familia.
+          </li>
+          <li>
+            La ficha de salud la ven la enfermería, la oficina y la dirección del centro; la familia ve lo
+            esencial y las visitas a enfermería de su hijo. Las notas de psicología solo las lee el personal
+            de psicología del centro (ni la dirección), y cada vez que se abre un expediente queda registrado.
           </li>
           <li>La dirección departamental o distrital ve lo que le corresponde de los centros a su cargo.</li>
           <li>El equipo técnico de {APP_NAME}, solo para dar soporte cuando el centro lo pide.</li>

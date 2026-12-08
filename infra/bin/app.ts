@@ -20,6 +20,8 @@ new EscolarStack(app, `Escolar-${stage}`, {
   groqModel: app.node.tryGetContext("groqModel"),
   pushSecretArn: app.node.tryGetContext("pushSecretArn"),
   fcmSecretArn: app.node.tryGetContext("fcmSecretArn"),
+  googleSecretArn: app.node.tryGetContext("googleSecretArn"),
+  microsoftSecretArn: app.node.tryGetContext("microsoftSecretArn"),
 });
 
 Tags.of(app).add("proyecto", "plataforma-escolar");

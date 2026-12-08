@@ -382,7 +382,7 @@ export const pushNotices = pgTable(
     // Los mismos valores que NOTICE_KINDS.
     check(
       "push_notices_kind_check",
-      sql`${t.kind} in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso', 'justificacion_nueva', 'justificacion_revisada', 'resumen_semanal')`,
+      sql`${t.kind} in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso', 'justificacion_nueva', 'justificacion_revisada', 'resumen_semanal', 'enfermeria_visita', 'derivacion_nueva')`,
     ),
   ],
 );
@@ -410,10 +410,37 @@ export const notificationPreferences = pgTable(
   ],
 );
 
+/**
+ * Cuentas de Google o Microsoft conectadas: con ellas la persona entra sin escribir la contraseña.
+ * `subject` es el identificador estable que da el proveedor (en Microsoft, «tid:oid»); nunca el correo,
+ * que puede cambiar. Una por proveedor y persona.
+ */
+export const userIdentities = pgTable(
+  "user_identities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    subject: text("subject").notNull(),
+    /** El correo de esa cuenta cuando se conectó (para que la persona la reconozca). */
+    email: text("email"),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("user_identities_subject").on(t.provider, t.subject),
+    unique("user_identities_user_provider").on(t.userId, t.provider),
+    check("user_identities_provider", sql`${t.provider} in ('google', 'microsoft')`),
+  ],
+);
+
 export type Department = typeof departments.$inferSelect;
 export type District = typeof districts.$inferSelect;
 export type School = typeof schools.$inferSelect;
 export type User = typeof users.$inferSelect;
+export type UserIdentity = typeof userIdentities.$inferSelect;
 export type Membership = typeof memberships.$inferSelect;
 export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;

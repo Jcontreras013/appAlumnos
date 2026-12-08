@@ -73,6 +73,13 @@ export interface EscolarStackProps extends StackProps {
    * avisos.
    */
   fcmSecretArn?: string;
+  /**
+   * Entrar con Google o Microsoft (opcionales, cada uno por su lado): ARN del secreto con
+   * GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET, y del secreto con MICROSOFT_CLIENT_ID y
+   * MICROSOFT_CLIENT_SECRET. Sin ellos se entra solo con usuario y contraseña.
+   */
+  googleSecretArn?: string;
+  microsoftSecretArn?: string;
 }
 
 /**
@@ -273,6 +280,12 @@ export class EscolarStack extends Stack {
     const fcmSecret = props.fcmSecretArn
       ? secretsmanager.Secret.fromSecretCompleteArn(this, "FcmSecret", props.fcmSecretArn)
       : undefined;
+    const googleSecret = props.googleSecretArn
+      ? secretsmanager.Secret.fromSecretCompleteArn(this, "GoogleSecret", props.googleSecretArn)
+      : undefined;
+    const microsoftSecret = props.microsoftSecretArn
+      ? secretsmanager.Secret.fromSecretCompleteArn(this, "MicrosoftSecret", props.microsoftSecretArn)
+      : undefined;
     // Fotos, videos y documentos de los mensajes: bucket privado y cifrado, solo por HTTPS. No hay
     // enlaces públicos: identity entrega cada archivo después de revisar quién lo pide.
     const attachmentsBucket = new s3.Bucket(this, "Adjuntos", {
@@ -319,6 +332,22 @@ export class EscolarStack extends Stack {
         // Avisos a la app de Android, por Firebase (también sale a internet por su IP pública).
         ...(fcmSecret
           ? { FCM_SERVICE_ACCOUNT: ecs.Secret.fromSecretsManager(fcmSecret, "FCM_SERVICE_ACCOUNT") }
+          : {}),
+        // Entrar con Google o Microsoft: identity cambia el código por el token directo con ellos.
+        ...(googleSecret
+          ? {
+              GOOGLE_CLIENT_ID: ecs.Secret.fromSecretsManager(googleSecret, "GOOGLE_CLIENT_ID"),
+              GOOGLE_CLIENT_SECRET: ecs.Secret.fromSecretsManager(googleSecret, "GOOGLE_CLIENT_SECRET"),
+            }
+          : {}),
+        ...(microsoftSecret
+          ? {
+              MICROSOFT_CLIENT_ID: ecs.Secret.fromSecretsManager(microsoftSecret, "MICROSOFT_CLIENT_ID"),
+              MICROSOFT_CLIENT_SECRET: ecs.Secret.fromSecretsManager(
+                microsoftSecret,
+                "MICROSOFT_CLIENT_SECRET",
+              ),
+            }
           : {}),
       },
     });

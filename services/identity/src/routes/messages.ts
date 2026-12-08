@@ -533,7 +533,7 @@ export async function messageRoutes(
       db,
       notifier,
       { userId: request.auth.userId, schoolId: tenantOf(request), role: request.auth.role as SchoolRole },
-      { kind: input.kind, userIds: input.userIds, direction: input.direction },
+      { kind: input.kind, userIds: input.userIds, direction: input.direction, psychology: input.psychology },
       now(),
     );
     return reply.status(204).send();

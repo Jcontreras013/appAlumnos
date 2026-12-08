@@ -26,6 +26,7 @@ const FIRST_LOGIN: HelpSection = {
     "Escribe tu usuario (el personal: la inicial de tu nombre y tu primer apellido, por ejemplo «lpaz»), tu número de identidad o tu correo, y la contraseña temporal que te entregaron en papel.",
     "La plataforma te pide elegir una contraseña nueva de al menos 10 caracteres (no sirven las más usadas, como «Honduras2026», ni solo números). Desde ahí entras siempre con ella.",
     "Si olvidas la contraseña, pide a quien te dio el acceso una «Nueva contraseña temporal».",
+    "Entrar con Google o Microsoft (si aparece el botón): entra una vez con tu usuario y contraseña, y en «Mi cuenta» → «Entrar con Google o Microsoft» toca «Conectar». Desde ahí, en la pantalla de entrada toca «Continuar con Google» o «Continuar con Microsoft». Si tu correo en CONECTA es tu Gmail o el correo del colegio en Google o Microsoft 365, se conecta sola la primera vez. En la app de Android se entra con la contraseña y la huella.",
     "Cada pestaña del navegador tiene su propia sesión: si abres una pestaña nueva y escribes o pegas la dirección de CONECTA, aparece la pantalla de entrada para entrar con cualquier usuario (por ejemplo, para mostrar CONECTA como dirección y como familia a la vez). También lo hace «Abrir otra cuenta», al fondo del menú. Lo que abres desde un enlace de CONECTA (un recibo, un archivo) sigue con tu cuenta.",
     "En la app de Android, después de entrar te ofrece «Activar huella». La próxima vez toca «Entrar con huella». Para quitarla: en la pantalla de entrada, «quitar la huella de este teléfono».",
   ],
@@ -141,6 +142,17 @@ const REPORT_OBSERVATIONS: HelpSection = {
   tip: "Escriben el maestro de la sección, la coordinación y la dirección; la secretaría solo las ve. El asistente tiene un límite de pedidos por día.",
 };
 
+const REFERRAL_STEPS: HelpSection = {
+  title: "Derivar a un alumno a psicología",
+  steps: [
+    "Si notas que un alumno necesita apoyo (tristeza, cambios bruscos, conflictos), entra a «Derivar a psicología».",
+    "Busca al alumno por su nombre (el maestro solo encuentra a los de sus secciones) y tócalo.",
+    "En «Qué observaste» cuenta lo que viste y desde cuándo, y toca «Derivar a psicología». Psicología recibe un aviso en el teléfono.",
+    "En la misma pantalla ves cómo va: «Por atender», «En atención» o «Cerrada», con una respuesta corta de psicología.",
+  ],
+  tip: "Lo que psicología escribe en el expediente es confidencial: tú solo ves su respuesta corta. La familia no ve la derivación.",
+};
+
 export const HELP_GUIDES: HelpGuide[] = [
   {
     key: "docente",
@@ -237,6 +249,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
         tip: "La familia ve el tipo de falta y la medida, no tu descripción: puede nombrar a otros alumnos.",
       },
+      REFERRAL_STEPS,
       {
         title: "Cuando cubres a un compañero",
         steps: [
@@ -271,6 +284,16 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Para una sola persona, usa el formulario «Nuevo usuario»: escribe sus nombres y apellidos; la identidad y el correo son opcionales.",
           "El usuario se crea solo: la inicial del nombre y el primer apellido (Lucía Paz Mejía → lpaz). Si ya existe, se agrega el segundo apellido (lpazm). Lo ves en la lista del personal.",
           "Para corregir un nombre o una identidad mal escrita, usa «Corregir datos». Para cambiar el cargo, «Cambiar cargo».",
+          "Para la enfermera y la psicóloga u orientadora, elige el cargo «Enfermería» o «Psicología y orientación»: entran directo a su pantalla.",
+        ],
+      },
+      {
+        title: "Enfermería y psicología del centro",
+        steps: [
+          "En «Enfermería» ves las fichas de salud y las visitas de la semana. Si el centro no tiene enfermera, la secretaría o la dirección anotan los primeros auxilios ahí mismo.",
+          "En «Psicología» ves las derivaciones abiertas y cuántas atenciones tuvo cada alumno, y cuándo es su próximo seguimiento.",
+          "Lo que escribe psicología es confidencial: ni la dirección lee las notas. Cada vez que alguien abre un expediente queda en la «Bitácora».",
+          "Para pedir que psicología atienda a un alumno, «Derivar a un alumno».",
         ],
       },
       {
@@ -289,6 +312,32 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Mientras la cuenta de Tilopay esté en modo de prueba, elige «En modo de prueba»: se paga con tarjetas de prueba y el recibo dice «PAGO DE PRUEBA». Cuando Tilopay active los cobros reales, cambia a «En producción».",
           "Solo la dirección anula un pago mal registrado (los cobros vuelven a quedar pendientes). Si fue con tarjeta, la devolución del dinero se hace en Tilopay.",
         ],
+      },
+      {
+        title: "Facturas con CAI (SAR)",
+        steps: [
+          "Primero el centro pide a la SAR, en su Oficina Virtual, la autorización para emitir facturas con su propio sistema (autoimpresor). La SAR entrega el CAI, el rango de números autorizado y la fecha límite de emisión.",
+          "En «Pagos» → «Facturación (CAI)», escribe los datos del centro tal como están en el RTN (razón social, RTN, dirección y teléfono), marca «Emitir facturas con CAI» y toca «Guardar datos del emisor».",
+          "Toca «Registrar un CAI» y escribe el CAI, el establecimiento, el punto de emisión, el primer y el último número del rango y la fecha límite; luego «Registrar rango». Si ya emitiste facturas de ese rango en otro sistema, pon en «Siguiente número a usar» el que sigue.",
+          "Con «Emitir la factura sola al confirmar cada pago», cada pago confirmado (en caja, por depósito o con tarjeta) sale con su factura. Si la apagas, la oficina la emite desde el recibo con «Emitir factura».",
+          "En cada cobro eliges el ISV: la matrícula y la colegiatura van exentas; útiles, uniformes o transporte pueden ir gravados al 15 % o al 18 % (el monto ya incluye el impuesto). Confírmalo con el contador del centro.",
+          "Cuando falten pocos números o se acerque la fecha límite, «Pagos» muestra un aviso: pide a tiempo el siguiente CAI y regístralo. Si se acaba, los pagos se siguen registrando, pero salen sin factura hasta registrar el nuevo.",
+          "Solo la dirección anula una factura («Anular factura», con el motivo). El número queda usado y anulado, como pide la SAR. Si se anula el pago, su factura se anula sola.",
+          "«Facturas del mes» es el libro de ventas: exento, gravado, ISV y total de cada factura. «Descargar para Excel» es para el contador y la declaración del ISV.",
+        ],
+        tip: "CONECTA todavía no emite notas de crédito ni notas de débito: si hace falta una, hazla en el sistema del contador.",
+      },
+      {
+        title: "Admisiones en línea (familias nuevas)",
+        steps: [
+          "En «Admisiones» → «Página pública», marca «Recibir solicitudes en la página pública», elige el año escolar y los grados con cupo, escribe una bienvenida y los requisitos, y toca «Guardar».",
+          "Toca «Copiar enlace» y compártelo por WhatsApp, Facebook o en la web del centro. La familia llena la solicitud desde el teléfono, sin crear cuenta, y sube fotos o PDF de la partida, la boleta y la identidad.",
+          "Al enviar, la familia recibe un código de 8 letras y números. Con ese código y la fecha de nacimiento del alumno ve cómo va su solicitud y puede subir documentos que falten.",
+          "Cada solicitud nueva sale en «Admisiones» (el número del menú dice cuántas nadie ha abierto). Ábrela, revisa los datos y los documentos («Ver»), y llama o escribe por WhatsApp a la familia desde ahí.",
+          "En «Respuesta» elige el estado (en revisión, aceptada, en lista de espera o no admitida) y escribe el «Mensaje para la familia»: qué traer, cuándo venir a la entrevista. Las «Notas internas» solo las ve el personal.",
+          "Cuando la aceptes, toca «Matricular» y elige la sección: se crean el alumno y su responsable (si ya es familia de otro alumno, se reutiliza) y queda matriculado. La familia ve «Matrícula completa».",
+        ],
+        tip: "Para cerrar las admisiones, quita la marca de «Recibir solicitudes» y guarda: la página dice que el centro no está recibiendo solicitudes.",
       },
       {
         title: "Solicitudes de la secretaría",
@@ -507,6 +556,27 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Facturas",
+        steps: [
+          "Si la dirección activó la facturación con CAI, cada pago confirmado sale con su factura: la ves en el recibo y en el estado de cuenta del alumno («Factura 000-001-01-…»).",
+          "Si la familia pide la factura a nombre de una empresa o con su RTN, en el estado de cuenta del alumno, «Datos para la factura» → «Cambiar». Desde ahí todas sus facturas salen a ese nombre; en blanco salen a «Consumidor final».",
+          "Para una sola factura con otro nombre (o con orden de compra exenta, constancia de exonerado o registro de la SAG), en el recibo toca «Otro nombre o RTN» y luego «Emitir factura» (solo cuando el pago todavía no tiene factura). Si ya salió a «Consumidor final» y la piden con RTN, la dirección la anula y desde el mismo recibo se emite la nueva.",
+          "«Imprimir o guardar PDF» saca el original (cliente) y la copia (centro).",
+          "«Facturas del mes» muestra el libro de ventas para el contador, con «Descargar para Excel».",
+        ],
+        tip: "Si en «Pagos» aparece un aviso de facturación (por ejemplo, que se acaba el rango), avísale a la dirección.",
+      },
+      {
+        title: "Admisiones en línea",
+        steps: [
+          "Las familias nuevas llenan la solicitud en la página pública del centro (el enlace está en «Admisiones» → «Página pública», con «Copiar enlace»).",
+          "En «Admisiones» ves las solicitudes por decidir. Ábrela para ver los datos del alumno y del responsable y los documentos que subió la familia.",
+          "Llama o toca «Escribir por WhatsApp» para coordinar la entrevista. En «Respuesta» cambia el estado y deja el mensaje que la familia verá al consultar con su código.",
+          "Cuando esté aceptada, «Matricular» con la sección: el alumno y su responsable quedan en «Alumnos y familias». Después puedes crearle la cuenta a la familia desde la ficha del alumno.",
+        ],
+        tip: "Si la familia perdió el código, búscala en «Admisiones»: el código está debajo del nombre del alumno.",
+      },
+      {
         title: "Pedir grados, materias y permisos de maestros",
         steps: [
           "En «Año, grados y materias» llena «Grado», «Sección» o «Materia» y toca «Pedir a la dirección».",
@@ -638,6 +708,46 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
   },
   {
+    key: "salud",
+    title: "Enfermería y psicología",
+    intro:
+      "La ficha de salud de cada alumno, las visitas a enfermería (con aviso a la familia) y el expediente confidencial de psicología.",
+    roles: ["enfermeria", "psicologia", "admin", "coordinador", "secretaria"],
+    sections: [
+      FIRST_LOGIN,
+      {
+        title: "La ficha de salud",
+        steps: [
+          "En «Enfermería», busca al alumno por su nombre. Sin buscar, la lista muestra a los que tienen alergias o condiciones anotadas.",
+          "En su ficha ves arriba, en amarillo, lo que hay que tener en cuenta (alergias, condiciones y lo que se anotó al matricular) y los teléfonos de su familia para llamar con un toque.",
+          "En «Ficha de salud» llena el tipo de sangre, alergias, condiciones, medicamentos, a quién llamar en una emergencia y el seguro médico. Toca «Guardar ficha».",
+        ],
+        tip: "Corrigen la ficha la enfermería, la secretaría y la dirección. La familia ve el tipo de sangre, las alergias, las condiciones y los medicamentos.",
+      },
+      {
+        title: "Anotar una visita a enfermería",
+        steps: [
+          "En la ficha del alumno, «Anotar visita a enfermería»: el motivo, qué se hizo, el medicamento (si se dio) y la temperatura.",
+          "Elige cómo terminó: regresó a clase, descansó, se fue a casa, se recomendó ir al médico o fue una emergencia.",
+          "Deja marcado «Avisar a la familia en su teléfono» y toca «Anotar visita». La familia recibe el aviso y ve la visita en CONECTA.",
+          "En «Enfermería» → «Visitas de los últimos 7 días» ves todas las de la semana.",
+        ],
+        tip: "En una emergencia, llama primero a la familia: el aviso del teléfono no reemplaza la llamada.",
+      },
+      {
+        title: "Psicología: derivaciones y expediente",
+        steps: [
+          "Cuando un maestro, la enfermería o la oficina deriva a un alumno, te llega un aviso y sale en «Psicología» → «Derivaciones abiertas» (el número del menú dice cuántas están por atender).",
+          "Toca «Responder», elige «En atención» o «Cerrada» y escribe una respuesta corta para quien derivó, sin detalles confidenciales.",
+          "«Abrir expediente» (o busca al alumno) para escribir una «Nueva nota de atención»: fecha, tipo (entrevista, reunión con la familia, seguimiento, derivación a especialista), lo principal, acuerdos y el próximo seguimiento.",
+          "Solo quien escribió una nota la puede «Corregir». Las notas no se borran: son el registro del centro.",
+        ],
+        tip: "Solo el personal de psicología lee las notas; la dirección ve cuántas atenciones hubo y cuándo. Cada vez que se abre un expediente queda en la bitácora.",
+      },
+      REFERRAL_STEPS,
+    ],
+  },
+  {
     key: "familias",
     title: "Familias",
     intro: "Ves las notas, la asistencia y las tareas de tus hijos el mismo día, desde el teléfono.",
@@ -652,6 +762,14 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Salud y enfermería",
+        steps: [
+          "En la página de cada hijo, «Salud y enfermería» muestra el tipo de sangre, las alergias, las condiciones y los medicamentos que tiene anotados el centro.",
+          "Cada vez que pasa por enfermería te llega un aviso al teléfono y ahí ves el motivo, qué se le hizo, si se le dio algún medicamento y cómo terminó.",
+          "Si algo cambió (una alergia nueva, otro medicamento), avísale a la enfermería o a la secretaría.",
+        ],
+      },
+      {
         title: "Pagos",
         steps: [
           "En «Pagos» ves lo que debe cada hijo (mensualidades, matrícula…) y cuándo vence.",
@@ -659,6 +777,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Al terminar vuelves a CONECTA con tu recibo. También quedan todos tus recibos en «Pagos».",
           "Si pagaste en el banco (depósito o transferencia), abre «¿Ya pagaste por depósito o transferencia? Avisa al centro»: marca lo que pagaste, escribe el banco, el número de referencia y la fecha, y sube la foto o captura del comprobante.",
           "Mientras el centro lo revisa, esos cobros dicen «En revisión». Cuando lo confirma, te aparece el recibo; si no lo encuentra, ves el motivo y puedes volver a avisar.",
+          "Si el centro entrega factura, junto a cada recibo aparece «Factura 000-001-01-…». Para que salga a tu nombre o al de tu empresa con RTN, en «Factura» toca «Cambiar». Si no, sale a «Consumidor final».",
         ],
       },
       {

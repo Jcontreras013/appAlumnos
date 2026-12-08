@@ -7,6 +7,7 @@ import type { IdentityDeps } from "./deps";
 import type { NativePushSender } from "./lib/fcm";
 import { DEFAULT_FILES_DIR, type FileStore, localFileStore } from "./lib/files";
 import type { SigningKeys } from "./lib/keys";
+import type { OidcClient } from "./lib/oidc";
 import type { PushSender } from "./lib/push";
 import { TokenService } from "./lib/tokens";
 import { accountRoutes } from "./routes/accounts";
@@ -16,6 +17,7 @@ import { authRoutes } from "./routes/auth";
 import { familyRoutes } from "./routes/family";
 import { logoRoutes } from "./routes/logo";
 import { messageRoutes } from "./routes/messages";
+import { oidcRoutes } from "./routes/oidc";
 import { onboardingRoutes } from "./routes/onboarding";
 import { regionRoutes, transferTargetRoutes } from "./routes/regions";
 import { schoolRoutes } from "./routes/schools";
@@ -36,6 +38,8 @@ export interface BuildAppOptions {
   nativePush?: NativePushSender | null;
   /** Fotos, videos y documentos de los mensajes (por defecto, una carpeta local). */
   files?: FileStore;
+  /** Entrar con Google o Microsoft (sin él, solo con usuario y contraseña). */
+  oidc?: OidcClient | null;
   now?: () => Date;
 }
 
@@ -47,6 +51,7 @@ export async function buildApp({
   push = null,
   nativePush = null,
   files,
+  oidc = null,
   now,
 }: BuildAppOptions) {
   const app = await createService({ name: "identity", logger, readiness: () => ping(db) });
@@ -64,10 +69,12 @@ export async function buildApp({
     push,
     nativePush,
     files: files ?? localFileStore(DEFAULT_FILES_DIR),
+    oidc,
     now: now ?? (() => new Date()),
   };
   await app.register(async (scope) => {
     await authRoutes(scope, deps);
+    await oidcRoutes(scope, deps);
     await schoolRoutes(scope, deps);
     await userRoutes(scope, deps);
     await logoRoutes(scope, deps);

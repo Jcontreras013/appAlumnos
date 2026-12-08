@@ -28,6 +28,7 @@ import {
   pushDevices,
   pushSubscriptions,
   schools,
+  userIdentities,
   users,
 } from "../db/schema";
 import type { IdentityDeps } from "../deps";
@@ -41,7 +42,16 @@ const loginSchema = z.object({
     .trim()
     .min(3, { error: "Escribe el correo o la identidad" }),
 });
-const SCHOOL_STAFF_ROLES = ["docente", "coordinador", "secretaria", "finanzas", "padre", "estudiante"];
+const SCHOOL_STAFF_ROLES = [
+  "docente",
+  "coordinador",
+  "secretaria",
+  "finanzas",
+  "enfermeria",
+  "psicologia",
+  "padre",
+  "estudiante",
+];
 
 /** Centros sobre los que tiene autoridad quien pide (null = todos, solo el equipo de la plataforma). */
 async function schoolsUnder(db: DbOrTx, request: FastifyRequest): Promise<Set<string> | null> {
@@ -302,6 +312,8 @@ export async function accountRoutes(app: FastifyInstance, { db, tokens }: Identi
           updatedAt: now,
         })
         .where(eq(users.id, id));
+      // Sus cuentas de Google o Microsoft dejan de abrir esta cuenta.
+      await tx.delete(userIdentities).where(eq(userIdentities.userId, id));
       // Solo los cargos que tenía: nada que identifique a la persona.
       await audit(tx, request, {
         action: "account.erased",

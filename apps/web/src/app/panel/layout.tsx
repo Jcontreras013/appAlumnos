@@ -80,6 +80,16 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     !gated && is("admin", "secretaria")
       ? ((await academic.pendingTransfers(accessToken).catch(() => null))?.count ?? 0)
       : 0;
+  // Solicitudes de admisión nuevas que nadie ha abierto (número en el menú).
+  const pendingAdmissions =
+    !gated && is("admin", "secretaria")
+      ? ((await academic.pendingAdmissions(accessToken).catch(() => null))?.count ?? 0)
+      : 0;
+  // Derivaciones que esperan a psicología (número en el menú).
+  const pendingReferrals =
+    !gated && is("psicologia")
+      ? ((await academic.counselingSummary(accessToken).catch(() => null))?.pendingReferrals ?? 0)
+      : 0;
   // El alumno que responde por sí mismo ve «Mis pagos» (a los demás, los pagos los ve su familia).
   const ownPayments =
     !gated && is("estudiante") ? Boolean(await academic.myAccount(accessToken).catch(() => null)) : false;
@@ -123,6 +133,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     items.push({ href: "/panel/mis-notas", label: "Mis notas" });
     if (ownPayments) items.push({ href: "/panel/pagos/mis-pagos", label: "Mis pagos" });
     items.push({ href: "/panel/biblioteca", label: "Biblioteca" });
+  } else if (is("enfermeria")) {
+    items.push({ href: "/panel/enfermeria", label: "Enfermería" });
+  } else if (is("psicologia")) {
+    items.push({ href: "/panel/psicologia", label: "Psicología", badge: pendingReferrals });
+    items.push({ href: "/panel/enfermeria", label: "Fichas de salud" });
   } else {
     items.push({ href: "/panel", label: "Inicio" });
   }
@@ -162,11 +177,22 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   }
   if (is("admin", "secretaria", "coordinador")) add("Alumnos", "/panel/alumnos", "Alumnos y familias");
   if (teachersEnroll) add("Alumnos", "/panel/alumnos", "Matrícula");
+  if (is("admin", "secretaria"))
+    items.push({
+      href: "/panel/admisiones",
+      label: "Admisiones",
+      group: "Alumnos",
+      badge: pendingAdmissions,
+    });
   if (is("admin", "secretaria")) add("Alumnos", "/panel/pagos", "Pagos");
   if (is("admin", "secretaria"))
     items.push({ href: "/panel/traslados", label: "Traslados", group: "Alumnos", badge: pendingTransfers });
   if (is("admin", "coordinador", "secretaria"))
     add("Alumnos", "/panel/seguimiento", "Seguimiento del centro");
+  if (is("admin", "coordinador", "secretaria")) add("Alumnos", "/panel/enfermeria", "Enfermería");
+  if (is("admin", "coordinador")) add("Alumnos", "/panel/psicologia", "Psicología");
+  if (is("docente")) add("Mis clases", "/panel/derivaciones", "Derivar a psicología");
+  if (is("secretaria", "enfermeria")) add("Alumnos", "/panel/derivaciones", "Derivar a psicología");
   if (is("admin", "coordinador", "secretaria")) add("Personal", "/panel/licencias", "Licencias y sustitutos");
   if (is("admin")) add("Personal", "/panel/usuarios", "Personal y usuarios");
   if (is("admin", "coordinador", "secretaria", "docente")) {
@@ -207,6 +233,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     admin: ["/panel", "/panel/alumnos", "/panel/pagos", "/panel/mensajes"],
     secretaria: ["/panel", "/panel/alumnos", "/panel/pagos", "/panel/mensajes"],
     coordinador: ["/panel", "/panel/planificacion", "/panel/seguimiento", "/panel/cuaderno"],
+    enfermeria: ["/panel/enfermeria", "/panel/derivaciones", "/panel/ayuda"],
+    psicologia: ["/panel/psicologia", "/panel/enfermeria", "/panel/ayuda"],
   };
   const bottom = (BOTTOM[user.role] ?? [])
     .map((href) => items.find((i) => i.href === href))

@@ -1,5 +1,5 @@
 import { formatDate, formatDay, formatLempiras, isBankMethod, PAYMENT_METHOD_LABELS } from "@escolar/shared";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/print-button";
@@ -7,6 +7,7 @@ import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
 import { ProofUpload } from "../../forms";
+import { IssueInvoiceForm } from "../../invoice-forms";
 
 export const metadata: Metadata = { title: "Recibo" };
 
@@ -23,6 +24,21 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
   const family = session.user.role === "padre";
   const office = session.user.role === "admin" || session.user.role === "secretaria";
   const when = p.confirmedAt ?? p.createdAt;
+  // Sin factura vigente: la oficina la puede emitir (si el centro factura con CAI).
+  const needsInvoice =
+    office &&
+    p.status === "confirmado" &&
+    (!p.invoice || p.invoice.status === "anulada") &&
+    !p.reference?.includes("PAGO DE PRUEBA");
+  const [fiscal, account] = needsInvoice
+    ? await Promise.all([
+        academic.fiscalSettings(session.accessToken),
+        academic.studentAccount(session.accessToken, p.studentId),
+      ])
+    : [null, null];
+  const billingLabel = account?.billing.name
+    ? `${account.billing.name}${account.billing.rtn ? ` (RTN ${account.billing.rtn})` : ""}`
+    : "Consumidor final";
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
@@ -133,6 +149,32 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
               : `Recibió: ${p.byName}.`}
         </p>
       </article>
+      {p.invoice && (
+        <div className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm print:hidden">
+          <p className="text-slate-700">
+            {p.invoice.status === "emitida" ? "Factura" : "Factura anulada"}{" "}
+            <span className="font-mono font-semibold text-slate-900">{p.invoice.number}</span>
+          </p>
+          <Link
+            href={`/panel/pagos/factura/${p.invoice.id}` as Route}
+            className="font-semibold text-brand-700 hover:underline"
+          >
+            {p.invoice.status === "emitida" ? "Ver e imprimir la factura" : "Ver la factura anulada"}
+          </Link>
+        </div>
+      )}
+      {needsInvoice && fiscal?.enabled && (
+        <section className="card space-y-3 p-4 print:hidden">
+          <h2 className="font-semibold text-slate-900">
+            {p.invoice ? "Emitir otra factura" : "Este pago todavía no tiene factura"}
+          </h2>
+          {fiscal.activeRangeId ? (
+            <IssueInvoiceForm paymentId={p.id} billing={billingLabel} />
+          ) : (
+            <p className="text-sm text-amber-800">{fiscal.warnings[0]}</p>
+          )}
+        </section>
+      )}
       {isBankMethod(p.method) && (
         <div className="flex flex-wrap items-center gap-4 text-sm print:hidden">
           {p.hasProof && (
