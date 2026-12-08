@@ -12,6 +12,8 @@ import type {
   AttendanceSheetDto,
   AuditEventDto,
   BalanceRowDto,
+  BillingDto,
+  BillingInput,
   ChangeRequestDto,
   ChangeRequestKind,
   ClassChatDto,
@@ -50,6 +52,9 @@ import type {
   FamilyWeekDto,
   FeeDto,
   FeeRequest,
+  FiscalRangeInput,
+  FiscalSettingsDto,
+  FiscalSettingsInput,
   FollowUpDto,
   FollowUpInput,
   GlobalSearchDto,
@@ -66,6 +71,9 @@ import type {
   InquiryDto,
   InquiryInput,
   InquiryTargetsDto,
+  InvoiceBookDto,
+  InvoiceDto,
+  IssueInvoiceInput,
   LeaveDto,
   LeaveInput,
   LessonPlanDto,
@@ -78,14 +86,6 @@ import type {
   PaymentReportInput,
   PaymentSettingsDto,
   PaymentSettingsInput,
-  BillingDto,
-  BillingInput,
-  FiscalRangeInput,
-  FiscalSettingsDto,
-  FiscalSettingsInput,
-  InvoiceBookDto,
-  InvoiceDto,
-  IssueInvoiceInput,
   PeriodsInput,
   PilotIndicatorsDto,
   PlanAssistantStatusDto,
@@ -640,7 +640,11 @@ export const academic = {
   invoiceBook: (token: string, month?: string) =>
     call<InvoiceBookDto>(`/invoices${month ? `?mes=${month}` : ""}`, { token }),
   /** A nombre de quién se factura: la oficina (alumno), la familia (su hijo) o el alumno que paga lo suyo. */
-  saveBilling: (token: string, who: { studentId: string; as: "office" | "family" } | "me", input: BillingInput) =>
+  saveBilling: (
+    token: string,
+    who: { studentId: string; as: "office" | "family" } | "me",
+    input: BillingInput,
+  ) =>
     call<BillingDto>(
       who === "me"
         ? "/student/me/billing"

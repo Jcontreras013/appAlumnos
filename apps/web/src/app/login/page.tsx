@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Icon, type IconName } from "@/components/icons";
 import { ClearOfflinePages } from "@/components/offline";
+import { OidcLoginButtons } from "@/components/oidc-buttons";
 import { NEW_TAB_SCRIPT, TabAccount } from "@/components/tab-account";
 import { APP_MARK, APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { identity } from "@/lib/identity";
+import { oidcMessage } from "@/lib/oidc-messages";
 import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { LastSchoolBadge } from "./last-school";
 import { LoginForm } from "./login-form";
@@ -29,12 +32,15 @@ const FUNCIONES: Array<{ icon: IconName; title: string; text: string }> = [
 ];
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  const [{ expirada, inactiva }, account, open, nonce] = await Promise.all([
+  const [{ expirada, inactiva, oidc, con }, account, open, nonce, external] = await Promise.all([
     searchParams,
     currentAccount(),
     openAccounts(),
     scriptNonce(),
+    // Botones de Google o Microsoft: solo los que la instalación configuró (si identity no responde, ninguno).
+    identity.oidcProviders().catch(() => ({ providers: [] })),
   ]);
+  const oidcError = oidcMessage(oidc, con);
   const hola = saludo();
 
   return (
@@ -94,7 +100,16 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </p>
           )}
           <LastSchoolBadge />
+          {oidcError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+            >
+              {oidcError}
+            </p>
+          )}
           <LoginForm expired={expirada === "1"} idle={inactiva === "1"} />
+          <OidcLoginButtons providers={external.providers.map((p) => p.id)} account={account} />
           <p className="mt-8 text-center text-xs text-slate-400">
             <a href="/privacidad" className="hover:text-slate-600 hover:underline">
               Privacidad y datos personales

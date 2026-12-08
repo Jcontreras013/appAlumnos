@@ -400,6 +400,25 @@ describe("seguridad de la infraestructura", () => {
     );
   });
 
+  it("las llaves de Google y Microsoft llegan como secretos a identity, solo si se indican", () => {
+    const without = JSON.stringify(template.findResources("AWS::ECS::TaskDefinition"));
+    expect(without).not.toContain("GOOGLE_CLIENT_SECRET");
+    expect(without).not.toContain("MICROSOFT_CLIENT_SECRET");
+    const stack = new EscolarStack(new App(), "ConGoogle", {
+      stage: "dev",
+      jwtSecretArn: JWT_ARN,
+      googleSecretArn: "arn:aws:secretsmanager:us-east-1:111111111111:secret:escolar/dev/google-AbCdEf",
+      env: { account: "111111111111", region: "us-east-1" },
+    });
+    const tasks = Template.fromStack(stack).findResources("AWS::ECS::TaskDefinition");
+    const identity = Object.entries(tasks).find(([id]) => id.startsWith("IdentityTask"))?.[1] as {
+      Properties: { ContainerDefinitions: Array<{ Secrets?: Array<{ Name: string }> }> };
+    };
+    const names = identity.Properties.ContainerDefinitions[0]?.Secrets?.map((s) => s.Name) ?? [];
+    expect(names).toEqual(expect.arrayContaining(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]));
+    expect(names).not.toContain("MICROSOFT_CLIENT_ID");
+  });
+
   it("falla con un mensaje claro si falta el secreto JWT", () => {
     expect(() => new EscolarStack(new App(), "SinSecreto", { stage: "dev" })).toThrow(/jwtSecretArn/);
   });

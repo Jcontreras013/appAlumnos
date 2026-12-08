@@ -7,6 +7,7 @@ import {
   mfaCodeInputSchema,
   noticeTopicsFor,
   notificationPreferencesSchema,
+  oidcProviderSchema,
   type PasswordResetDto,
   PUSH_ROLES,
   type Role,
@@ -268,4 +269,11 @@ export async function hideSetupChecklistAction() {
     secure: process.env.NODE_ENV === "production",
   });
   revalidatePath("/panel");
+}
+
+/** Quitar la cuenta de Google o Microsoft conectada: desde ahí se entra solo con la contraseña. */
+export async function unlinkAccountAction(formData: FormData) {
+  const { accessToken } = await getSession();
+  await identity.unlinkAccount(accessToken, oidcProviderSchema.parse(formData.get("provider")));
+  revalidatePath("/panel/cuenta");
 }

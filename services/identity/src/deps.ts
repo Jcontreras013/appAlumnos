@@ -3,6 +3,7 @@ import type { Db } from "./db/client";
 import type { NativePushSender } from "./lib/fcm";
 import type { FileStore } from "./lib/files";
 import type { SigningKeys } from "./lib/keys";
+import type { OidcClient } from "./lib/oidc";
 import type { PushSender } from "./lib/push";
 import type { TokenService } from "./lib/tokens";
 
@@ -21,6 +22,8 @@ export interface IdentityDeps {
   nativePush: NativePushSender | null;
   /** Dónde se guardan las fotos, videos y documentos de los mensajes. */
   files: FileStore;
+  /** Entrar con Google o Microsoft; null si la instalación no configuró ninguno. */
+  oidc: OidcClient | null;
   /** Reloj (las pruebas lo fijan para revisar el horario de atención). */
   now: () => Date;
 }

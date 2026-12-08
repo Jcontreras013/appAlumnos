@@ -20,6 +20,7 @@ export * from "./library";
 export * from "./license";
 export * from "./messages";
 export * from "./money";
+export * from "./oidc";
 export * from "./onboarding";
 export * from "./passwords";
 export * from "./payments";

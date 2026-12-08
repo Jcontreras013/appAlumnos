@@ -6,6 +6,7 @@ import { DEFAULT_FILES_DIR, localFileStore, s3FileStore } from "./lib/files";
 import { loadSigningKeys } from "./lib/keys";
 import { sendPendingNotices } from "./lib/messages";
 import { sendWeeklyDigests } from "./lib/notices";
+import { createOidcClient, oidcProvidersFromEnv } from "./lib/oidc";
 import { webPushSender } from "./lib/push";
 import { assignMissingStaffUsernames } from "./lib/usernames";
 
@@ -33,7 +34,10 @@ const files =
   config.files.kind === "s3"
     ? s3FileStore(config.files.bucket)
     : localFileStore(config.files.dir ?? DEFAULT_FILES_DIR);
-const app = await buildApp({ db, keys, settings: config, push, nativePush, files });
+// Entrar con Google o Microsoft: solo los que tengan GOOGLE_CLIENT_ID/SECRET o MICROSOFT_CLIENT_ID/SECRET.
+const oidc = createOidcClient(oidcProvidersFromEnv());
+const app = await buildApp({ db, keys, settings: config, push, nativePush, files, oidc });
+app.log.info({ providers: oidc?.providers().map((p) => p.id) ?? [] }, "Entrar con Google o Microsoft");
 app.log.info(
   config.files.kind === "s3"
     ? { bucket: config.files.bucket }

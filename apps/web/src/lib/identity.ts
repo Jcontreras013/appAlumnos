@@ -10,6 +10,7 @@ import type {
   CreateUserInput,
   DepartmentDto,
   ImportSummaryDto,
+  LinkedAccountDto,
   LoginResponseDto,
   LoginResultDto,
   MeResponseDto,
@@ -18,6 +19,9 @@ import type {
   MfaEnabledDto,
   MfaSetupDto,
   NotificationPreferencesDto,
+  OidcCallbackInput,
+  OidcProvider,
+  OidcProvidersDto,
   PasswordResetDto,
   PushDeviceInput,
   PushKeyDto,
@@ -47,6 +51,14 @@ export const identity = {
     call<LoginResultDto>("/auth/login", { method: "POST", body: { email, password } }),
   loginMfa: (challenge: string, code: string) =>
     call<LoginResponseDto>("/auth/login/mfa", { method: "POST", body: { challenge, code } }),
+  oidcProviders: () => call<OidcProvidersDto>("/auth/oidc/providers"),
+  oidcLogin: (provider: OidcProvider, input: OidcCallbackInput) =>
+    call<LoginResultDto>(`/auth/oidc/${provider}/login`, { method: "POST", body: input }),
+  oidcLink: (token: string, provider: OidcProvider, input: OidcCallbackInput) =>
+    call<LinkedAccountDto[]>(`/auth/oidc/${provider}/link`, { method: "POST", token, body: input }),
+  linkedAccounts: (token: string) => call<LinkedAccountDto[]>("/auth/linked-accounts", { token }),
+  unlinkAccount: (token: string, provider: OidcProvider) =>
+    call<LinkedAccountDto[]>(`/auth/linked-accounts/${provider}`, { method: "DELETE", token }),
   setupMfa: (token: string) => call<MfaSetupDto>("/auth/mfa/setup", { method: "POST", token }),
   enableMfa: (token: string, code: string) =>
     call<MfaEnabledDto>("/auth/mfa/enable", { method: "POST", token, body: { code } }),

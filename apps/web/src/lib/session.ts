@@ -20,8 +20,9 @@ export async function currentAccount(): Promise<number> {
   return parseAccount((await headers()).get(ACCOUNT_HEADER));
 }
 
-export async function setSessionCookies(pair: TokenPairDto) {
-  const [jar, account] = await Promise.all([cookies(), currentAccount()]);
+/** `forAccount`: el lugar de la pestaña cuando no pasa por el proxy (el regreso de Google o Microsoft). */
+export async function setSessionCookies(pair: TokenPairDto, forAccount?: number) {
+  const [jar, account] = await Promise.all([cookies(), forAccount ?? currentAccount()]);
   jar.set(accountCookie(ACCESS_COOKIE, account), pair.accessToken, cookieOptions(pair.expiresIn));
   jar.set(accountCookie(REFRESH_COOKIE, account), pair.refreshToken, cookieOptions(pair.refreshExpiresIn));
   // Entrar cuenta como actividad: empieza de cero el conteo de inactividad.
@@ -40,8 +41,8 @@ export async function clearSessionCookies() {
 }
 
 /** Segundo paso del inicio de sesión: el desafío vive en la cuenta de esta pestaña. */
-export async function setMfaChallenge(challenge: string) {
-  const [jar, account] = await Promise.all([cookies(), currentAccount()]);
+export async function setMfaChallenge(challenge: string, forAccount?: number) {
+  const [jar, account] = await Promise.all([cookies(), forAccount ?? currentAccount()]);
   jar.set(accountCookie(MFA_COOKIE, account), challenge, { ...cookieOptions(5 * 60), path: "/login" });
 }
 

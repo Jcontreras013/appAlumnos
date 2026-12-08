@@ -28,6 +28,7 @@ import {
   pushDevices,
   pushSubscriptions,
   schools,
+  userIdentities,
   users,
 } from "../db/schema";
 import type { IdentityDeps } from "../deps";
@@ -302,6 +303,8 @@ export async function accountRoutes(app: FastifyInstance, { db, tokens }: Identi
           updatedAt: now,
         })
         .where(eq(users.id, id));
+      // Sus cuentas de Google o Microsoft dejan de abrir esta cuenta.
+      await tx.delete(userIdentities).where(eq(userIdentities.userId, id));
       // Solo los cargos que tenía: nada que identifique a la persona.
       await audit(tx, request, {
         action: "account.erased",
