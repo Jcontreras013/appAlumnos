@@ -1,6 +1,12 @@
 import { ApiError, badRequest, notFound, parseOrThrow, requireRole, tenantOf } from "@escolar/service-kit";
-import { brandColorInputSchema, LOGO_MAX_BYTES, logoInputSchema, type SchoolDto } from "@escolar/shared";
-import { eq } from "drizzle-orm";
+import {
+  brandColorInputSchema,
+  LOGO_MAX_BYTES,
+  logoInputSchema,
+  type PublicSchoolDto,
+  type SchoolDto,
+} from "@escolar/shared";
+import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { schoolLogos, schools } from "../db/schema";
@@ -10,6 +16,7 @@ import { detectImageType } from "../lib/logo";
 import { toSchoolDto } from "../lib/users";
 
 const idParams = z.object({ id: z.uuid() });
+const slugParams = z.object({ slug: z.string().regex(/^[a-z0-9-]{2,63}$/) });
 
 /**
  * Logo y color de cada colegio. Lo sube su administrador (o el equipo de la plataforma al dar de alta el
@@ -109,6 +116,46 @@ export async function logoRoutes(app: FastifyInstance, { db }: IdentityDeps) {
       });
     },
   );
+
+  /**
+   * Página pública del centro (admisiones en línea): solo nombre, logo y color, y solo de centros
+   * activos. Un slug que no existe y uno de un centro inactivo responden igual.
+   */
+  async function publicSchool(slug: string) {
+    const [school] = await db
+      .select()
+      .from(schools)
+      .where(and(eq(schools.slug, slug), eq(schools.active, true)));
+    if (!school) throw notFound("Centro no encontrado");
+    return school;
+  }
+
+  app.get("/public/schools/:slug", async (request, reply): Promise<PublicSchoolDto> => {
+    const parsed = slugParams.safeParse(request.params);
+    if (!parsed.success) throw notFound("Centro no encontrado");
+    const school = await publicSchool(parsed.data.slug);
+    reply.header("cache-control", "public, max-age=300");
+    return {
+      id: school.id,
+      slug: school.slug,
+      name: school.name,
+      logoVersion: school.logoUpdatedAt ? school.logoUpdatedAt.getTime() : null,
+      brandColor: school.brandColor,
+    };
+  });
+
+  app.get("/public/schools/:slug/logo", async (request, reply) => {
+    const parsed = slugParams.safeParse(request.params);
+    if (!parsed.success) throw notFound("Centro no encontrado");
+    const school = await publicSchool(parsed.data.slug);
+    const [logo] = await db.select().from(schoolLogos).where(eq(schoolLogos.schoolId, school.id));
+    if (!logo) throw new ApiError(404, "not_found", "El colegio no tiene logo");
+    return reply
+      .header("content-type", logo.mimeType)
+      .header("cache-control", "public, max-age=86400")
+      .header("x-content-type-options", "nosniff")
+      .send(logo.data);
+  });
 
   /** La imagen en sí. Cualquier usuario del colegio la puede ver (solo la de su propio colegio). */
   app.get("/school/logo", { preHandler: app.authenticate }, async (request, reply) => {

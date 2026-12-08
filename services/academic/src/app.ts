@@ -15,6 +15,7 @@ import type { IdentityClient } from "./lib/identity-client";
 import type { PlanDrafter } from "./lib/plan-assistant";
 import type { QuizAssistant } from "./lib/quiz-assistant";
 import type { ReportAssistant } from "./lib/report-assistant";
+import { admissionRoutes } from "./routes/admissions";
 import { announcementRoutes } from "./routes/announcements";
 import { auditLogRoutes } from "./routes/audit-log";
 import { calendarRoutes } from "./routes/calendar";
@@ -125,6 +126,7 @@ export async function buildApp(options: BuildAppOptions) {
     await excuseRoutes(scope, deps);
     await observationRoutes(scope, deps);
     await invoicingRoutes(scope, deps);
+    await admissionRoutes(scope, deps);
   });
   return app;
 }

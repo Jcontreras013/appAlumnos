@@ -80,6 +80,11 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     !gated && is("admin", "secretaria")
       ? ((await academic.pendingTransfers(accessToken).catch(() => null))?.count ?? 0)
       : 0;
+  // Solicitudes de admisión nuevas que nadie ha abierto (número en el menú).
+  const pendingAdmissions =
+    !gated && is("admin", "secretaria")
+      ? ((await academic.pendingAdmissions(accessToken).catch(() => null))?.count ?? 0)
+      : 0;
   // El alumno que responde por sí mismo ve «Mis pagos» (a los demás, los pagos los ve su familia).
   const ownPayments =
     !gated && is("estudiante") ? Boolean(await academic.myAccount(accessToken).catch(() => null)) : false;
@@ -162,6 +167,13 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   }
   if (is("admin", "secretaria", "coordinador")) add("Alumnos", "/panel/alumnos", "Alumnos y familias");
   if (teachersEnroll) add("Alumnos", "/panel/alumnos", "Matrícula");
+  if (is("admin", "secretaria"))
+    items.push({
+      href: "/panel/admisiones",
+      label: "Admisiones",
+      group: "Alumnos",
+      badge: pendingAdmissions,
+    });
   if (is("admin", "secretaria")) add("Alumnos", "/panel/pagos", "Pagos");
   if (is("admin", "secretaria"))
     items.push({ href: "/panel/traslados", label: "Traslados", group: "Alumnos", badge: pendingTransfers });

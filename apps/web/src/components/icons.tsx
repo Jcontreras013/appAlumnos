@@ -103,6 +103,7 @@ const BY_HREF: Array<[string, IconName]> = [
   ["/panel/justificaciones", "leave"],
   ["/panel/observaciones", "comment"],
   ["/panel/alumnos", "users"],
+  ["/panel/admisiones", "inbox"],
   ["/panel/traslados", "transfer"],
   ["/panel/seguimiento", "chart"],
   ["/panel/licencias", "leave"],

@@ -34,6 +34,11 @@ export default function PrivacyPage() {
             los responsables de cada alumno.
           </li>
           <li>
+            De las familias que piden admisión en línea: los datos del alumno y del responsable que escriben
+            en la solicitud y los documentos que suben (partida, boleta, identidad). Solo los ven la dirección
+            y la secretaría de ese centro.
+          </li>
+          <li>
             De los alumnos con cuenta del aula virtual: su correo o número de identidad para entrar, las
             tareas que entregan (texto, fotos y documentos) y las respuestas de sus exámenes en línea.
           </li>

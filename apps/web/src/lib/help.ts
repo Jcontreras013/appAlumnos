@@ -306,6 +306,18 @@ export const HELP_GUIDES: HelpGuide[] = [
         tip: "CONECTA todavía no emite notas de crédito ni notas de débito: si hace falta una, hazla en el sistema del contador.",
       },
       {
+        title: "Admisiones en línea (familias nuevas)",
+        steps: [
+          "En «Admisiones» → «Página pública», marca «Recibir solicitudes en la página pública», elige el año escolar y los grados con cupo, escribe una bienvenida y los requisitos, y toca «Guardar».",
+          "Toca «Copiar enlace» y compártelo por WhatsApp, Facebook o en la web del centro. La familia llena la solicitud desde el teléfono, sin crear cuenta, y sube fotos o PDF de la partida, la boleta y la identidad.",
+          "Al enviar, la familia recibe un código de 8 letras y números. Con ese código y la fecha de nacimiento del alumno ve cómo va su solicitud y puede subir documentos que falten.",
+          "Cada solicitud nueva sale en «Admisiones» (el número del menú dice cuántas nadie ha abierto). Ábrela, revisa los datos y los documentos («Ver»), y llama o escribe por WhatsApp a la familia desde ahí.",
+          "En «Respuesta» elige el estado (en revisión, aceptada, en lista de espera o no admitida) y escribe el «Mensaje para la familia»: qué traer, cuándo venir a la entrevista. Las «Notas internas» solo las ve el personal.",
+          "Cuando la aceptes, toca «Matricular» y elige la sección: se crean el alumno y su responsable (si ya es familia de otro alumno, se reutiliza) y queda matriculado. La familia ve «Matrícula completa».",
+        ],
+        tip: "Para cerrar las admisiones, quita la marca de «Recibir solicitudes» y guarda: la página dice que el centro no está recibiendo solicitudes.",
+      },
+      {
         title: "Solicitudes de la secretaría",
         steps: [
           "La secretaría pide crear grados, secciones y materias, o registrar el permiso de un maestro. Te llega un mensaje.",
@@ -531,6 +543,16 @@ export const HELP_GUIDES: HelpGuide[] = [
           "«Facturas del mes» muestra el libro de ventas para el contador, con «Descargar para Excel».",
         ],
         tip: "Si en «Pagos» aparece un aviso de facturación (por ejemplo, que se acaba el rango), avísale a la dirección.",
+      },
+      {
+        title: "Admisiones en línea",
+        steps: [
+          "Las familias nuevas llenan la solicitud en la página pública del centro (el enlace está en «Admisiones» → «Página pública», con «Copiar enlace»).",
+          "En «Admisiones» ves las solicitudes por decidir. Ábrela para ver los datos del alumno y del responsable y los documentos que subió la familia.",
+          "Llama o toca «Escribir por WhatsApp» para coordinar la entrevista. En «Respuesta» cambia el estado y deja el mensaje que la familia verá al consultar con su código.",
+          "Cuando esté aceptada, «Matricular» con la sección: el alumno y su responsable quedan en «Alumnos y familias». Después puedes crearle la cuenta a la familia desde la ficha del alumno.",
+        ],
+        tip: "Si la familia perdió el código, búscala en «Admisiones»: el código está debajo del nombre del alumno.",
       },
       {
         title: "Pedir grados, materias y permisos de maestros",

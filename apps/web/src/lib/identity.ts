@@ -23,6 +23,7 @@ import type {
   OidcProvider,
   OidcProvidersDto,
   PasswordResetDto,
+  PublicSchoolDto,
   PushDeviceInput,
   PushKeyDto,
   PushSubscriptionInput,
@@ -52,6 +53,8 @@ export const identity = {
   loginMfa: (challenge: string, code: string) =>
     call<LoginResponseDto>("/auth/login/mfa", { method: "POST", body: { challenge, code } }),
   oidcProviders: () => call<OidcProvidersDto>("/auth/oidc/providers"),
+  /** Nombre, logo y color de un centro activo, sin sesión (su página pública de admisiones). */
+  publicSchool: (slug: string) => call<PublicSchoolDto>(`/public/schools/${encodeURIComponent(slug)}`),
   oidcLogin: (provider: OidcProvider, input: OidcCallbackInput) =>
     call<LoginResultDto>(`/auth/oidc/${provider}/login`, { method: "POST", body: input }),
   oidcLink: (token: string, provider: OidcProvider, input: OidcCallbackInput) =>

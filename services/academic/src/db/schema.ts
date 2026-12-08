@@ -1,4 +1,6 @@
 import {
+  type AdmissionDocKind,
+  type AdmissionStatus,
   ANNOUNCEMENT_AUDIENCES,
   type AnnouncementResponse,
   ATTENDANCE_STATUSES,
@@ -1835,6 +1837,113 @@ export const absenceExcuses = pgTable(
   ],
 );
 
+// ───────────────────────────── Admisiones en línea ─────────────────────────────
+
+/** Si el centro recibe solicitudes de familias nuevas en su página pública, y para qué. */
+export const admissionSettings = pgTable("admission_settings", {
+  schoolId: uuid("school_id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  schoolYearId: uuid("school_year_id"),
+  gradeIds: jsonb("grade_ids").$type<string[]>().notNull().default([]),
+  intro: text("intro"),
+  requirements: text("requirements"),
+  updatedByUserId: uuid("updated_by_user_id").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/**
+ * Una solicitud que llenó una familia nueva (sin cuenta). Guarda los datos tal como los escribió:
+ * el alumno y su responsable se crean solo al matricular. El código (8 letras y números) es lo que
+ * la familia usa, con la fecha de nacimiento, para ver cómo va.
+ */
+export const admissionApplications = pgTable(
+  "admission_applications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    code: text("code").notNull(),
+    schoolYearId: uuid("school_year_id").notNull(),
+    gradeId: uuid("grade_id").notNull(),
+    status: text("status").$type<AdmissionStatus>().notNull().default("recibida"),
+    firstNames: text("first_names").notNull(),
+    lastNames: text("last_names").notNull(),
+    birthDate: date("birth_date", { mode: "string" }).notNull(),
+    sex: sexEnum("sex").notNull(),
+    nationalId: text("national_id"),
+    previousSchool: text("previous_school"),
+    medicalNotes: text("medical_notes"),
+    notes: text("notes"),
+    guardianName: text("guardian_name").notNull(),
+    guardianNationalId: text("guardian_national_id"),
+    guardianPhone: text("guardian_phone").notNull(),
+    guardianEmail: text("guardian_email"),
+    guardianRelationship: relationshipEnum("guardian_relationship").notNull(),
+    /** Lo que la secretaría le dice a la familia (lo ve al consultar). */
+    familyMessage: text("family_message"),
+    /** Notas internas: la familia nunca las ve. */
+    staffNotes: text("staff_notes"),
+    decidedByUserId: uuid("decided_by_user_id"),
+    decidedByName: text("decided_by_name"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    /** El alumno que se creó al matricular. */
+    studentId: uuid("student_id"),
+    /** Permiso para subir documentos (solo el hash; vence). */
+    uploadTokenHash: text("upload_token_hash"),
+    uploadTokenExpiresAt: timestamp("upload_token_expires_at", { withTimezone: true }),
+    /** Consultas fallidas seguidas con este código (se bloquea un rato para que no adivinen la fecha). */
+    failedLookups: integer("failed_lookups").notNull().default(0),
+    lookupLockedUntil: timestamp("lookup_locked_until", { withTimezone: true }),
+    /** Hash de la IP de quien envió (para frenar envíos en masa); nunca la IP en sí. */
+    sourceHash: text("source_hash"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("admission_applications_tenant_key").on(t.schoolId, t.id),
+    unique("admission_applications_code_unique").on(t.schoolId, t.code),
+    index("admission_applications_status_idx").on(t.schoolId, t.status, t.createdAt),
+    index("admission_applications_source_idx").on(t.schoolId, t.sourceHash, t.createdAt),
+    check(
+      "admission_applications_status",
+      sql`${t.status} in ('recibida', 'en_revision', 'aceptada', 'en_espera', 'rechazada', 'matriculada')`,
+    ),
+    foreignKey({
+      name: "admission_applications_grade_fk",
+      columns: [t.schoolId, t.gradeId],
+      foreignColumns: [grades.schoolId, grades.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "admission_applications_year_fk",
+      columns: [t.schoolId, t.schoolYearId],
+      foreignColumns: [schoolYears.schoolId, schoolYears.id],
+    }).onDelete("restrict"),
+  ],
+);
+
+export const admissionDocuments = pgTable(
+  "admission_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    applicationId: uuid("application_id").notNull(),
+    kind: text("kind").$type<AdmissionDocKind>().notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("admission_documents_application_idx").on(t.applicationId),
+    check("admission_documents_kind", sql`${t.kind} in ('partida', 'identidad', 'boleta', 'foto', 'otro')`),
+    foreignKey({
+      name: "admission_documents_application_fk",
+      columns: [t.schoolId, t.applicationId],
+      foreignColumns: [admissionApplications.schoolId, admissionApplications.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 export type Activity = typeof activities.$inferSelect;
 export type StudentFollowUp = typeof studentFollowUps.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
@@ -1858,3 +1967,5 @@ export type StudentCharge = typeof studentCharges.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
 export type FiscalRange = typeof fiscalRanges.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
+export type AdmissionApplication = typeof admissionApplications.$inferSelect;
+export type AdmissionDocument = typeof admissionDocuments.$inferSelect;

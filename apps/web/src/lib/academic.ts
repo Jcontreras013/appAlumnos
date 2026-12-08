@@ -2,6 +2,12 @@ import "server-only";
 import type {
   AbsenceExcuseDto,
   ActivityInput,
+  AdmissionCreatedDto,
+  AdmissionDetailDto,
+  AdmissionInboxDto,
+  AdmissionPublicStatusDto,
+  AdmissionSettingsDto,
+  AdmissionSettingsInput,
   AnnouncementAcksDto,
   AnnouncementAnswerInput,
   AnnouncementDto,
@@ -99,6 +105,7 @@ import type {
   PortalAccessInput,
   PromotionInput,
   PromotionSummaryDto,
+  PublicAdmissionDto,
   QuizAiQuestionsDto,
   QuizAiQuestionsInput,
   QuizAiReviewDto,
@@ -774,6 +781,35 @@ export const academic = {
     call<PlanDetailDto>(`/plans/${id}/submit`, { method: "POST", token, body: input }),
   reviewPlan: (token: string, id: string, input: ReviewPlanInput) =>
     call<PlanDetailDto>(`/plans/${id}/review`, { method: "POST", token, body: input }),
+
+  // ── Admisiones en línea ──
+  /** Lo público va sin sesión; la IP de la familia viaja para frenar envíos en masa. */
+  publicAdmission: (schoolId: string) => call<PublicAdmissionDto>(`/public/admissions/${schoolId}`),
+  submitAdmission: (schoolId: string, input: unknown, clientIp: string | null) =>
+    call<AdmissionCreatedDto>(`/public/admissions/${schoolId}/applications`, {
+      method: "POST",
+      body: input,
+      headers: clientIp ? { "x-client-ip": clientIp } : {},
+    }),
+  lookupAdmission: (schoolId: string, input: { code: string; birthDate: string }, clientIp: string | null) =>
+    call<AdmissionPublicStatusDto & { uploadToken: string | null }>(`/public/admissions/${schoolId}/lookup`, {
+      method: "POST",
+      body: input,
+      headers: clientIp ? { "x-client-ip": clientIp } : {},
+    }),
+  admissionSettings: (token: string) => call<AdmissionSettingsDto>("/admissions/settings", { token }),
+  saveAdmissionSettings: (token: string, input: AdmissionSettingsInput) =>
+    call<AdmissionSettingsDto>("/admissions/settings", { method: "PUT", token, body: input }),
+  admissions: (token: string) => call<AdmissionInboxDto>("/admissions", { token }),
+  pendingAdmissions: (token: string) => call<{ count: number }>("/admissions/pending", { token }),
+  admission: (token: string, id: string) => call<AdmissionDetailDto>(`/admissions/${id}`, { token }),
+  setAdmissionStatus: (
+    token: string,
+    id: string,
+    input: { status: string; familyMessage?: string; staffNotes?: string },
+  ) => call<AdmissionDetailDto>(`/admissions/${id}/status`, { method: "POST", token, body: input }),
+  enrollAdmission: (token: string, id: string, sectionId: string) =>
+    call<AdmissionDetailDto>(`/admissions/${id}/enroll`, { method: "POST", token, body: { sectionId } }),
 
   importStudents: (token: string, rows: Record<string, string>[], dryRun: boolean) =>
     call<ImportResultDto>("/students/import", { method: "POST", token, body: { rows, dryRun } }),
