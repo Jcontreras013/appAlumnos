@@ -1,7 +1,10 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
 import { beforeAll, describe, expect, it } from "vitest";
-import { EscolarStack } from "../lib/escolar-stack";
+import { ACADEMIC_FILE_FOLDERS, EscolarStack } from "../lib/escolar-stack";
 
 const JWT_ARN = "arn:aws:secretsmanager:us-east-1:111111111111:secret:escolar/dev/identity-jwt-AbCdEf";
 
@@ -187,7 +190,27 @@ describe("seguridad de la infraestructura", () => {
     });
   });
 
-  it("bucket privado y cifrado: identity para los mensajes, academic solo en «biblioteca/» y «aula/»", () => {
+  it("academic tiene permiso en cada carpeta del bucket donde su código guarda archivos", () => {
+    // Las carpetas salen del código (`folder: \`pagos/…\``, `key = \`biblioteca/…\``): si una nueva
+    // no tiene permiso, S3 rechaza la subida y la persona ve «Ocurrió un error inesperado».
+    const src = join(dirname(fileURLToPath(import.meta.url)), "../../services/academic/src");
+    const used = new Set<string>();
+    for (const file of readdirSync(src, { recursive: true, encoding: "utf8" })) {
+      if (!file.endsWith(".ts")) continue;
+      const code = readFileSync(join(src, file), "utf8");
+      for (const m of code.matchAll(/(?:folder:\s*|key\s*=\s*)`([a-z-]+)\//g)) used.add(m[1] as string);
+    }
+    expect(used.size).toBeGreaterThan(5);
+    expect([...used].filter((f) => !ACADEMIC_FILE_FOLDERS.includes(f as never))).toEqual([]);
+    const academicPolicy = JSON.stringify(
+      Object.entries(template.findResources("AWS::IAM::Policy")).find(([id]) =>
+        id.startsWith("AcademicTaskTaskRole"),
+      )?.[1],
+    );
+    for (const folder of used) expect(academicPolicy).toContain(`/${folder}/*`);
+  });
+
+  it("bucket privado y cifrado: identity para los mensajes, academic solo en sus carpetas", () => {
     template.hasResourceProperties("AWS::S3::Bucket", {
       PublicAccessBlockConfiguration: {
         BlockPublicAcls: true,
@@ -216,8 +239,8 @@ describe("seguridad de la infraestructura", () => {
     };
     expect(env("IdentityTask")).toContain("FILES_BUCKET");
     expect(env("AcademicTask")).toContain("FILES_BUCKET");
-    // Solo identity y academic escriben en el bucket; academic, únicamente bajo «biblioteca/» (libros)
-    // y «aula/» (materiales, tareas y entregas del aula virtual), nunca en todo el bucket.
+    // Solo identity y academic escriben en el bucket; academic, únicamente en sus carpetas (libros,
+    // aula, avisos, constancias, comprobantes, logos, admisiones), nunca en todo el bucket.
     const policies = Object.entries(template.findResources("AWS::IAM::Policy")).filter(([, p]) =>
       JSON.stringify(p).includes("s3:PutObject"),
     );

@@ -29,6 +29,20 @@ const ASSET_EXCLUDE = [
   ".git",
 ];
 
+/**
+ * Las carpetas del bucket donde academic guarda archivos (una prueba revisa que estén todas las que
+ * usa el código: sin permiso, S3 rechaza la subida y la persona ve «Ocurrió un error inesperado»).
+ */
+export const ACADEMIC_FILE_FOLDERS = [
+  "biblioteca", // libros de la biblioteca
+  "aula", // materiales, tareas y entregas del aula virtual
+  "avisos", // fotos y archivos de los avisos
+  "justificaciones", // constancias de las faltas
+  "pagos", // comprobantes de pago
+  "jornadas", // logos de las jornadas
+  "admisiones", // documentos de las solicitudes de admisión
+] as const;
+
 export type Stage = "dev" | "prod";
 
 export interface EscolarStackProps extends StackProps {
@@ -397,8 +411,8 @@ export class EscolarStack extends Stack {
       // El asistente de IA tarda cerca de un minuto, y un libro de la biblioteca puede tardar varios
       // minutos en subir o bajar con una conexión lenta: Service Connect no lo corta.
       requestTimeout: Duration.minutes(10),
-      // Libros de la biblioteca y archivos del aula virtual (materiales, tareas y entregas): el
-      // mismo bucket privado, bajo «biblioteca/» y «aula/».
+      // Libros, archivos del aula, avisos, constancias, comprobantes, logos y documentos de
+      // admisión: el mismo bucket privado, cada cosa en su carpeta (ACADEMIC_FILE_FOLDERS).
       environment: {
         ...assistant.environment,
         FILES_BUCKET: attachmentsBucket.bucketName,
@@ -409,10 +423,10 @@ export class EscolarStack extends Stack {
         PAYMENTS_ENCRYPTION_KEY: ecs.Secret.fromSecretsManager(paymentsKey),
       },
     });
-    // academic solo puede leer y escribir en sus carpetas (biblioteca y aula virtual), no en los
-    // adjuntos de los mensajes.
-    attachmentsBucket.grantReadWrite(academic.task.taskRole, "biblioteca/*");
-    attachmentsBucket.grantReadWrite(academic.task.taskRole, "aula/*");
+    // academic solo puede leer y escribir en sus carpetas, no en los adjuntos de los mensajes.
+    for (const folder of ACADEMIC_FILE_FOLDERS) {
+      attachmentsBucket.grantReadWrite(academic.task.taskRole, `${folder}/*`);
+    }
     identityService.connections.allowFrom(academic.service, ec2.Port.tcp(3001), "academic to identity");
     // Service Connect: una tarea solo encuentra por nombre los servicios que ya existían cuando
     // arrancó. Si academic arrancara antes que identity, nunca encontraría «identity».
