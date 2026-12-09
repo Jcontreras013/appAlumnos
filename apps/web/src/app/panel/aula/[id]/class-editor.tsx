@@ -12,6 +12,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Field, FormAlert, TextAreaField } from "@/components/form-controls";
 import type { FormState } from "@/lib/form-state";
+import { readyToUpload } from "@/lib/photo";
 import { uploadError, uploadFile } from "@/lib/upload-client";
 import { addClassLinkAction, saveClassPostAction, saveClassSettingsAction } from "../actions";
 
@@ -194,27 +195,36 @@ export function LinkForm({ assignmentId, postId }: { assignmentId: string; postI
 const ACCEPT =
   ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
 
-/** Subir un archivo (PDF, Office o imagen) a una ruta del panel, con barra de avance. */
+/**
+ * Subir un archivo (PDF, Office o imagen) a una ruta del panel, con barra de avance. Las fotos
+ * pesadas del teléfono se achican antes de subirse (salvo `keepImages`).
+ */
 export function UploadBox({
   url,
   max = CLASS_FILE_MAX_BYTES,
   label,
   capture = false,
+  keepImages = false,
 }: {
   url: string;
   max?: number;
   label: string;
   /** En el teléfono, ofrecer la cámara (para la foto del cuaderno). */
   capture?: boolean;
+  /** Subir las imágenes tal cual (un logo conserva su fondo transparente). */
+  keepImages?: boolean;
 }) {
   const id = useId();
   const router = useRouter();
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function pick(file: File | null, input: HTMLInputElement) {
+  async function pick(picked: File | null, input: HTMLInputElement) {
     setError(null);
-    if (!file) return;
+    if (!picked) return;
+    setProgress(0);
+    const file = keepImages ? picked : await readyToUpload(picked);
+    setProgress(null);
     const type = classFileTypeOf(file.name, file.type);
     if (!type) {
       setError(`«${file.name}» no se puede subir: fotos, PDF, Word, Excel o PowerPoint.`);

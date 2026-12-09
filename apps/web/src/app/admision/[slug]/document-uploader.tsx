@@ -1,7 +1,14 @@
 "use client";
 
-import { ADMISSION_DOC_KINDS, ADMISSION_DOC_LABELS, type AdmissionDocKind } from "@escolar/shared";
+import {
+  ADMISSION_DOC_KINDS,
+  ADMISSION_DOC_LABELS,
+  ADMISSION_DOC_MAX_BYTES,
+  type AdmissionDocKind,
+  formatFileSize,
+} from "@escolar/shared";
 import { useState } from "react";
+import { readyToUpload } from "@/lib/photo";
 
 interface Uploaded {
   id: string;
@@ -48,11 +55,22 @@ export function DocumentUploader({
   const [kind, setKind] = useState<AdmissionDocKind>("partida");
   const [uploaded, setUploaded] = useState<Uploaded[]>(initial);
   const [progress, setProgress] = useState<number | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
+  const busy = preparing || progress !== null;
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
+  async function pick(picked: File | undefined) {
+    if (!picked) return;
     setError("");
+    setPreparing(true);
+    const file = await readyToUpload(picked);
+    setPreparing(false);
+    if (file.size > ADMISSION_DOC_MAX_BYTES) {
+      setError(
+        `«${file.name}» pesa ${formatFileSize(file.size)}: el máximo es ${formatFileSize(ADMISSION_DOC_MAX_BYTES)}.`,
+      );
+      return;
+    }
     setProgress(0);
     const res = await send(
       `/admision/${slug}/documento?${new URLSearchParams({ codigo: code, tipo: kind })}`,
@@ -82,8 +100,8 @@ export function DocumentUploader({
               <span className="text-emerald-600" aria-hidden="true">
                 ✓
               </span>
-              <span className="font-medium">{ADMISSION_DOC_LABELS[d.kind]}:</span>
-              <span className="truncate">{d.fileName}</span>
+              <span className="shrink-0 font-medium">{ADMISSION_DOC_LABELS[d.kind]}:</span>
+              <span className="min-w-0 truncate">{d.fileName}</span>
             </li>
           ))}
         </ul>
@@ -107,12 +125,16 @@ export function DocumentUploader({
           </select>
         </div>
         <label className="btn-secondary cursor-pointer text-center">
-          {progress === null ? "Elegir foto o PDF" : `Subiendo… ${Math.round(progress * 100)}%`}
+          {preparing
+            ? "Preparando la foto…"
+            : progress === null
+              ? "Elegir foto o PDF"
+              : `Subiendo… ${Math.round(progress * 100)}%`}
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf"
+            accept="image/*,application/pdf"
             className="sr-only"
-            disabled={progress !== null}
+            disabled={busy}
             onChange={(e) => {
               void pick(e.target.files?.[0]);
               e.target.value = "";
@@ -120,7 +142,10 @@ export function DocumentUploader({
           />
         </label>
       </div>
-      <p className="text-xs text-slate-500">Fotos (JPG o PNG) o PDF, de hasta 8 MB cada uno.</p>
+      <p className="text-xs text-slate-500">
+        Fotos o PDF. Las fotos se achican solas antes de subirse; un PDF, hasta{" "}
+        {formatFileSize(ADMISSION_DOC_MAX_BYTES)}.
+      </p>
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}

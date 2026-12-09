@@ -30,6 +30,7 @@ import {
 } from "react";
 import { Field, FormAlert, SelectField, SubmitButton, TextAreaField } from "@/components/form-controls";
 import { type FormState, initialFormState } from "@/lib/form-state";
+import { isPhoto, readyToUpload } from "@/lib/photo";
 import { toast } from "@/lib/toast";
 import { uploadError, uploadFile } from "@/lib/upload-client";
 import {
@@ -230,21 +231,30 @@ function PendingCharges({
 const PROOF_MAX = 10 * 1024 * 1024;
 const PROOF_ACCEPT = "image/*,.pdf,application/pdf";
 
-/** Sube la foto o el PDF del comprobante de un pago. Devuelve el mensaje de error, o null si subió. */
-async function sendProof(paymentId: string, file: File): Promise<string | null> {
+/**
+ * Sube la foto o el PDF del comprobante de un pago (la foto, achicada antes en el teléfono).
+ * Devuelve el mensaje de error, o null si subió.
+ */
+async function sendProof(paymentId: string, picked: File): Promise<string | null> {
+  const file = await readyToUpload(picked);
+  const problem = proofProblem(file, true);
+  if (problem) return problem;
   const type = classFileTypeOf(file.name, file.type);
   if (!type) return "El comprobante debe ser una foto o un PDF.";
   const res = await uploadFile(`/api/pagos/${paymentId}/comprobante`, file, type);
   return res.status === 201 ? null : uploadError(res);
 }
 
-/** Revisa el archivo elegido antes de enviar (tipo y peso). */
-function proofProblem(file: File | undefined): string | null {
+/**
+ * Revisa el archivo elegido antes de enviar (tipo y peso). Una foto pesada no es problema: se achica
+ * antes de subirla, así que su peso se mira después (`shrunk`).
+ */
+function proofProblem(file: File | undefined, shrunk = false): string | null {
   if (!file) return null;
   const type = classFileTypeOf(file.name, file.type);
   if (!type || !(type.startsWith("image/") || type === "application/pdf"))
     return `«${file.name}» no sirve: sube una foto o un PDF del comprobante.`;
-  if (file.size > PROOF_MAX)
+  if (file.size > PROOF_MAX && (shrunk || !isPhoto(file)))
     return `«${file.name}» pesa ${formatFileSize(file.size)}: el máximo es ${formatFileSize(PROOF_MAX)}.`;
   return null;
 }
@@ -285,7 +295,8 @@ function ProofPicker({
         </p>
       ) : (
         <p className="text-xs text-slate-500">
-          Foto de la boleta o captura de la transferencia (hasta {formatFileSize(PROOF_MAX)}).
+          Foto de la boleta o captura de la transferencia. Las fotos se achican solas; un PDF, hasta{" "}
+          {formatFileSize(PROOF_MAX)}.
         </p>
       )}
     </div>

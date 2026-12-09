@@ -17,16 +17,20 @@ import { createExcuseAction, type ExcuseFormState, withdrawExcuseAction } from "
 import { FormAlert, SubmitButton } from "@/components/form-controls";
 import { Icon } from "@/components/icons";
 import { EXCUSE_STATUS_STYLES, excuseRange } from "@/lib/excuses";
+import { isPhoto, readyToUpload } from "@/lib/photo";
 import { toast } from "@/lib/toast";
 import { uploadError, uploadFile } from "@/lib/upload-client";
 
-/** Revisa el archivo elegido antes de enviar (tipo y peso). */
-function fileProblem(file: File | undefined): string | null {
+/**
+ * Revisa el archivo elegido antes de enviar (tipo y peso). Una foto pesada no es problema: se achica
+ * antes de subirla, así que su peso se mira después (`shrunk`).
+ */
+function fileProblem(file: File | undefined, shrunk = false): string | null {
   if (!file) return null;
   const type = classFileTypeOf(file.name, file.type);
   if (!type || !(type.startsWith("image/") || type === "application/pdf"))
     return `«${file.name}» no sirve: sube una foto o un PDF de la constancia.`;
-  if (file.size > EXCUSE_FILE_MAX_BYTES)
+  if (file.size > EXCUSE_FILE_MAX_BYTES && (shrunk || !isPhoto(file)))
     return `«${file.name}» pesa ${formatFileSize(file.size)}: el máximo es ${formatFileSize(EXCUSE_FILE_MAX_BYTES)}.`;
   return null;
 }
@@ -60,8 +64,9 @@ export function ExcusePanel({
   const pendingDays = absences.filter((d) => !covered(d));
 
   const [state, action] = useActionState<ExcuseFormState, FormData>(async (prev, formData) => {
-    const file = fileRef.current?.files?.[0];
-    const bad = fileProblem(file);
+    const picked = fileRef.current?.files?.[0];
+    const file = picked ? await readyToUpload(picked) : undefined;
+    const bad = fileProblem(file, true);
     if (bad) return { error: bad };
     const result = await createExcuseAction(prev, formData);
     if (result.ok && result.excuseId && file) {
@@ -198,7 +203,7 @@ export function ExcusePanel({
             />
             <p className={`mt-1 text-xs ${problem ? "text-red-600" : "text-slate-500"}`}>
               {problem ??
-                `Foto o PDF de la constancia médica, hasta ${formatFileSize(EXCUSE_FILE_MAX_BYTES)}.`}
+                `Foto o PDF de la constancia médica. Las fotos se achican solas; un PDF, hasta ${formatFileSize(EXCUSE_FILE_MAX_BYTES)}.`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

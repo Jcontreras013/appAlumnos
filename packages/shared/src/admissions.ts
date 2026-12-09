@@ -49,9 +49,12 @@ export const ADMISSION_DOC_LABELS: Record<AdmissionDocKind, string> = {
   foto: "Foto del alumno",
   otro: "Otro documento",
 };
-/** Hasta 8 documentos de hasta 8 MB cada uno (una foto del teléfono pesa 3 a 5 MB). */
+/**
+ * Hasta 8 documentos de hasta 10 MB cada uno. Las fotos se achican en el teléfono antes de subirse
+ * (quedan en 0.5 a 1.5 MB); el tope pesa sobre todo para los PDF escaneados.
+ */
 export const ADMISSION_MAX_DOCS = 8;
-export const ADMISSION_DOC_MAX_BYTES = 8 * 1024 * 1024;
+export const ADMISSION_DOC_MAX_BYTES = 10 * 1024 * 1024;
 
 const blank = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
 const optionalText = (max: number) => z.preprocess(blank, z.string().trim().max(max).optional());
