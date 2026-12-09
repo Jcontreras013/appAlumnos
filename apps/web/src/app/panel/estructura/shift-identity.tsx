@@ -67,6 +67,7 @@ export function ShiftIdentity({ shift }: { shift: ShiftDto }) {
         url={`/api/jornadas/${shift.id}/logo`}
         max={LOGO_MAX_BYTES}
         label={shift.logoVersion ? "Cambiar logo" : "Subir logo"}
+        keepImages
       />
       {shift.logoVersion && (
         <form action={removeShiftLogoAction}>

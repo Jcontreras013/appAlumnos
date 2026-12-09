@@ -10,6 +10,7 @@ import {
   PHOTO_MAX_SIDE,
   VIDEO_MAX_SECONDS,
 } from "@escolar/shared";
+import { shrinkPhoto, withExtension } from "@/lib/photo";
 
 /** Un archivo listo para enviar: las fotos ya achicadas en el teléfono. */
 export interface PreparedFile {
@@ -32,27 +33,6 @@ export const PICK_DOCUMENTS = Object.entries(ATTACHMENT_TYPES)
 
 const DOCUMENT_HINT = "fotos, videos o documentos PDF, Word, Excel o PowerPoint";
 
-/**
- * Achica la foto a {PHOTO_MAX_SIDE} px por lado y la guarda como JPEG: pesa una fracción (gasta menos
- * datos) y de paso se le quitan los datos ocultos de la cámara, como la ubicación.
- */
-async function shrinkPhoto(file: File): Promise<Blob | null> {
-  try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.82));
-  } catch {
-    return null;
-  }
-}
-
 /** Duración del video en segundos (null si el navegador no la puede leer). */
 function videoSeconds(url: string): Promise<number | null> {
   return new Promise((done) => {
@@ -74,12 +54,11 @@ let sequence = 0;
 /** Id local (crypto.randomUUID no existe si se entra por http a una IP de la red). */
 const nextId = () => `archivo-${++sequence}`;
 
-const withExtension = (name: string, ext: string) => `${name.replace(/\.[^.]+$/, "") || "foto"}.${ext}`;
-
 /** Revisa y prepara un archivo elegido; si no se puede enviar, dice por qué. */
 export async function prepareFile(file: File): Promise<PreparedFile | { error: string }> {
   if (file.type.startsWith("image/")) {
-    const photo = await shrinkPhoto(file);
+    // En el chat las fotos van más chicas que en documentos: gastan menos datos.
+    const photo = await shrinkPhoto(file, PHOTO_MAX_SIDE, 0.82);
     if (!photo) return { error: `No se pudo leer la foto «${file.name}». Prueba con otra.` };
     if (photo.size > ATTACHMENT_MAX_BYTES.foto)
       return { error: `La foto «${file.name}» es demasiado grande.` };
