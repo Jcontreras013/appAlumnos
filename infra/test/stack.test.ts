@@ -159,6 +159,31 @@ describe("seguridad de la infraestructura", () => {
     );
   });
 
+  it("identity y academic reciben la misma llave interna (recordatorios de pago), como secreto", () => {
+    const taskDefs = Object.values(template.findResources("AWS::ECS::TaskDefinition")) as Array<{
+      Properties: {
+        ContainerDefinitions: Array<{
+          Name: string;
+          Secrets?: Array<{ Name: string; ValueFrom: unknown }>;
+          Environment?: Array<{ Name: string }>;
+        }>;
+      };
+    }>;
+    const keyOf = (name: string) => {
+      const container = taskDefs
+        .flatMap((td) => td.Properties.ContainerDefinitions)
+        .find((c) => c.Name === name);
+      expect(container?.Environment?.map((e) => e.Name)).not.toContain("INTERNAL_API_KEY");
+      return container?.Secrets?.find((s) => s.Name === "INTERNAL_API_KEY")?.ValueFrom;
+    };
+    const identityKey = keyOf("identity");
+    expect(identityKey).toBeDefined();
+    expect(keyOf("academic")).toEqual(identityKey);
+    template.hasResourceProperties("AWS::SecretsManager::Secret", {
+      GenerateSecretString: Match.objectLike({ PasswordLength: 48, ExcludePunctuation: true }),
+    });
+  });
+
   it("academic solo acepta tráfico de web y puede consultar a identity", () => {
     const rules = Object.values(template.findResources("AWS::EC2::SecurityGroupIngress")) as Array<{
       Properties: { FromPort: unknown; CidrIp?: string; Description?: string };

@@ -96,6 +96,7 @@ import type {
   OfficePaymentInput,
   OnlinePaymentStartDto,
   PaymentDto,
+  PaymentRemindersInput,
   PaymentReportInput,
   PaymentSettingsDto,
   PaymentSettingsInput,
@@ -151,6 +152,7 @@ import type {
   SectionScheduleInput,
   SectionStudentAccessDto,
   SectionUpdate,
+  SendRemindersResultDto,
   ShiftDto,
   ShiftInput,
   StudentAccessDto,
@@ -639,6 +641,15 @@ export const academic = {
     call<PaymentSettingsDto>("/payment-settings", { method: "PUT", token, body: input }),
   saveBankInfo: (token: string, bankInfo: string) =>
     call<PaymentSettingsDto>("/payment-settings/bank-info", { method: "PUT", token, body: { bankInfo } }),
+  savePaymentReminders: (token: string, input: PaymentRemindersInput) =>
+    call<PaymentSettingsDto>("/payment-settings/reminders", { method: "PUT", token, body: input }),
+  /** Recordar el pago a una familia (con studentId) o a todas las que tienen saldo vencido. */
+  sendPaymentReminders: (token: string, studentId?: string) =>
+    call<SendRemindersResultDto>("/payments/reminders", {
+      method: "POST",
+      token,
+      body: studentId ? { studentId } : {},
+    }),
   // Facturación con CAI
   fiscalSettings: (token: string) => call<FiscalSettingsDto>("/fiscal-settings", { token }),
   saveFiscalSettings: (token: string, input: FiscalSettingsInput) =>

@@ -7,6 +7,7 @@ import {
   forbidden,
   notFound,
   parseOrThrow,
+  requireInternalKey,
   requireRole,
   tenantOf,
 } from "@escolar/service-kit";
@@ -20,6 +21,7 @@ import {
   type ConversationPersonDto,
   type ConversationSummaryDto,
   cleanFileName,
+  internalNoticeRequestSchema,
   MESSAGING_ROLES,
   type MessageContactDto,
   type MessageDto,
@@ -60,7 +62,7 @@ import {
 import type { IdentityDeps } from "../deps";
 import { checkedUpload, contentDisposition, parseRange } from "../lib/attachments";
 import { messagePayload, messagingStaff, pairKeyOf, pushToUsers } from "../lib/messages";
-import { requestNotices } from "../lib/notices";
+import { requestNotices, requestSystemNotices } from "../lib/notices";
 import { preferencesOf, prefsFor } from "../lib/preferences";
 
 const idParams = z.object({ id: z.uuid() });
@@ -80,7 +82,7 @@ const MAX_DEVICES = 10;
  */
 export async function messageRoutes(
   app: FastifyInstance,
-  { db, push, nativePush, files, now }: IdentityDeps,
+  { db, push, nativePush, files, now, internalApiKey }: IdentityDeps,
 ) {
   const notifier = { web: push, native: nativePush };
   const canNotify = push !== null || nativePush !== null;
@@ -538,6 +540,20 @@ export async function messageRoutes(
     );
     return reply.status(204).send();
   });
+
+  /**
+   * Recordatorios de pago que academic pide solo, cada mañana (sin la sesión de nadie). Ruta interna:
+   * solo con la llave entre servicios. Llegan nada más a las cuentas de familia activas de ese centro.
+   */
+  app.post(
+    "/internal/notices",
+    { preHandler: requireInternalKey(internalApiKey) },
+    async (request): Promise<{ queued: number; sent: number }> => {
+      const input = parseOrThrow(internalNoticeRequestSchema, request.body);
+      if (!canNotify) return { queued: 0, sent: 0 };
+      return requestSystemNotices(db, notifier, input, now());
+    },
+  );
 
   /** Qué avisos quiere recibir en el teléfono y en qué horario. */
   app.get(

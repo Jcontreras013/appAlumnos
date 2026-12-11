@@ -270,6 +270,8 @@ export const NOTICE_KINDS = [
   "resumen_semanal",
   "enfermeria_visita",
   "derivacion_nueva",
+  "pago_proximo",
+  "pago_vencido",
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -319,6 +321,17 @@ export const NOTICE_TEXTS: Record<NoticeKind, Omit<PushPayload, "tag">> = {
     body: "Un maestro derivó a un alumno. Revísalo en CONECTA.",
     url: "/panel/psicologia",
   },
+  // Sin montos ni nombres: el aviso se lee en la pantalla bloqueada.
+  pago_proximo: {
+    title: "Pago por vencer",
+    body: "Tienes un pago que vence pronto. Míralo en CONECTA.",
+    url: "/panel/pagos/familia",
+  },
+  pago_vencido: {
+    title: "Pago vencido",
+    body: "Tienes un pago pendiente que ya venció. Míralo en CONECTA.",
+    url: "/panel/pagos/familia",
+  },
 };
 
 /** Quién puede pedir cada aviso (lo revisa identity). */
@@ -333,7 +346,14 @@ export const NOTICE_SENDERS: Record<NoticeKind, readonly SchoolRole[]> = {
   resumen_semanal: [],
   enfermeria_visita: ["enfermeria", "admin", "coordinador", "secretaria"],
   derivacion_nueva: ["admin", "coordinador", "secretaria", "docente", "enfermeria"],
+  // La oficina los manda a mano; los automáticos los pide academic por la ruta interna.
+  pago_proximo: ["admin", "secretaria"],
+  pago_vencido: ["admin", "secretaria"],
 };
+
+/** Avisos que academic puede pedir solo (sin una persona con sesión): los recordatorios de pago. */
+export const SYSTEM_NOTICE_KINDS = ["pago_proximo", "pago_vencido"] as const satisfies readonly NoticeKind[];
+export type SystemNoticeKind = (typeof SYSTEM_NOTICE_KINDS)[number];
 
 /**
  * Preferencias de avisos al teléfono: cada persona elige qué temas le avisan y en qué horario (dentro
@@ -346,6 +366,7 @@ export const NOTICE_TOPICS = [
   "avisos",
   "salud",
   "resumen",
+  "pagos",
 ] as const;
 export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
 
@@ -359,6 +380,8 @@ export const NOTICE_TOPIC_OF: Record<NoticeKind, NoticeTopic> = {
   resumen_semanal: "resumen",
   enfermeria_visita: "salud",
   derivacion_nueva: "salud",
+  pago_proximo: "pagos",
+  pago_vencido: "pagos",
 };
 
 export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: string; family: string }> = {
@@ -392,11 +415,16 @@ export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: st
     staff: "",
     family: "Cada viernes en la tarde: asistencia, tareas, notas y el próximo pago.",
   },
+  pagos: {
+    label: "Recordatorios de pago",
+    staff: "",
+    family: "Cuando un pago está por vencer o ya venció.",
+  },
 };
 
 /** Los temas que le tocan a cada rol (los demás no se muestran). */
 export function noticeTopicsFor(role: SchoolRole): NoticeTopic[] {
-  if (role === "padre") return ["avisos", "consultas", "justificaciones", "salud", "resumen"];
+  if (role === "padre") return ["avisos", "consultas", "justificaciones", "salud", "resumen", "pagos"];
   if (role === "secretaria") return ["mensajes", "avisos"];
   if (role === "enfermeria") return ["avisos"];
   if (role === "psicologia") return ["salud", "avisos"];
@@ -467,3 +495,24 @@ export const noticeRequestSchema = z
   })
   .refine((v) => v.userIds.length > 0 || v.direction || v.psychology, { error: "¿A quién se avisa?" });
 export type NoticeRequest = z.input<typeof noticeRequestSchema>;
+
+/**
+ * Lo que academic pide a identity por la ruta interna (con la llave entre servicios, sin sesión de
+ * nadie): los recordatorios de pago a las familias de un centro. Identity solo avisa a cuentas de
+ * familia activas de ese centro, con sus preferencias y su horario.
+ */
+export const internalNoticeRequestSchema = z.object({
+  schoolId: z.uuid(),
+  kind: z.enum(SYSTEM_NOTICE_KINDS),
+  userIds: z.array(z.uuid()).min(1).max(MAX_NOTICE_TARGETS),
+});
+export type InternalNoticeRequest = z.infer<typeof internalNoticeRequestSchema>;
+
+/** Los recordatorios automáticos de pago salen desde las 9:00 de Honduras (no al amanecer). */
+export const PAYMENT_REMINDER_FROM_HOUR = 9;
+
+/** ¿Ya es hora de revisar los recordatorios de pago? (de las 9:00 al cierre del horario de avisos). */
+export function isPaymentReminderTime(at: Date): boolean {
+  const hour = hondurasHour(at);
+  return hour >= PAYMENT_REMINDER_FROM_HOUR && hour < NOTIFY_HOURS.to;
+}

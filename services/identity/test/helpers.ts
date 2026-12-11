@@ -22,7 +22,13 @@ export const PASSWORD = "contraseña-de-prueba-1";
  */
 export async function setupIdentity(
   settings: Partial<TokenSettings> & { requireMfa?: boolean } = {},
-  options: { push?: PushSender; nativePush?: NativePushSender; now?: () => Date; oidc?: OidcClient } = {},
+  options: {
+    push?: PushSender;
+    nativePush?: NativePushSender;
+    now?: () => Date;
+    oidc?: OidcClient;
+    internalApiKey?: string | null;
+  } = {},
 ) {
   const client = new PGlite();
   const db = drizzle(client, { schema }) as unknown as Db;
@@ -39,6 +45,7 @@ export async function setupIdentity(
     nativePush: options.nativePush ?? null,
     files,
     oidc: options.oidc ?? null,
+    internalApiKey: options.internalApiKey ?? null,
     now: options.now,
   });
   await grantAccess(db, { name: "Root", role: "superadmin", ...SUPERADMIN });

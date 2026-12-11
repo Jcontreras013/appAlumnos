@@ -1,4 +1,5 @@
 import {
+  type InternalNoticeRequest,
   isWeeklyDigestTime,
   NOTICE_TEXTS,
   NOTICE_TOPIC_OF,
@@ -34,8 +35,10 @@ export async function requestNotices(
   sender: { userId: string; schoolId: string; role: SchoolRole },
   input: Required<NoticeRequest>,
   now: Date,
+  /** Solo a estos roles (por ejemplo, los recordatorios de pago solo a cuentas de familia). */
+  options: { roles?: readonly SchoolRole[] } = {},
 ): Promise<{ queued: number; sent: number }> {
-  const allowedRoles = sender.role === "padre" ? FAMILY_MAY_NOTIFY : PUSH_ROLES;
+  const allowedRoles = options.roles ?? (sender.role === "padre" ? FAMILY_MAY_NOTIFY : PUSH_ROLES);
   const rows = await db
     .selectDistinct({ userId: memberships.userId })
     .from(memberships)
@@ -87,11 +90,37 @@ export async function requestNotices(
       schoolId: sender.schoolId,
       userId,
       kind: input.kind,
+      // La misma hora con la que se compara «dos avisos iguales seguidos».
+      createdAt: now,
       sentAt: deliverNow.has(userId) ? now : null,
     })),
   );
   const sent = deliverNow.size ? await pushToUsers(db, notifier, [...deliverNow], payloadOf(input.kind)) : 0;
   return { queued: targets.length, sent };
+}
+
+/** Nadie pidió el aviso: lo pidió el propio sistema (no coincide con ninguna cuenta). */
+const SYSTEM_SENDER = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * Recordatorios de pago que academic pide solo (ruta interna). Mismas reglas que los demás avisos
+ * (preferencias, horario del centro y de cada persona, sin repetir en dos minutos), pero solo llegan a
+ * cuentas de familia activas del centro indicado: aunque academic mandara otro id, nadie más lo recibe.
+ */
+export function requestSystemNotices(
+  db: DbOrTx,
+  notifier: Notifier,
+  input: InternalNoticeRequest,
+  now: Date,
+): Promise<{ queued: number; sent: number }> {
+  return requestNotices(
+    db,
+    notifier,
+    { userId: SYSTEM_SENDER, schoolId: input.schoolId, role: "admin" },
+    { kind: input.kind, userIds: input.userIds, direction: false, psychology: false },
+    now,
+    { roles: ["padre"] },
+  );
 }
 
 /**

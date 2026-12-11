@@ -43,7 +43,9 @@ import {
   rejectReportAction,
   reportPaymentAction,
   saveBankInfoAction,
+  savePaymentRemindersAction,
   savePaymentSettingsAction,
+  sendPaymentRemindersAction,
   voidPaymentAction,
 } from "./actions";
 
@@ -727,5 +729,89 @@ export function PaymentSettingsForm({ settings }: { settings: PaymentSettingsDto
       />
       <SubmitButton pendingText="Guardando…">Guardar</SubmitButton>
     </form>
+  );
+}
+
+/** La dirección enciende o apaga los recordatorios automáticos y elige cuántos días antes salen. */
+export function PaymentRemindersForm({ reminders }: { reminders: PaymentSettingsDto["reminders"] }) {
+  const [state, action] = useActionState(savePaymentRemindersAction, initialFormState);
+  const values = { daysBefore: String(reminders.daysBefore), ...state.values };
+  return (
+    <form action={action} className="space-y-4" noValidate>
+      <FormAlert state={state} />
+      <label className="flex items-center gap-3 text-sm font-medium text-slate-900">
+        <input
+          type="checkbox"
+          name="enabled"
+          defaultChecked={state.values ? state.values.enabled === "on" : reminders.enabled}
+          className="size-4 accent-brand-600"
+        />
+        Recordar los pagos a las familias automáticamente
+      </label>
+      <Field
+        name="daysBefore"
+        label="¿Cuántos días antes de que venza?"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={10}
+        hint="Entre 1 y 10 días. El aviso sale una vez, entre 9 de la mañana y 7 de la noche."
+        state={{ ...state, values }}
+      />
+      <SubmitButton pendingText="Guardando…">Guardar recordatorios</SubmitButton>
+    </form>
+  );
+}
+
+/** «Recordar»: avisa al teléfono de la familia que tiene un pago pendiente (una vez al día). */
+export function RemindButton({ studentId, reachable }: { studentId: string; reachable: boolean }) {
+  const [pending, start] = useTransition();
+  if (!reachable) {
+    return (
+      <span
+        className="shrink-0 text-xs text-slate-400"
+        title="Nadie de su familia tiene cuenta en CONECTA: dale acceso desde su ficha."
+      >
+        Sin cuenta
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const res = await sendPaymentRemindersAction(studentId);
+          toast(res.message, res.ok ? "ok" : "error");
+        })
+      }
+      className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+    >
+      {pending ? "Enviando…" : "Recordar"}
+    </button>
+  );
+}
+
+/** Recordar de una vez a todas las familias con saldo vencido (las que tienen cuenta en CONECTA). */
+export function RemindAllButton({ families }: { families: number }) {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => {
+        const who = `${families} ${families === 1 ? "familia" : "familias"}`;
+        if (!window.confirm(`¿Recordar el pago a ${who} con saldo vencido? Les llega un aviso al teléfono.`))
+          return;
+        start(async () => {
+          const res = await sendPaymentRemindersAction();
+          toast(res.message, res.ok ? "ok" : "error");
+        });
+      }}
+      className="btn-secondary"
+    >
+      {pending ? "Enviando…" : "Recordar a quienes tienen saldo vencido"}
+    </button>
   );
 }

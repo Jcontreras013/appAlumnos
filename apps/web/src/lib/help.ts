@@ -314,6 +314,15 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Recordatorios de pago",
+        steps: [
+          "Vienen encendidos: CONECTA le avisa al teléfono a la familia 3 días antes de que venza un pago y, si no paga, al día siguiente de vencer y luego cada semana (hasta tres veces). Los avisos salen entre 9 de la mañana y 7 de la noche.",
+          "Para cambiar los días o apagarlos, en «Pagos» → «Configurar pagos» → «Recordatorios de pago».",
+          "El aviso no dice montos ni nombres: la familia abre CONECTA y ve su estado de cuenta. Solo lo reciben las familias con cuenta en CONECTA y con los avisos activados.",
+          "Las deudas de más de 30 días cuando se encienden no reciben recordatorio automático: para esas, la secretaría usa «Recordar».",
+        ],
+      },
+      {
         title: "Facturas con CAI (SAR)",
         steps: [
           "Primero el centro pide a la SAR, en su Oficina Virtual, la autorización para emitir facturas con su propio sistema (autoimpresor). La SAR entrega el CAI, el rango de números autorizado y la fecha límite de emisión.",
@@ -548,6 +557,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En «Pagos», «Nuevo cobro»: concepto, monto, vencimiento y a quiénes (todo el centro, un grado o una sección). Se crea un cobro para cada alumno.",
           "«Quién debe» muestra el saldo de cada alumno por sección. Toca un alumno para ver su estado de cuenta.",
+          "«Recordar» junto a un alumno le manda a su familia un aviso al teléfono de que tiene un pago pendiente (una vez al día). «Recordar a quienes tienen saldo vencido» lo manda a todas de una vez. «Sin cuenta» quiere decir que nadie de su familia tiene cuenta en CONECTA: dale acceso desde su ficha.",
           "Para registrar un pago, busca al alumno en «Quién debe» (hay buscador), marca los cobros y elige efectivo, depósito o transferencia. En depósito y transferencia escribe el banco, el número de referencia y la fecha, y si quieres sube la foto de la boleta. Toca «Registrar pago y ver recibo»: el recibo se numera solo y se puede imprimir.",
           "CONECTA no deja registrar dos veces el mismo número de referencia del mismo banco: así no se cuenta dos veces el mismo depósito.",
           "Cuando una familia avisa desde su cuenta que ya depositó o transfirió, aparece en «Pagos por confirmar» con el banco, la referencia, la fecha y la foto del comprobante. Búscalo en el estado de cuenta del banco: si está, toca «Confirmar» (se genera el recibo); si no, «Rechazar» y escribe por qué (la familia lo ve).",
@@ -773,6 +783,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Pagos",
         steps: [
           "En «Pagos» ves lo que debe cada hijo (mensualidades, matrícula…) y cuándo vence.",
+          "CONECTA te avisa al teléfono unos días antes de que venza un pago y si ya venció. Si no los quieres, desmárcalos en «Mi cuenta» → «Avisos al teléfono» → «Recordatorios de pago».",
           "Si el centro recibe tarjeta: marca lo que quieres pagar y toca «Pagar con tarjeta». Pagas en la página segura de Tilopay; CONECTA no ve los datos de tu tarjeta.",
           "Al terminar vuelves a CONECTA con tu recibo. También quedan todos tus recibos en «Pagos».",
           "Si pagaste en el banco (depósito o transferencia), abre «¿Ya pagaste por depósito o transferencia? Avisa al centro»: marca lo que pagaste, escribe el banco, el número de referencia y la fecha, y sube la foto o captura del comprobante.",

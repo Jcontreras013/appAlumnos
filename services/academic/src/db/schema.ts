@@ -1185,10 +1185,17 @@ export const studentCharges = pgTable(
     status: text("status").notNull().default("pendiente"),
     paymentId: uuid("payment_id"),
     paidAt: timestamp("paid_at", { withTimezone: true }),
+    /** Día en que salió el recordatorio automático «por vencer» (una sola vez por cargo). */
+    reminderBeforeOn: date("reminder_before_on", { mode: "string" }),
+    /** Día del último recordatorio automático «vencido» y cuántos van (máximo OVERDUE_REMINDER_MAX). */
+    reminderOverdueOn: date("reminder_overdue_on", { mode: "string" }),
+    overdueReminders: integer("overdue_reminders").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [
     unique("student_charges_unique").on(t.feeItemId, t.studentId),
+    // La revisión de cada mañana solo mira los cargos pendientes, por fecha.
+    index("student_charges_pending_due_idx").on(t.dueOn).where(sql`${t.status} = 'pendiente'`),
     index("student_charges_student_idx").on(t.studentId, t.status),
     check("student_charges_status", sql`${t.status} in ('pendiente', 'pagado', 'anulado')`),
     foreignKey({
@@ -1283,9 +1290,41 @@ export const paymentSettings = pgTable("payment_settings", {
   passwordEncrypted: text("password_encrypted"),
   /** Cuentas del centro para depósitos y transferencias, tal como las ven las familias. */
   bankInfo: text("bank_info").notNull().default(""),
+  /** Recordatorios automáticos de pago al teléfono de las familias (sin fila: encendidos, 3 días antes). */
+  remindersEnabled: boolean("reminders_enabled").notNull().default(true),
+  reminderDaysBefore: integer("reminder_days_before").notNull().default(3),
   updatedByUserId: uuid("updated_by_user_id").notNull(),
   updatedAt: updatedAt(),
 });
+
+/**
+ * Cada recordatorio de pago que salió para la familia de un alumno: los automáticos de cada mañana y
+ * los que mandó la oficina con «Recordar». La oficina ve el último en la lista de saldos.
+ */
+export const paymentReminders = pgTable(
+  "payment_reminders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    studentId: uuid("student_id").notNull(),
+    kind: text("kind").notNull(),
+    /** true = lo mandó CONECTA solo; false = alguien de la oficina con «Recordar». */
+    automatic: boolean("automatic").notNull(),
+    byName: text("by_name"),
+    /** Cuentas de familia a las que se les pidió avisar. */
+    accounts: integer("accounts").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("payment_reminders_student_idx").on(t.schoolId, t.studentId, t.createdAt),
+    check("payment_reminders_kind", sql`${t.kind} in ('pago_proximo', 'pago_vencido')`),
+    foreignKey({
+      name: "payment_reminders_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
 
 // ───────────────────────────── Facturación con CAI (SAR) ─────────────────────────────
 

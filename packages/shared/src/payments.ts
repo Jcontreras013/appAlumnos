@@ -324,6 +324,55 @@ export interface BalanceRowDto {
   pendingCents: number;
   overdueCents: number;
   pendingCharges: number;
+  /** Alguien de su familia (o el alumno que responde por sí mismo) tiene cuenta en CONECTA. */
+  reachable: boolean;
+  /** Último recordatorio de pago (automático o de la oficina). */
+  lastReminderAt: string | null;
+}
+
+/**
+ * Recordatorios de pago al teléfono de las familias: `daysBefore` días antes de vencer, al día
+ * siguiente de vencido y luego cada semana (hasta tres veces). El aviso no dice montos ni nombres.
+ */
+export interface PaymentReminderSettingsDto {
+  enabled: boolean;
+  daysBefore: number;
+}
+
+export const DEFAULT_PAYMENT_REMINDERS: PaymentReminderSettingsDto = { enabled: true, daysBefore: 3 };
+
+/** Cada cuántos días se repite el recordatorio de un cobro vencido. */
+export const OVERDUE_REMINDER_EVERY_DAYS = 7;
+/** Cuántos recordatorios automáticos recibe, como máximo, un cobro vencido. */
+export const OVERDUE_REMINDER_MAX = 3;
+/**
+ * Solo los cobros que vencieron en este plazo reciben su primer recordatorio automático: al encender
+ * los recordatorios no se le avisa a nadie por deudas de hace meses (para eso está «Recordar»).
+ */
+export const OVERDUE_REMINDER_WINDOW_DAYS = 30;
+/** La oficina no puede recordarle dos veces el mismo día a la misma familia. */
+export const MANUAL_REMINDER_COOLDOWN_HOURS = 12;
+
+export const paymentRemindersInputSchema = z.object({
+  enabled: z.boolean(),
+  daysBefore: z.coerce
+    .number({ error: "Elige cuántos días antes" })
+    .int()
+    .min(1, { error: "Entre 1 y 10 días" })
+    .max(10, { error: "Entre 1 y 10 días" }),
+});
+export type PaymentRemindersInput = z.infer<typeof paymentRemindersInputSchema>;
+
+/** «Recordar» desde la oficina: a la familia de un alumno, o a todas las que tienen algo vencido. */
+export const sendRemindersInputSchema = z.object({ studentId: z.uuid().optional() });
+
+export interface SendRemindersResultDto {
+  /** Alumnos a cuyas familias se les avisó. */
+  students: number;
+  /** Cuentas que recibieron el aviso (si activaron los avisos en su teléfono). */
+  accounts: number;
+  /** Alumnos que se saltaron: sin cuenta en CONECTA o ya recordados hoy. */
+  skipped: number;
 }
 
 export interface PaymentSettingsDto {
@@ -337,6 +386,8 @@ export interface PaymentSettingsDto {
   canStoreSecrets: boolean;
   /** Cuentas del centro para depósitos y transferencias. */
   bankInfo: string;
+  /** Recordatorios automáticos de pago. */
+  reminders: PaymentReminderSettingsDto;
 }
 
 /** Lo que devuelve CONECTA al empezar un pago con tarjeta: la página de pago de Tilopay. */

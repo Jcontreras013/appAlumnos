@@ -1,10 +1,12 @@
 import { defaultFilesDir, localFileStore, s3FileStore } from "@escolar/service-kit";
+import { isPaymentReminderTime, todayInHonduras } from "@escolar/shared";
 import { buildApp } from "./app";
 import type { PlanAssistantConfig } from "./config";
 import { loadConfig } from "./config";
 import { createDb, runMigrations } from "./db/client";
 import { claudeJsonModel, geminiJsonModel, groqJsonModel, type JsonModel } from "./lib/ai-models";
 import { httpIdentityClient } from "./lib/identity-client";
+import { httpInternalNotifier, runPaymentReminders } from "./lib/payment-reminders";
 import { causeChain, claudePlanDrafter, fallbackPlanDrafter, type PlanDrafter } from "./lib/plan-assistant";
 import { geminiPlanDrafter } from "./lib/plan-assistant-gemini";
 import { groqPlanDrafter } from "./lib/plan-assistant-groq";
@@ -95,6 +97,25 @@ if (assistant) {
   app.log.warn(config.planAssistantWarning);
 }
 
+// Recordatorios de pago automáticos: se revisa cada 5 minutos, solo de 9:00 a 19:00 (hora de Honduras).
+// Cada cargo se reclama una sola vez por etapa, así que las vueltas siguientes del día no repiten nada.
+const internalKey = config.internalApiKey;
+const reminders = internalKey
+  ? setInterval(
+      () => {
+        const now = new Date();
+        if (!isPaymentReminderTime(now)) return;
+        runPaymentReminders(db, httpInternalNotifier(config.identityUrl, internalKey), todayInHonduras(now))
+          .then((sent) => {
+            if (sent.students > 0) app.log.info(sent, "Recordatorios de pago enviados");
+          })
+          .catch((err) => app.log.error({ err }, "No se enviaron los recordatorios de pago"));
+      },
+      5 * 60 * 1000,
+    )
+  : null;
+if (!internalKey) app.log.warn("Sin INTERNAL_API_KEY: los recordatorios de pago automáticos están apagados.");
+
 // Apagado ordenado: ECS manda SIGTERM antes de matar la tarea en cada despliegue.
 let closing = false;
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
@@ -102,6 +123,7 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
     if (closing) return;
     closing = true;
     app.log.info({ signal }, "Cerrando el servicio");
+    if (reminders) clearInterval(reminders);
     await app.close();
     await pool.end();
     process.exit(0);

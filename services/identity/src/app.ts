@@ -40,6 +40,8 @@ export interface BuildAppOptions {
   files?: FileStore;
   /** Entrar con Google o Microsoft (sin él, solo con usuario y contraseña). */
   oidc?: OidcClient | null;
+  /** Llave entre servicios (INTERNAL_API_KEY); sin ella, las rutas internas no existen. */
+  internalApiKey?: string | null;
   now?: () => Date;
 }
 
@@ -52,6 +54,7 @@ export async function buildApp({
   nativePush = null,
   files,
   oidc = null,
+  internalApiKey = null,
   now,
 }: BuildAppOptions) {
   const app = await createService({ name: "identity", logger, readiness: () => ping(db) });
@@ -70,6 +73,7 @@ export async function buildApp({
     nativePush,
     files: files ?? localFileStore(DEFAULT_FILES_DIR),
     oidc,
+    internalApiKey,
     now: now ?? (() => new Date()),
   };
   await app.register(async (scope) => {

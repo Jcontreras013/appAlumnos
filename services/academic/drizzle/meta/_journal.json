@@ -288,6 +288,13 @@
       "when": 1796766566922,
       "tag": "0040_enfermeria_y_psicologia",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797010440701,
+      "tag": "0041_recordatorios_de_pago",
+      "breakpoints": true
     }
   ]
 }

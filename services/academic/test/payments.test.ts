@@ -233,6 +233,7 @@ describe("configuración de la pasarela", () => {
       hasPassword: true,
       canStoreSecrets: true,
       bankInfo: "",
+      reminders: { enabled: true, daysBefore: 3 },
     });
     expect(JSON.stringify(res.body)).not.toContain(TEST_TILOPAY.apiPassword);
     // Guardar otra vez sin escribir la contraseña conserva la que ya estaba.
