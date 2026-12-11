@@ -14,7 +14,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // El idioma elegido en este dispositivo (el panel lo ajusta según el cargo).
   const locale = await getLocale();
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <body className="min-h-dvh">
         <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>

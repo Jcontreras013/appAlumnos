@@ -2,11 +2,13 @@ import type { Locale } from "./locale";
 import { account } from "./messages/account";
 import { auth } from "./messages/auth";
 import { family } from "./messages/family";
+import { inquiries } from "./messages/inquiries";
+import { library } from "./messages/library";
 import { pay } from "./messages/pay";
 import { shell } from "./messages/shell";
 
 /** Todos los textos traducidos, por parte de la plataforma. */
-const MESSAGES = { auth, shell, family, pay, account };
+const MESSAGES = { auth, shell, family, pay, account, inquiries, library };
 
 export type Messages = { [K in keyof typeof MESSAGES]: (typeof MESSAGES)[K]["es"] };
 

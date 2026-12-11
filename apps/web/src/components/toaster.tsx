@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/lib/i18n/client";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { translateKnown } from "@/lib/i18n/known-texts";
 import { TOAST_EVENT, type ToastDetail } from "@/lib/toast";
 
 interface Item extends ToastDetail {
@@ -21,6 +22,7 @@ export function Toaster() {
   const [items, setItems] = useState<Item[]>([]);
   const next = useRef(0);
   const texts = useT().shell;
+  const locale = useLocale();
 
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -74,7 +76,7 @@ export function Toaster() {
           <span aria-hidden="true" className="mt-px text-base leading-none">
             {t.kind === "error" ? "!" : t.kind === "info" ? "i" : "✓"}
           </span>
-          <p className="min-w-0 flex-1 leading-snug">{t.message}</p>
+          <p className="min-w-0 flex-1 leading-snug">{translateKnown(locale, t.message)}</p>
           <button
             type="button"
             onClick={() => close(t.id)}

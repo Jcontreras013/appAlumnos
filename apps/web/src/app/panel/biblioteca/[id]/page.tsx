@@ -1,4 +1,4 @@
-import { formatDate, formatFileSize, LIBRARY_FILE_TYPES } from "@escolar/shared";
+import { formatFileSize, LIBRARY_FILE_TYPES } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,11 +6,15 @@ import { z } from "zod";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
+import { formatDateIn } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 import { libraryFileUrl } from "@/lib/library-urls";
 import { PdfReader } from "./pdf-reader";
 import { SaveOffline } from "./save-offline";
 
-export const metadata: Metadata = { title: "Biblioteca" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getPanelT()).library.title };
+}
 
 export default async function LibraryItemPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireRole("admin", "coordinador", "secretaria", "docente", "padre", "estudiante");
@@ -20,13 +24,15 @@ export default async function LibraryItemPage({ params }: { params: Promise<{ id
     if (err instanceof ServiceError && err.status === 404) notFound();
     throw err;
   });
+  const [all, locale] = await Promise.all([getPanelT(), getPanelLocale()]);
+  const t = all.library;
   const pdf = item.file?.contentType === "application/pdf";
-  const place = [item.gradeName ?? "Todo el centro", item.subjectName].filter(Boolean).join(" · ");
+  const place = [item.gradeName ?? t.wholeSchoolShort, item.subjectName].filter(Boolean).join(" · ");
 
   return (
     <div className="space-y-4">
       <Link href="/panel/biblioteca" className="text-sm text-slate-500 hover:text-slate-900">
-        ← Biblioteca
+        {t.back}
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -34,21 +40,21 @@ export default async function LibraryItemPage({ params }: { params: Promise<{ id
           <p className="mt-1 text-sm text-slate-500">
             {place}
             {item.file
-              ? ` · ${LIBRARY_FILE_TYPES[item.file.contentType]?.label ?? "Archivo"}, ${formatFileSize(item.file.size)}`
+              ? ` · ${LIBRARY_FILE_TYPES[item.file.contentType]?.label ?? t.file}, ${formatFileSize(item.file.size)}`
               : ""}
-            {` · ${item.uploadedByName}, ${formatDate(item.createdAt)}`}
+            {` · ${item.uploadedByName}, ${formatDateIn(locale, item.createdAt)}`}
           </p>
           {item.description && <p className="mt-2 text-sm text-slate-700">{item.description}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {item.kind === "enlace" && item.url && (
             <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn-primary">
-              Abrir enlace
+              {t.openLink}
             </a>
           )}
           {item.file && (
             <a href={libraryFileUrl(item.id)} download={item.file.name} className="btn-secondary">
-              Descargar
+              {t.download}
             </a>
           )}
           {item.file && <SaveOffline id={item.id} size={item.file.size} />}
@@ -59,8 +65,7 @@ export default async function LibraryItemPage({ params }: { params: Promise<{ id
         <PdfReader id={item.id} />
       ) : item.file ? (
         <p className="card p-6 text-sm text-slate-600">
-          Este archivo se abre con {LIBRARY_FILE_TYPES[item.file.contentType]?.label ?? "su programa"}: tócalo
-          en «Descargar» y ábrelo en el teléfono o la computadora.
+          {t.opensWith(LIBRARY_FILE_TYPES[item.file.contentType]?.label ?? t.itsProgram)}
         </p>
       ) : null}
     </div>

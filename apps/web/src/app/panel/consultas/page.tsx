@@ -4,12 +4,15 @@ import { EmptyState } from "@/components/empty-state";
 import { PushToggle } from "@/components/messages/push-toggle";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
+import { getPanelT } from "@/lib/i18n/server";
 import { identity } from "@/lib/identity";
 import { CancelInquiryForm, MarkSeen, NewInquiryForm } from "./family-forms";
 import { InquiryCard } from "./inquiry-card";
 import { AnswerForm, ForwardForm } from "./staff-forms";
 
-export const metadata: Metadata = { title: "Consultas" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getPanelT()).inquiries.title };
+}
 
 export default async function InquiriesPage() {
   const session = await requireRole("padre", "docente", "admin", "coordinador");
@@ -22,46 +25,41 @@ export default async function InquiriesPage() {
 
 /** La familia: escribir a un maestro de su hijo o a la dirección, y ver las respuestas. */
 async function FamilyInquiries({ token }: { token: string }) {
-  const [targets, items, push] = await Promise.all([
+  const [targets, items, push, all] = await Promise.all([
     academic.inquiryTargets(token),
     academic.familyInquiries(token),
     identity.pushKey(token).catch(() => null),
+    getPanelT(),
   ]);
+  const t = all.inquiries;
   const open = items.filter((q) => q.status === "pendiente" || q.canCancel);
   const closed = items.filter((q) => !open.includes(q));
   return (
     <div className="space-y-6">
       {items.some((q) => q.isNew) && <MarkSeen />}
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Consultas</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Escribe a los maestros de tus hijos o a la dirección, o pide una cita. Cada consulta se responde una
-          vez; si necesitas algo más, escribe otra.
-        </p>
+        <h1 className="text-2xl font-semibold text-slate-900">{t.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{t.intro}</p>
         {targets.length > 0 && items.length > 0 && (
           <a href="#nueva-consulta" className="btn-primary mt-3 lg:hidden">
-            Escribir una consulta
+            {t.write}
           </a>
         )}
       </div>
       {push && (
-        <PushToggle
-          publicKey={push.publicKey}
-          nativeAvailable={push.nativeAvailable}
-          about="cuando te respondan o haya un aviso del centro"
-        />
+        <PushToggle publicKey={push.publicKey} nativeAvailable={push.nativeAvailable} about={t.pushAbout} />
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
         <section className="space-y-6">
           {items.length === 0 ? (
-            <EmptyState kind="mensajes" title="Todavía no has escrito">
-              Usa el formulario para preguntarle algo a un maestro o pedir una cita.
+            <EmptyState kind="mensajes" title={t.emptyTitle}>
+              {t.emptyText}
             </EmptyState>
           ) : (
             <>
               {open.length > 0 && (
                 <div className="space-y-3">
-                  <h2 className="font-semibold text-slate-900">En curso</h2>
+                  <h2 className="font-semibold text-slate-900">{t.open}</h2>
                   <ul className="space-y-3">
                     {open.map((q) => (
                       <InquiryCard key={q.id} q={q} viewer="familia">
@@ -73,7 +71,7 @@ async function FamilyInquiries({ token }: { token: string }) {
               )}
               {closed.length > 0 && (
                 <div className="space-y-3">
-                  <h2 className="font-semibold text-slate-900">Anteriores</h2>
+                  <h2 className="font-semibold text-slate-900">{t.closed}</h2>
                   <ul className="space-y-3">
                     {closed.map((q) => (
                       <InquiryCard key={q.id} q={q} viewer="familia" />
@@ -85,11 +83,9 @@ async function FamilyInquiries({ token }: { token: string }) {
           )}
         </section>
         <aside id="nueva-consulta" className="card h-fit scroll-mt-20 p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">Nueva consulta</h2>
+          <h2 className="mb-4 font-semibold text-slate-900">{t.newTitle}</h2>
           {targets.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              Tus hijos no tienen matrícula vigente en este centro. Comunícate con la secretaría.
-            </p>
+            <p className="text-sm text-slate-500">{t.noEnrollment}</p>
           ) : (
             <NewInquiryForm targets={targets} />
           )}

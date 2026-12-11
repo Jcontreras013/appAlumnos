@@ -2,6 +2,7 @@
 
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { savedLibraryFile } from "@/lib/library-offline";
 import { libraryFileUrl } from "@/lib/library-urls";
 
@@ -39,21 +40,20 @@ function lastPage(id: string): number {
   }
 }
 
-function explain(err: unknown, offline: boolean): string {
+type OpenError = "password" | "invalid" | "offline" | "failed";
+
+function explain(err: unknown, offline: boolean): OpenError {
   const name = (err as { name?: string } | null)?.name;
-  if (name === "PasswordException")
-    return "Este PDF tiene contraseña: descárgalo y ábrelo con otro programa.";
-  if (name === "InvalidPDFException") return "El archivo está dañado o no es un PDF que se pueda leer.";
-  if (offline) {
-    return "Sin internet: este libro no está guardado en el dispositivo. Ábrelo con conexión y toca «Guardar para leer sin internet».";
-  }
-  return "No se pudo abrir el libro. Revisa tu conexión e intenta de nuevo.";
+  if (name === "PasswordException") return "password";
+  if (name === "InvalidPDFException") return "invalid";
+  return offline ? "offline" : "failed";
 }
 
 export function PdfReader({ id }: { id: string }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [base, setBase] = useState<Size | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<OpenError | null>(null);
+  const t = useT().library.reader;
   const [progress, setProgress] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [width, setWidth] = useState(0);
@@ -159,7 +159,7 @@ export function PdfReader({ id }: { id: string }) {
   if (error) {
     return (
       <p className="card p-6 text-sm font-medium text-red-700" role="alert">
-        {error}
+        {t[error]}
       </p>
     );
   }
@@ -169,7 +169,7 @@ export function PdfReader({ id }: { id: string }) {
       <div
         className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 shadow-sm backdrop-blur"
         role="toolbar"
-        aria-label="Lector"
+        aria-label={t.toolbar}
       >
         {doc ? (
           <form
@@ -180,7 +180,7 @@ export function PdfReader({ id }: { id: string }) {
               if (value >= 1 && value <= doc.numPages) goTo(value);
             }}
           >
-            <label htmlFor="pdf-ir">Página</label>
+            <label htmlFor="pdf-ir">{t.page}</label>
             <input
               id="pdf-ir"
               key={current}
@@ -192,18 +192,19 @@ export function PdfReader({ id }: { id: string }) {
               defaultValue={current}
               className="w-16 rounded-md border border-slate-300 px-2 py-1 text-center"
             />
-            <span>de {doc.numPages}</span>
+            <span>{t.of(doc.numPages)}</span>
           </form>
         ) : (
           <span className="text-sm text-slate-500" aria-live="polite">
-            Abriendo el libro…{progress > 0 && progress < 1 ? ` ${Math.round(progress * 100)} %` : ""}
+            {t.opening}
+            {progress > 0 && progress < 1 ? ` ${Math.round(progress * 100)} %` : ""}
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
           <button
             type="button"
             className="btn-secondary px-3 py-1"
-            aria-label="Alejar"
+            aria-label={t.zoomOut}
             disabled={zoomIndex <= 0}
             onClick={() => setZoom(ZOOMS[Math.max(0, zoomIndex - 1)] ?? 1)}
           >
@@ -213,14 +214,14 @@ export function PdfReader({ id }: { id: string }) {
             type="button"
             className="min-w-14 rounded-md px-2 py-1 text-sm text-slate-700 hover:bg-slate-100"
             onClick={() => setZoom(1)}
-            title="Ajustar al ancho"
+            title={t.fit}
           >
             {Math.round(zoom * 100)} %
           </button>
           <button
             type="button"
             className="btn-secondary px-3 py-1"
-            aria-label="Acercar"
+            aria-label={t.zoomIn}
             disabled={zoomIndex >= ZOOMS.length - 1}
             onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, zoomIndex + 1)] ?? 1)}
           >
@@ -229,12 +230,10 @@ export function PdfReader({ id }: { id: string }) {
         </div>
       </div>
 
-      {fromDevice && (
-        <p className="px-1 text-xs text-emerald-700">Abierto desde este dispositivo (sin internet).</p>
-      )}
+      {fromDevice && <p className="px-1 text-xs text-emerald-700">{t.fromDevice}</p>}
       {resume && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900">
-          Te quedaste en la página {resume}.
+          {t.resume(resume)}
           <button
             type="button"
             className="font-semibold underline"
@@ -243,10 +242,10 @@ export function PdfReader({ id }: { id: string }) {
               setResume(null);
             }}
           >
-            Seguir leyendo
+            {t.keepReading}
           </button>
           <button type="button" className="ml-auto text-brand-700" onClick={() => setResume(null)}>
-            Empezar desde el inicio
+            {t.fromStart}
           </button>
         </div>
       )}
@@ -288,6 +287,8 @@ function PdfPage({
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<Size | null>(null);
+  const t = useT().library.reader;
+  const failed = t.pageFailed;
   const real = size ?? estimate;
 
   useEffect(() => {
@@ -334,21 +335,21 @@ function PdfPage({
     })().catch((err) => {
       if ((err as { name?: string } | null)?.name !== "RenderingCancelledException" && !cancelled) {
         el.replaceChildren();
-        el.textContent = "No se pudo mostrar esta página.";
+        el.textContent = failed;
       }
     });
     return () => {
       cancelled = true;
       task?.cancel();
     };
-  }, [doc, number, scale, draw]);
+  }, [doc, number, scale, draw, failed]);
 
   return (
     <div
       id={`pdf-pagina-${number}`}
       data-page={number}
       role="img"
-      aria-label={`Página ${number}`}
+      aria-label={t.pageLabel(number)}
       className="relative scroll-mt-20 grid place-items-center bg-white text-sm text-slate-400 shadow"
       style={{ width: Math.floor(real.width * scale), height: Math.floor(real.height * scale) }}
     >

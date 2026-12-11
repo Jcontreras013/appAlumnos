@@ -40,7 +40,21 @@ const EXACT: Record<string, string> = {
   "Escribe un correo válido para el comprobante": "Enter a valid email for the receipt",
   "Con RTN, escribe también el nombre": "With an RTN, also enter the name",
   "El RTN debe tener 14 dígitos": "The RTN must have 14 digits",
+  "Elige a tu hijo": "Choose your child",
+  "Elige a quién le escribes": "Choose who you're writing to",
+  "Elige si es una pregunta o una cita": "Choose whether it's a question or a meeting request",
+  "Elige el tema": "Choose the topic",
+  "Escribe tu consulta": "Type your question",
+  "Ese maestro no le da clases a tu hijo": "That teacher doesn't teach your child",
+  "Elige uno de sus maestros": "Choose one of their teachers",
+  "Esta consulta ya no se puede cancelar": "This question can no longer be cancelled",
+  "Cita cancelada.": "Meeting cancelled.",
+  "Consulta cancelada.": "Question cancelled.",
 };
+
+/** La dirección, como la nombran los mensajes del servicio de consultas. */
+const direction = (name: string) =>
+  name === "Dirección del centro" || name === "la dirección" ? "the principal's office" : name;
 
 const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [
@@ -53,6 +67,15 @@ const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
     (m) => `The account is locked for ${m[1]} minutes after failed attempts. Please try again later.`,
   ],
   [/^Las facturas salen a nombre de (.+)\.$/, (m) => `Invoices will be issued to ${m[1]}.`],
+  [
+    /^Listo: le escribiste a (.+)\. Te avisaremos cuando responda\.$/,
+    (m) => `Done: your question went to ${direction(m[1] ?? "")}. We'll let you know when it's answered.`,
+  ],
+  [
+    /^Ya tienes (\d+) consultas sin responder con (.+)\. Espera su respuesta antes de escribir otra\.$/,
+    (m) =>
+      `You already have ${m[1]} unanswered questions with ${direction(m[2] ?? "")}. Please wait for an answer before writing another.`,
+  ],
   [/^Mínimo (\d+) caracteres$/, (m) => `At least ${m[1]} characters`],
   [/^Máximo (\d+) caracteres$/, (m) => `At most ${m[1]} characters`],
 ];

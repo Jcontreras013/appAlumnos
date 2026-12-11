@@ -2,27 +2,29 @@ import type { Metadata } from "next";
 import { PrintButton } from "@/components/print-button";
 import { getSession } from "@/lib/dal";
 import { guidesFor } from "@/lib/help";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Ayuda" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getPanelT()).shell.helpPage.title };
+}
 
 /** Manual de uso del cargo de la sesión, listo para imprimir o guardar como PDF. */
 export default async function HelpPage() {
-  const { user } = await getSession();
-  const guides = guidesFor(user.role);
+  const [{ user }, all, locale] = await Promise.all([getSession(), getPanelT(), getPanelLocale()]);
+  const t = all.shell.helpPage;
+  const guides = guidesFor(user.role, locale);
   return (
     <div className="max-w-3xl space-y-8 print:max-w-none">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Ayuda</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Cómo usar la plataforma en tu cargo, paso a paso. Puedes imprimirlo o guardarlo como PDF.
-          </p>
+          <h1 className="text-2xl font-semibold text-slate-900">{t.title}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t.intro}</p>
         </div>
         <PrintButton />
       </div>
 
       {guides.length > 1 && (
-        <nav aria-label="Manuales" className="flex flex-wrap gap-2 print:hidden">
+        <nav aria-label={t.guides} className="flex flex-wrap gap-2 print:hidden">
           {guides.map((g) => (
             <a
               key={g.key}
@@ -42,7 +44,7 @@ export default async function HelpPage() {
           className="card space-y-5 p-6 print:break-before-page print:border-0 print:shadow-none"
         >
           <header>
-            <h2 className="text-xl font-semibold text-slate-900">Manual: {guide.title}</h2>
+            <h2 className="text-xl font-semibold text-slate-900">{t.manual(guide.title)}</h2>
             <p className="mt-1 text-sm text-slate-600">{guide.intro}</p>
           </header>
           {guide.sections.map((section) => (

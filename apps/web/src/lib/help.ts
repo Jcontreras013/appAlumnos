@@ -1,4 +1,6 @@
 import type { Role } from "@escolar/shared";
+import { FAMILY_GUIDE_EN } from "./help-en";
+import type { Locale } from "./i18n";
 
 /**
  * Manuales de uso por cargo. Se muestran en «Ayuda» y se pueden imprimir. Los nombres de botones y
@@ -918,6 +920,11 @@ export const HELP_GUIDES: HelpGuide[] = [
   },
 ];
 
-/** Las guías que le tocan a un cargo (la plataforma ve todas). */
-export const guidesFor = (role: Role) =>
-  role === "superadmin" ? HELP_GUIDES : HELP_GUIDES.filter((g) => g.roles.includes(role));
+/** Las guías que tienen versión en inglés (las demás se ven en español). */
+const ENGLISH: Record<string, HelpGuide> = { [FAMILY_GUIDE_EN.key]: FAMILY_GUIDE_EN };
+
+/** Las guías que le tocan a un cargo (la plataforma ve todas), en su idioma si ya está traducida. */
+export function guidesFor(role: Role, locale: Locale = "es"): HelpGuide[] {
+  const guides = role === "superadmin" ? HELP_GUIDES : HELP_GUIDES.filter((g) => g.roles.includes(role));
+  return locale === "en" ? guides.map((g) => ENGLISH[g.key] ?? g) : guides;
+}
