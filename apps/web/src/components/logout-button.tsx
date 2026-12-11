@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { Icon } from "@/components/icons";
 import { forgetPushOnThisDevice } from "@/components/messages/push-toggle";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Cerrar sesión. Antes, este teléfono deja de recibir avisos de mensajes: si es un teléfono compartido,
@@ -17,6 +18,7 @@ export function LogoutButton({
   block?: boolean;
 }) {
   const ready = useRef(false);
+  const t = useT().shell;
   return (
     <form
       action={action}
@@ -36,7 +38,7 @@ export function LogoutButton({
         className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 ${block ? "w-full justify-center" : ""}`}
       >
         <Icon name="logout" className="size-4" />
-        Cerrar sesión
+        {t.logout}
       </button>
     </form>
   );

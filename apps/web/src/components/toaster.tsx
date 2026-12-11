@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { TOAST_EVENT, type ToastDetail } from "@/lib/toast";
 
 interface Item extends ToastDetail {
@@ -19,6 +20,7 @@ const MAX = 3;
 export function Toaster() {
   const [items, setItems] = useState<Item[]>([]);
   const next = useRef(0);
+  const texts = useT().shell;
 
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -77,7 +79,7 @@ export function Toaster() {
             type="button"
             onClick={() => close(t.id)}
             className="-my-1 -mr-2 rounded-md px-2 py-1 text-slate-50/70 hover:bg-slate-50/10 hover:text-slate-50"
-            aria-label="Cerrar aviso"
+            aria-label={texts.closeToast}
           >
             ✕
           </button>

@@ -1,6 +1,5 @@
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
-  formatDay,
   formatNationalId,
   noticeTopicsFor,
   OIDC_PROVIDER_LABELS,
@@ -13,19 +12,24 @@ import {
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { ChangePasswordForm } from "@/components/change-password-form";
+import { LanguagePicker } from "@/components/language-picker";
 import { PushToggle } from "@/components/messages/push-toggle";
 import { MfaSetup } from "@/components/mfa-setup";
 import { NotificationPreferences } from "@/components/notification-preferences";
 import { OidcConnectLink, ProviderLogo } from "@/components/oidc-buttons";
 import { ThemePicker } from "@/components/theme-toggle";
 import { getSession } from "@/lib/dal";
+import { formatDayIn, TRANSLATED_ROLES } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 import { identity } from "@/lib/identity";
 import { oidcMessage } from "@/lib/oidc-messages";
 import { currentAccount } from "@/lib/session";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { unlinkAccountAction } from "../actions";
 
-export const metadata: Metadata = { title: "Mi cuenta" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getPanelT()).shell.myAccount };
+}
 
 export default async function AccountPage({ searchParams }: PageProps<"/panel/cuenta">) {
   const [{ user, current, mfa, accessToken }, jar, query, account] = await Promise.all([
@@ -39,7 +43,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
     identity.oidcProviders().catch(() => ({ providers: [] })),
     identity.linkedAccounts(accessToken).catch(() => []),
   ]);
-  const linkError = oidcMessage(query.conectar, query.con);
+  const [locale, all] = await Promise.all([getPanelLocale(), getPanelT()]);
+  const t = all.account;
+  const linkError = oidcMessage(all, query.conectar, query.con);
   const justLinked = typeof query.conectada === "string" ? query.conectada : null;
   // Avisos al teléfono: solo los roles que pueden recibirlos.
   const pushable = (PUSH_ROLES as readonly Role[]).includes(user.role);
@@ -52,13 +58,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Mi cuenta</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">{all.shell.myAccount}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          {user.name} · {ROLE_LABELS[user.role]} · {current.scopeName}
+          {user.name} · {all.shell.roles[user.role] ?? ROLE_LABELS[user.role]} · {current.scopeName}
         </p>
       </div>
       <section className="card space-y-1 p-5 text-sm">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Entras con</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{t.signInWith}</p>
         {user.email && <p className="font-medium text-slate-900">{user.email}</p>}
         {user.nationalId && (
           <p className="font-medium tabular-nums text-slate-900">{formatNationalId(user.nationalId)}</p>
@@ -67,11 +73,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
       {providers.length > 0 && (
         <section className="card space-y-3 p-5" id="entrar-con">
           <div>
-            <h2 className="font-semibold text-slate-900">Entrar con Google o Microsoft</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Conecta tu cuenta una vez y desde ahí entra con un botón, sin escribir la contraseña. Tu
-              contraseña de CONECTA sigue sirviendo.
-            </p>
+            <h2 className="font-semibold text-slate-900">{t.oidcTitle}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t.oidcIntro}</p>
           </div>
           {linkError && (
             <p
@@ -86,9 +89,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
               role="status"
               className="rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm text-brand-900"
             >
-              Listo: la próxima vez toca «Continuar con{" "}
-              {OIDC_PROVIDER_LABELS[justLinked as keyof typeof OIDC_PROVIDER_LABELS] ?? "Google"}» en la
-              pantalla de entrada.
+              {t.linked(OIDC_PROVIDER_LABELS[justLinked as keyof typeof OIDC_PROVIDER_LABELS] ?? "Google")}
             </p>
           )}
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
@@ -105,8 +106,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
                       <span className="font-medium text-slate-900">{OIDC_PROVIDER_LABELS[id]}</span>
                       <span className="block text-xs text-slate-500">
                         {link
-                          ? `${link.email ?? "Conectada"} · desde ${formatDay(todayInHonduras(new Date(link.linkedAt)))}`
-                          : "Sin conectar"}
+                          ? `${link.email ?? t.connected} · ${t.since(formatDayIn(locale, todayInHonduras(new Date(link.linkedAt))))}`
+                          : t.notConnected}
                       </span>
                     </span>
                   </span>
@@ -117,7 +118,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
                         type="submit"
                         className="text-sm font-semibold text-slate-500 hover:text-red-700"
                       >
-                        Quitar
+                        {t.remove}
                       </button>
                     </form>
                   ) : (
@@ -129,30 +130,33 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
           </ul>
         </section>
       )}
+      {TRANSLATED_ROLES.includes(user.role) && (
+        <section className="card space-y-3 p-5" id="idioma">
+          <div>
+            <h2 className="font-semibold text-slate-900">{t.languageHeading}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t.languageIntro}</p>
+          </div>
+          <LanguagePicker label={t.language} />
+        </section>
+      )}
       <section className="card space-y-3 p-5">
         <div>
-          <h2 className="font-semibold text-slate-900">Apariencia</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            El modo oscuro cansa menos la vista de noche y gasta menos batería. Se recuerda en este navegador;
-            al imprimir siempre sale en claro.
-          </p>
+          <h2 className="font-semibold text-slate-900">{t.appearance}</h2>
+          <p className="mt-1 text-sm text-slate-500">{t.appearanceIntro}</p>
         </div>
         <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
       </section>
       {prefs && (
         <section className="card space-y-4 p-5" id="avisos">
           <div>
-            <h2 className="font-semibold text-slate-900">Avisos al teléfono</h2>
-            <p className="mt-1 text-sm text-slate-500">
-              Elige qué te avisamos y en qué horario. Los avisos no dicen nombres ni detalles: se pueden leer
-              con el teléfono bloqueado.
-            </p>
+            <h2 className="font-semibold text-slate-900">{t.notifications}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t.notificationsIntro}</p>
           </div>
           {push && (
             <PushToggle
               publicKey={push.publicKey}
               nativeAvailable={push.nativeAvailable}
-              about="de lo que marques abajo"
+              about={t.pushAbout}
             />
           )}
           <NotificationPreferences
@@ -163,28 +167,21 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
         </section>
       )}
       <section className="card p-5">
-        <h2 className="mb-3 font-semibold text-slate-900">Cambiar contraseña</h2>
+        <h2 className="mb-3 font-semibold text-slate-900">{t.changePassword}</h2>
         <ChangePasswordForm />
       </section>
       <section className="card space-y-3 p-5">
-        <h2 className="font-semibold text-slate-900">Verificación en dos pasos</h2>
+        <h2 className="font-semibold text-slate-900">{t.mfa.title}</h2>
         {mfa.enabled ? (
           <p className="text-sm text-slate-700">
             <span className="mr-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-              Activada
+              {t.mfa.on}
             </span>
-            Al entrar te pedimos el código de la app de tu teléfono. Te quedan{" "}
-            <strong>{mfa.recoveryCodesLeft}</strong> códigos de recuperación
-            {mfa.recoveryCodesLeft <= 3 &&
-              ": si se te acaban y pierdes el teléfono, pide al equipo de la plataforma que la restablezca"}
-            .
+            {t.mfa.onText(mfa.recoveryCodesLeft)}
           </p>
         ) : (
           <>
-            <p className="text-sm text-slate-600">
-              Opcional para tu cargo: además de la contraseña, al entrar te pediremos un código de tu
-              teléfono. Así nadie entra a tu cuenta aunque conozca tu contraseña.
-            </p>
+            <p className="text-sm text-slate-600">{t.mfa.offText}</p>
             <MfaSetup doneHref="/panel/cuenta" />
           </>
         )}

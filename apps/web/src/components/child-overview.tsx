@@ -1,9 +1,6 @@
 import {
-  DAY_OFF_LABELS,
   type FamilyChildDto,
-  formatDay,
   formatDayOffRange,
-  formatWeekRange,
   mondayOf,
   type ScheduleDto,
   todayInHonduras,
@@ -14,15 +11,16 @@ import { AttendanceCalendar, GradesTrend } from "@/components/family-charts";
 import { Kpi } from "@/components/kpi";
 import { ScheduleGrid } from "@/components/schedule-grid";
 import { SubjectIcon } from "@/components/subject-icon";
+import { formatDayIn, formatRangeIn, formatWeekRangeIn } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const pct = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
 
 /**
  * Notas, asistencia, tareas de la semana, conducta y horario de un alumno: lo que ve su familia
  * («Mis hijos») y lo que ve el propio alumno («Mis notas»).
  */
-export function ChildOverview({
+export async function ChildOverview({
   child,
   schedule,
   viewer,
@@ -41,6 +39,10 @@ export function ChildOverview({
     : null;
   const atRisk = subjects.filter((s) => s.atRisk);
   const self = viewer === "alumno";
+  const [locale, all] = await Promise.all([getPanelLocale(), getPanelT()]);
+  const t = all.family.overview;
+  const labels = all.family.labels;
+  const day = (iso: string) => formatDayIn(locale, iso);
 
   return (
     <>
@@ -49,45 +51,42 @@ export function ChildOverview({
           role="alert"
           className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
         >
-          <p className="font-semibold">
-            {self ? "Pide apoyo a tus maestros" : "Conviene hablar con sus maestros"}
-          </p>
+          <p className="font-semibold">{t.alertTitle(self)}</p>
           <ul className="mt-1 list-disc pl-5">
             {atRisk.map((s) => (
               <li key={s.assignmentId}>
-                {s.subjectName}: va con {period ? s.grades[period.id]?.projected : "—"} (la nota mínima es{" "}
-                {passingGrade}).
+                {t.atRisk(
+                  s.subjectName,
+                  (period ? s.grades[period.id]?.projected : null) ?? "—",
+                  passingGrade,
+                )}
               </li>
             ))}
-            {attendance.absences30d >= 5 && (
-              <li>
-                {self ? "Faltaste" : "Faltó"} {attendance.absences30d} días en el último mes.
-              </li>
-            )}
+            {attendance.absences30d >= 5 && <li>{t.missed(self, attendance.absences30d)}</li>}
           </ul>
         </section>
       )}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
-          label={`Promedio ${period?.name ?? "del parcial"}`}
+          label={t.periodAverage(period?.name ?? null)}
           value={periodAverage ?? "—"}
-          hint="con lo evaluado hasta ahora"
+          hint={t.periodAverageHint}
           tone={periodAverage !== null && periodAverage < passingGrade ? "alert" : "neutral"}
         />
-        <Kpi label="Asistencia" value={pct(attendance.rate30d)} hint="últimos 30 días" />
+        <Kpi label={t.attendance} value={pct(attendance.rate30d)} hint={t.last30} />
         <Kpi
-          label="Faltas"
+          label={t.absences}
           value={attendance.absences30d}
-          hint={`${plural(attendance.tardies30d, "llegada tarde", "llegadas tarde")} · ${plural(attendance.justified30d, "justificada", "justificadas")}`}
+          hint={t.absencesHint(attendance.tardies30d, attendance.justified30d)}
           tone={attendance.absences30d >= 5 ? "alert" : "neutral"}
         />
-        <Kpi label="Promedio del año" value={child.generalAverage ?? "—"} hint="parciales cerrados" />
+        <Kpi label={t.yearAverage} value={child.generalAverage ?? "—"} hint={t.yearAverageHint} />
       </section>
 
-      <Card title="Tareas y temas">
+      <Card title={t.homeworkTitle}>
         {homework.length === 0 ? (
-          <Empty>Los maestros todavía no han publicado la planificación de esta semana.</Empty>
+          <Empty>{t.noHomework}</Empty>
         ) : (
           <ul className="divide-y divide-slate-100">
             {homework.map((h) => (
@@ -98,10 +97,11 @@ export function ChildOverview({
                     {h.subjectName}
                   </span>
                   <span className="text-xs text-slate-500">
-                    {h.weekStart === week ? "Esta semana" : "Próxima semana"} · {formatWeekRange(h.weekStart)}
+                    {h.weekStart === week ? t.thisWeek : t.nextWeek} ·{" "}
+                    {formatWeekRangeIn(locale, h.weekStart)}
                   </span>
                 </div>
-                {h.topic && <p className="mt-0.5 text-slate-600">Tema: {h.topic}</p>}
+                {h.topic && <p className="mt-0.5 text-slate-600">{t.topic(h.topic)}</p>}
                 {h.homework && (
                   <p className="mt-1 whitespace-pre-wrap rounded-lg bg-slate-50 px-3 py-2 text-slate-800">
                     {h.homework}
@@ -113,9 +113,9 @@ export function ChildOverview({
         )}
       </Card>
 
-      <Card title={`Notas del ${period?.name ?? "parcial"}`}>
+      <Card title={t.gradesTitle(period?.name ?? null)}>
         {subjects.length === 0 ? (
-          <Empty>Todavía no hay materias asignadas.</Empty>
+          <Empty>{t.noSubjects}</Empty>
         ) : (
           <ul className="divide-y divide-slate-100">
             {subjects.map((s) => {
@@ -138,14 +138,14 @@ export function ChildOverview({
                           </strong>
                         ) : g?.projected !== null && g?.projected !== undefined ? (
                           <span className={s.atRisk ? "font-semibold text-red-700" : "text-slate-900"}>
-                            va con {g.projected}
+                            {t.goingWith(g.projected)}
                           </span>
                         ) : (
-                          <span className="text-slate-400">sin notas</span>
+                          <span className="text-slate-400">{t.noGrades}</span>
                         )}
                         {g && (
                           <span className="block text-xs text-slate-500">
-                            {g.points} de {g.possible} puntos evaluados
+                            {t.pointsGraded(g.points, g.possible)}
                           </span>
                         )}
                       </span>
@@ -156,10 +156,10 @@ export function ChildOverview({
                           {s.activities.map((a) => (
                             <tr key={`${a.name}-${a.date}`}>
                               <td className="py-1.5 pr-2 text-slate-700">{a.name}</td>
-                              <td className="py-1.5 pr-2 text-xs text-slate-500">{formatDay(a.date)}</td>
+                              <td className="py-1.5 pr-2 text-xs text-slate-500">{day(a.date)}</td>
                               <td className="py-1.5 text-right tabular-nums">
                                 {a.points === null ? (
-                                  <span className="text-amber-700">pendiente</span>
+                                  <span className="text-amber-700">{t.pending}</span>
                                 ) : (
                                   <>
                                     <strong>{a.points}</strong>
@@ -180,29 +180,26 @@ export function ChildOverview({
         )}
       </Card>
 
-      <GradesTrend child={child} />
+      <GradesTrend child={child} t={all.family.charts} />
 
       {child.conduct.length > 0 && (
-        <Card title="Conducta">
-          <p className="px-4 pt-3 text-xs text-slate-500">
-            {self
-              ? "Medidas que decidió el centro este año. Si tienes dudas, acércate a la dirección."
-              : "Medidas que decidió el centro este año. Si tiene dudas, acérquese a la dirección."}
-          </p>
+        <Card title={t.conduct}>
+          <p className="px-4 pt-3 text-xs text-slate-500">{t.conductNote(self)}</p>
           <ConductRecordList records={child.conduct} />
         </Card>
       )}
 
-      <AttendanceCalendar child={child} self={self} />
+      <AttendanceCalendar child={child} self={self} t={all.family} />
 
       {child.upcomingDaysOff.length > 0 && (
-        <Card title="Próximos días sin clases">
+        <Card title={t.daysOff}>
           <ul className="divide-y divide-slate-100">
             {child.upcomingDaysOff.map((d) => (
               <li key={d.id} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2.5 text-sm">
                 <span className="font-medium text-slate-900">{d.name}</span>
                 <span className="text-slate-500">
-                  {DAY_OFF_LABELS[d.kind]} · {formatDayOffRange(d, formatDay)}
+                  {labels.dayOff[d.kind]} ·{" "}
+                  {locale === "es" ? formatDayOffRange(d, day) : formatRangeIn(locale, d.startsOn, d.endsOn)}
                 </span>
               </li>
             ))}
@@ -211,7 +208,7 @@ export function ChildOverview({
       )}
 
       {schedule && schedule.slots.length > 0 && (
-        <Card title="Horario de clases">
+        <Card title={t.schedule}>
           <div className="p-4">
             <ScheduleGrid schedule={schedule} show="teacher" />
           </div>

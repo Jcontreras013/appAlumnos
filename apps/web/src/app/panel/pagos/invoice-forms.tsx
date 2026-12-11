@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { Field, FormAlert, SubmitButton } from "@/components/form-controls";
 import { type FormState, initialFormState } from "@/lib/form-state";
+import { useT } from "@/lib/i18n/client";
 import {
   addFiscalRangeAction,
   type IssueState,
@@ -257,24 +258,26 @@ export function VoidInvoiceForm({ id }: { id: string }) {
 export function BillingForm({ studentId, billing }: { studentId: string; billing: BillingDto }) {
   const [state, action] = useActionState(saveBillingAction, initialFormState);
   const [open, setOpen] = useState(false);
+  const all = useT();
+  const t = all.pay.billing;
   useEffect(() => {
     if (state.ok) setOpen(false);
   }, [state]);
   const summary = billing.name
     ? `${billing.name}${billing.rtn ? ` · RTN ${billing.rtn}` : ""}`
-    : "Consumidor final";
+    : t.finalConsumer;
   if (!open)
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <p className="text-slate-600">
-          Facturas a nombre de: <strong className="text-slate-900">{summary}</strong>
+          {t.billedTo} <strong className="text-slate-900">{summary}</strong>
         </p>
         <button
           type="button"
           className="font-semibold text-brand-700 hover:underline"
           onClick={() => setOpen(true)}
         >
-          Cambiar
+          {t.change}
         </button>
       </div>
     );
@@ -285,23 +288,23 @@ export function BillingForm({ studentId, billing }: { studentId: string; billing
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           name="name"
-          label="Nombre o razón social"
+          label={t.name}
           defaultValue={state.values?.name ?? billing.name ?? ""}
           state={state}
         />
         <Field
           name="rtn"
-          label="RTN (opcional)"
+          label={t.rtn}
           inputMode="numeric"
           defaultValue={state.values?.rtn ?? billing.rtn ?? ""}
           state={state}
         />
       </div>
-      <p className="text-xs text-slate-500">Déjalo en blanco para que salgan a «Consumidor final».</p>
+      <p className="text-xs text-slate-500">{t.blankHint}</p>
       <div className="flex flex-wrap gap-3">
-        <SubmitButton pendingText="Guardando…">Guardar</SubmitButton>
+        <SubmitButton pendingText={all.shell.common.saving}>{all.shell.common.save}</SubmitButton>
         <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>
-          Cancelar
+          {all.shell.common.cancel}
         </button>
       </div>
     </form>

@@ -3,7 +3,15 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import type { FormState } from "@/lib/form-state";
+import { useLocale } from "@/lib/i18n/client";
+import { translateKnown } from "@/lib/i18n/known-texts";
 import { toast } from "@/lib/toast";
+
+/** Los errores de los servicios y de las validaciones llegan en español: se traducen los conocidos. */
+function useKnown() {
+  const locale = useLocale();
+  return (text: string | undefined) => (text ? translateKnown(locale, text) : text);
+}
 
 export function SubmitButton({ children, pendingText }: { children: ReactNode; pendingText: string }) {
   const { pending } = useFormStatus();
@@ -29,7 +37,7 @@ export function Field({
   /** Para que dos formularios en la misma página no repitan ids (por ejemplo, editar en línea). */
   idPrefix?: string;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const error = state.fields?.[name];
+  const error = useKnown()(state.fields?.[name]);
   const id = `${idPrefix}-${name}`;
   return (
     <div>
@@ -64,7 +72,9 @@ const SHORT_MESSAGE = 90;
  * mensaje de arriba a veces no se ve); los errores quedan además en el formulario, junto a lo que hay
  * que corregir.
  */
-export function FormAlert({ state }: { state: FormState }) {
+export function FormAlert({ state: raw }: { state: FormState }) {
+  const known = useKnown();
+  const state = { ...raw, error: known(raw.error), message: known(raw.message) };
   // Algunos formularios pasan un objeto nuevo en cada render: el aviso sale solo cuando cambia el resultado.
   const last = useRef("");
   const key = state.error ? `e:${state.error}` : state.ok && state.message ? `o:${state.message}` : "";
@@ -109,7 +119,7 @@ export function SelectField({
   placeholder?: string;
   idPrefix?: string;
 } & React.SelectHTMLAttributes<HTMLSelectElement>) {
-  const error = state.fields?.[name];
+  const error = useKnown()(state.fields?.[name]);
   const id = `${idPrefix}-${name}`;
   const value = state.values?.[name] ?? (defaultValue as string | undefined) ?? "";
   return (
@@ -153,7 +163,7 @@ export function TextAreaField({
   hint?: string;
   idPrefix?: string;
 } & React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const error = state.fields?.[name];
+  const error = useKnown()(state.fields?.[name]);
   const id = `${idPrefix}-${name}`;
   return (
     <div>

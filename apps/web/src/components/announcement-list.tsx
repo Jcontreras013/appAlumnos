@@ -2,11 +2,12 @@ import {
   ANNOUNCEMENT_AUDIENCE_LABELS,
   ANNOUNCEMENT_RESPONSE_LABELS,
   type AnnouncementDto,
-  formatDate,
   formatDay,
 } from "@escolar/shared";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { formatDateIn } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 import { AnnouncementFiles } from "./announcement-files";
 import { ListenButton } from "./listen-button";
 
@@ -53,7 +54,7 @@ function ResponseStats({ a }: { a: AnnouncementDto }) {
 }
 
 /** Lista de avisos del centro (para el personal o para las familias). */
-export function AnnouncementList({
+export async function AnnouncementList({
   items,
   showAudience = false,
   action,
@@ -66,6 +67,8 @@ export function AnnouncementList({
   /** Quien publicó el aviso agrega y quita fotos o archivos. */
   manageFiles?: boolean;
 }) {
+  const [locale, all] = await Promise.all([getPanelLocale(), getPanelT()]);
+  const t = all.family.notices;
   return (
     <ul className="space-y-3">
       {items.map((a) => (
@@ -74,15 +77,15 @@ export function AnnouncementList({
             <div className="min-w-0">
               <h3 className="font-semibold text-slate-900">{a.title}</h3>
               {a.studentName && (
-                <p className="text-xs font-medium text-brand-700">Para la familia de {a.studentName}</p>
+                <p className="text-xs font-medium text-brand-700">{t.forFamilyOf(a.studentName)}</p>
               )}
             </div>
-            <ListenButton text={`${a.title}. ${a.body}`} />
+            <ListenButton text={`${a.title}. ${a.body}`} label={t.listen} stopLabel={t.stop} />
           </div>
           <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{a.body}</p>
           <AnnouncementFiles item={a} manage={manageFiles && a.canDelete} />
           <p className="mt-2 text-xs text-slate-500">
-            {a.authorName} · {formatDate(a.createdAt)}
+            {a.authorName} · {formatDateIn(locale, a.createdAt)}
             {a.sectionLabel && !a.studentName && ` · ${a.sectionLabel}`}
             {showAudience &&
               ` · ${ANNOUNCEMENT_AUDIENCE_LABELS[a.audience]} · hasta el ${formatDay(a.expiresOn)}`}

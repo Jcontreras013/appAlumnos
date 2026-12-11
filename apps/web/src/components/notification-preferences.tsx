@@ -1,21 +1,11 @@
 "use client";
 
-import {
-  NOTICE_TOPIC_LABELS,
-  NOTIFY_HOURS,
-  type NoticeTopic,
-  type NotificationPreferencesDto,
-} from "@escolar/shared";
+import { NOTIFY_HOURS, type NoticeTopic, type NotificationPreferencesDto } from "@escolar/shared";
 import { useActionState, useId, useState } from "react";
 import { saveNotificationPreferencesAction } from "@/app/panel/actions";
 import { FormAlert, SubmitButton } from "@/components/form-controls";
 import { initialFormState } from "@/lib/form-state";
-
-const hourLabel = (h: number) => {
-  const suffix = h < 12 ? "a. m." : "p. m.";
-  const twelve = h % 12 === 0 ? 12 : h % 12;
-  return `${twelve}:00 ${suffix}`;
-};
+import { useT } from "@/lib/i18n/client";
 
 const HOURS = Array.from(
   { length: NOTIFY_HOURS.to - NOTIFY_HOURS.from + 1 },
@@ -39,13 +29,15 @@ export function NotificationPreferences({
   const [state, action] = useActionState(saveNotificationPreferencesAction, initialFormState);
   const [fromHour, setFromHour] = useState(initial.fromHour);
   const [toHour, setToHour] = useState(initial.toHour);
+  const t = useT().account.prefs;
+  const hourLabel = t.hour;
   return (
     <form action={action} className="space-y-4">
       <FormAlert state={state} />
       <fieldset className="space-y-2">
-        <legend className="sr-only">Qué avisos recibir</legend>
+        <legend className="sr-only">{t.legend}</legend>
         {topics.map((topic) => {
-          const text = NOTICE_TOPIC_LABELS[topic];
+          const text = t.topics[topic];
           return (
             <label
               key={topic}
@@ -67,10 +59,10 @@ export function NotificationPreferences({
         })}
       </fieldset>
       <div>
-        <p className="label">Horario en que te avisamos</p>
+        <p className="label">{t.hours}</p>
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700">
           <label htmlFor={`${id}-desde`} className="sr-only">
-            Desde
+            {t.from}
           </label>
           <select
             id={`${id}-desde`}
@@ -89,9 +81,9 @@ export function NotificationPreferences({
               </option>
             ))}
           </select>
-          <span>a</span>
+          <span>{t.between}</span>
           <label htmlFor={`${id}-hasta`} className="sr-only">
-            Hasta
+            {t.to}
           </label>
           <select
             id={`${id}-hasta`}
@@ -108,12 +100,10 @@ export function NotificationPreferences({
           </select>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          Dentro del horario de avisos del centro ({hourLabel(NOTIFY_HOURS.from)} a{" "}
-          {hourLabel(NOTIFY_HOURS.to)}). Lo que llegue fuera de tu horario te lo avisamos cuando empiece; lo
-          que apagues no suena, pero igual lo ves en CONECTA.
+          {t.hoursNote(hourLabel(NOTIFY_HOURS.from), hourLabel(NOTIFY_HOURS.to))}
         </p>
       </div>
-      <SubmitButton pendingText="Guardando…">Guardar preferencias</SubmitButton>
+      <SubmitButton pendingText={t.saving}>{t.save}</SubmitButton>
     </form>
   );
 }

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
-import { THEME_COOKIE, THEME_LABELS, THEMES, type Theme } from "@/lib/theme";
+import { useT } from "@/lib/i18n/client";
+import { THEME_COOKIE, THEMES, type Theme } from "@/lib/theme";
 
 /** Cambia el tema al momento (sin recargar) y lo recuerda en este navegador por un año. */
 export function applyTheme(theme: Theme) {
@@ -34,6 +35,7 @@ function useDarkNow(theme: Theme) {
 export function ThemeToggle({ initial }: { initial: Theme }) {
   const [theme, setTheme] = useState(initial);
   const dark = useDarkNow(theme);
+  const t = useT().shell;
   function toggle() {
     const next: Theme = dark ? "claro" : "oscuro";
     // Si con el cambio queda igual que el sistema, se vuelve a «sistema» (sigue al teléfono).
@@ -41,7 +43,7 @@ export function ThemeToggle({ initial }: { initial: Theme }) {
     applyTheme(value);
     setTheme(value);
   }
-  const label = dark ? "Usar el modo claro" : "Usar el modo oscuro";
+  const label = dark ? t.useLight : t.useDark;
   return (
     <button
       type="button"
@@ -58,23 +60,24 @@ export function ThemeToggle({ initial }: { initial: Theme }) {
 /** En «Mi cuenta»: las tres opciones. */
 export function ThemePicker({ initial }: { initial: Theme }) {
   const [theme, setTheme] = useState(initial);
+  const t = useT().shell;
   return (
     <fieldset className="space-y-2">
-      <legend className="sr-only">Tema</legend>
-      {THEMES.map((t) => (
-        <label key={t} className="flex cursor-pointer items-center gap-3 text-sm text-slate-700">
+      <legend className="sr-only">{t.theme}</legend>
+      {THEMES.map((option) => (
+        <label key={option} className="flex cursor-pointer items-center gap-3 text-sm text-slate-700">
           <input
             type="radio"
             name="tema"
-            value={t}
-            checked={theme === t}
+            value={option}
+            checked={theme === option}
             onChange={() => {
-              applyTheme(t);
-              setTheme(t);
+              applyTheme(option);
+              setTheme(option);
             }}
             className="size-4 accent-brand-600"
           />
-          {THEME_LABELS[t]}
+          {t.themes[option]}
         </label>
       ))}
     </fieldset>

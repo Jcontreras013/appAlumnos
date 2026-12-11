@@ -2,6 +2,7 @@
 
 import { OIDC_PROVIDER_LABELS, type OidcProvider } from "@escolar/shared";
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { isNativeApp } from "@/lib/native-app";
 
 /** El logo de cada proveedor, como lo piden sus guías para el botón de entrar. */
@@ -48,11 +49,14 @@ function useInsideApp() {
 /** Botones «Continuar con Google / Microsoft» de la pantalla de entrada. */
 export function OidcLoginButtons({ providers, account }: { providers: OidcProvider[]; account: number }) {
   const insideApp = useInsideApp();
+  const t = useT().auth;
   if (providers.length === 0 || insideApp) return null;
   return (
     <div className="mt-6 space-y-3">
       <div className="flex items-center gap-3 text-xs text-slate-400">
-        <span className="h-px flex-1 bg-slate-200" />o<span className="h-px flex-1 bg-slate-200" />
+        <span className="h-px flex-1 bg-slate-200" />
+        {t.or}
+        <span className="h-px flex-1 bg-slate-200" />
       </div>
       {providers.map((p) => (
         <a
@@ -61,7 +65,7 @@ export function OidcLoginButtons({ providers, account }: { providers: OidcProvid
           className="flex w-full items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 shadow-sm transition hover:bg-slate-50"
         >
           <ProviderLogo provider={p} />
-          Continuar con {OIDC_PROVIDER_LABELS[p]}
+          {t.continueWith(OIDC_PROVIDER_LABELS[p])}
         </a>
       ))}
     </div>
@@ -71,8 +75,11 @@ export function OidcLoginButtons({ providers, account }: { providers: OidcProvid
 /** «Conectar» en «Mi cuenta»: lleva a la página del proveedor y vuelve aquí. */
 export function OidcConnectLink({ provider, account }: { provider: OidcProvider; account: number }) {
   const insideApp = useInsideApp();
+  const texts = useT();
+  const t = texts.auth;
+  const connect = texts.account.connect;
   if (insideApp) {
-    return <span className="text-xs text-slate-500">Conéctala desde el navegador de una computadora.</span>;
+    return <span className="text-xs text-slate-500">{t.connectFromComputer}</span>;
   }
   return (
     <a
@@ -80,7 +87,7 @@ export function OidcConnectLink({ provider, account }: { provider: OidcProvider;
       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
     >
       <ProviderLogo provider={provider} />
-      Conectar
+      {connect}
     </a>
   );
 }

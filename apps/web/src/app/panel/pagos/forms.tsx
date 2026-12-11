@@ -4,7 +4,6 @@ import {
   BANK_PAYMENT_METHODS,
   type ChargeDto,
   classFileTypeOf,
-  formatDay,
   formatFileSize,
   formatLempiras,
   HONDURAS_BANKS,
@@ -30,6 +29,8 @@ import {
 } from "react";
 import { Field, FormAlert, SelectField, SubmitButton, TextAreaField } from "@/components/form-controls";
 import { type FormState, initialFormState } from "@/lib/form-state";
+import { formatDayIn, type Messages } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { isPhoto, readyToUpload } from "@/lib/photo";
 import { toast } from "@/lib/toast";
 import { uploadError, uploadFile } from "@/lib/upload-client";
@@ -50,6 +51,7 @@ import {
 } from "./actions";
 
 type Option = { value: string; label: string };
+type FormTexts = Messages["pay"]["form"];
 
 const KeepPending = createContext(false);
 
@@ -192,6 +194,8 @@ function PendingCharges({
   all?: boolean;
   error?: string;
 }) {
+  const locale = useLocale();
+  const t = useT().pay.form;
   const [picked, setPicked] = useState<string[]>(charges.filter((c) => all || c.overdue).map((c) => c.id));
   const total = charges.filter((c) => picked.includes(c.id)).reduce((sum, c) => sum + c.amountCents, 0);
   return (
@@ -213,8 +217,8 @@ function PendingCharges({
               <span className="min-w-0 flex-1">
                 <span className="block font-medium text-slate-900">{c.name}</span>
                 <span className={`text-xs ${c.overdue ? "text-amber-700" : "text-slate-500"}`}>
-                  {c.overdue ? "Vencido el " : "Vence el "}
-                  {formatDay(c.dueOn)}
+                  {c.overdue ? t.overdueOn : t.dueOn}
+                  {formatDayIn(locale, c.dueOn)}
                 </span>
               </span>
               <span className="tabular-nums font-medium">{formatLempiras(c.amountCents)}</span>
@@ -224,7 +228,7 @@ function PendingCharges({
       </ul>
       {error && <p className="text-xs text-red-600">{error}</p>}
       <p className="text-right text-sm">
-        Total: <strong className="tabular-nums">{formatLempiras(total)}</strong>
+        {t.total} <strong className="tabular-nums">{formatLempiras(total)}</strong>
       </p>
     </div>
   );
@@ -237,12 +241,12 @@ const PROOF_ACCEPT = "image/*,.pdf,application/pdf";
  * Sube la foto o el PDF del comprobante de un pago (la foto, achicada antes en el teléfono).
  * Devuelve el mensaje de error, o null si subió.
  */
-async function sendProof(paymentId: string, picked: File): Promise<string | null> {
+async function sendProof(paymentId: string, picked: File, t: FormTexts): Promise<string | null> {
   const file = await readyToUpload(picked);
-  const problem = proofProblem(file, true);
+  const problem = proofProblem(t, file, true);
   if (problem) return problem;
   const type = classFileTypeOf(file.name, file.type);
-  if (!type) return "El comprobante debe ser una foto o un PDF.";
+  if (!type) return t.proofMustBe;
   const res = await uploadFile(`/api/pagos/${paymentId}/comprobante`, file, type);
   return res.status === 201 ? null : uploadError(res);
 }
@@ -251,13 +255,12 @@ async function sendProof(paymentId: string, picked: File): Promise<string | null
  * Revisa el archivo elegido antes de enviar (tipo y peso). Una foto pesada no es problema: se achica
  * antes de subirla, así que su peso se mira después (`shrunk`).
  */
-function proofProblem(file: File | undefined, shrunk = false): string | null {
+function proofProblem(t: FormTexts, file: File | undefined, shrunk = false): string | null {
   if (!file) return null;
   const type = classFileTypeOf(file.name, file.type);
-  if (!type || !(type.startsWith("image/") || type === "application/pdf"))
-    return `«${file.name}» no sirve: sube una foto o un PDF del comprobante.`;
+  if (!type || !(type.startsWith("image/") || type === "application/pdf")) return t.proofBadType(file.name);
   if (file.size > PROOF_MAX && (shrunk || !isPhoto(file)))
-    return `«${file.name}» pesa ${formatFileSize(file.size)}: el máximo es ${formatFileSize(PROOF_MAX)}.`;
+    return t.proofTooBig(file.name, formatFileSize(file.size), formatFileSize(PROOF_MAX));
   return null;
 }
 
@@ -273,6 +276,7 @@ function ProofPicker({
   label: string;
 }) {
   const id = useId();
+  const t = useT().pay.form;
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <div className="space-y-1">
@@ -286,7 +290,7 @@ function ProofPicker({
         accept={PROOF_ACCEPT}
         className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-medium file:text-brand-700"
         onChange={(e) => {
-          const p = proofProblem(e.target.files?.[0]);
+          const p = proofProblem(t, e.target.files?.[0]);
           setProblem(p);
           if (p) e.target.value = "";
         }}
@@ -296,10 +300,7 @@ function ProofPicker({
           {problem}
         </p>
       ) : (
-        <p className="text-xs text-slate-500">
-          Foto de la boleta o captura de la transferencia. Las fotos se achican solas; un PDF, hasta{" "}
-          {formatFileSize(PROOF_MAX)}.
-        </p>
+        <p className="text-xs text-slate-500">{t.proofHint(formatFileSize(PROOF_MAX))}</p>
       )}
     </div>
   );
@@ -308,6 +309,7 @@ function ProofPicker({
 /** Banco, número de referencia y fecha (solo en depósito o transferencia). */
 function BankFields({ state, show }: { state: PaymentFormState; show: boolean }) {
   const id = useId();
+  const t = useT().pay.form;
   if (!show) return null;
   return (
     <div className="grid gap-3 sm:grid-cols-3">
@@ -315,7 +317,7 @@ function BankFields({ state, show }: { state: PaymentFormState; show: boolean })
         <Field
           idPrefix={id}
           name="bank"
-          label="Banco"
+          label={t.bank}
           list={`${id}-bancos`}
           placeholder="Banco Atlántida"
           autoComplete="off"
@@ -328,18 +330,11 @@ function BankFields({ state, show }: { state: PaymentFormState; show: boolean })
           ))}
         </datalist>
       </div>
-      <Field
-        idPrefix={id}
-        name="reference"
-        label="Número de referencia o boleta"
-        autoComplete="off"
-        required
-        state={state}
-      />
+      <Field idPrefix={id} name="reference" label={t.reference} autoComplete="off" required state={state} />
       <Field
         idPrefix={id}
         name="paidOn"
-        label="Fecha del depósito"
+        label={t.paidOn}
         type="date"
         max={todayInHonduras()}
         defaultValue={state.values?.paidOn || todayInHonduras()}
@@ -360,6 +355,7 @@ type ProofState = PaymentFormState & { proofError?: string };
 function withProof(
   action: (prev: PaymentFormState, formData: FormData) => Promise<PaymentFormState>,
   fileRef: React.RefObject<HTMLInputElement | null>,
+  t: FormTexts,
   /** Al terminar de subir (por ejemplo, volver a pedir la página para ver «Ver comprobante»). */
   after?: () => void,
 ) {
@@ -367,7 +363,7 @@ function withProof(
     const file = fileRef.current?.files?.[0];
     const result = await action(prev, formData);
     if (!result.paymentId || !file) return result;
-    const proofError = await sendProof(result.paymentId, file);
+    const proofError = await sendProof(result.paymentId, file, t);
     if (fileRef.current) fileRef.current.value = "";
     after?.();
     return proofError ? { ...result, proofError } : result;
@@ -377,8 +373,9 @@ function withProof(
 /** La oficina registra un pago en efectivo, depósito o transferencia. */
 export function RecordPaymentForm({ studentId, charges }: { studentId: string; charges: ChargeDto[] }) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const t = useT().pay.form;
   const [state, action] = useActionState<ProofState, FormData>(
-    withProof(recordPaymentAction, fileRef),
+    withProof(recordPaymentAction, fileRef, t),
     initialFormState,
   );
   const [method, setMethod] = useState(state.values?.method || "efectivo");
@@ -447,8 +444,9 @@ export function ReportPaymentForm({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const { form: t, methods } = useT().pay;
   const [state, action] = useActionState<ProofState, FormData>(
-    withProof(reportPaymentAction, fileRef, () => router.refresh()),
+    withProof(reportPaymentAction, fileRef, t, () => router.refresh()),
     initialFormState,
   );
   // Al guardarse, el formulario suele desaparecer (los cobros pasan a «en revisión») y el aviso se ve
@@ -458,7 +456,7 @@ export function ReportPaymentForm({
       <FormAlert state={state} />
       {bankInfo && (
         <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Cuentas del centro</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.schoolAccounts}</p>
           <p className="whitespace-pre-line">{bankInfo}</p>
         </div>
       )}
@@ -466,18 +464,15 @@ export function ReportPaymentForm({
       <PendingCharges charges={charges} all error={state.fields?.chargeIds} />
       <SelectField
         name="method"
-        label="¿Cómo pagaste?"
+        label={t.howPaid}
         defaultValue="deposito"
-        options={BANK_PAYMENT_METHODS.map((m) => ({ value: m, label: PAYMENT_METHOD_LABELS[m] }))}
+        options={BANK_PAYMENT_METHODS.map((m) => ({ value: m, label: methods[m] }))}
         state={state}
       />
       <BankFields state={state} show />
-      <ProofPicker fileRef={fileRef} label="Foto o captura del comprobante" />
-      <KeepSubmit pendingText="Enviando…">Avisar al centro que ya pagué</KeepSubmit>
-      <p className="text-xs text-slate-500">
-        La secretaría revisa el depósito en el banco y te deja el recibo aquí. Mientras tanto, esos cobros
-        quedan «en revisión».
-      </p>
+      <ProofPicker fileRef={fileRef} label={t.proof} />
+      <KeepSubmit pendingText={t.sending}>{t.report}</KeepSubmit>
+      <p className="text-xs text-slate-500">{t.reportNote}</p>
     </KeepForm>
   );
 }
@@ -486,18 +481,19 @@ export function ReportPaymentForm({
 export function ProofUpload({ paymentId, label }: { paymentId: string; label: string }) {
   const id = useId();
   const router = useRouter();
+  const t = useT().pay.form;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function pick(input: HTMLInputElement) {
     const file = input.files?.[0];
-    const problem = proofProblem(file);
+    const problem = proofProblem(t, file);
     if (problem || !file) {
       setError(problem);
       input.value = "";
       return;
     }
     setBusy(true);
-    setError(await sendProof(paymentId, file));
+    setError(await sendProof(paymentId, file, t));
     setBusy(false);
     input.value = "";
     router.refresh();
@@ -508,7 +504,7 @@ export function ProofUpload({ paymentId, label }: { paymentId: string; label: st
         htmlFor={`${id}-subir`}
         className="cursor-pointer text-xs font-semibold text-brand-700 hover:underline"
       >
-        {busy ? "Subiendo…" : label}
+        {busy ? t.uploading : label}
       </label>
       <input
         id={`${id}-subir`}
@@ -637,6 +633,7 @@ export function PayOnlineForm({
   email: string;
 }) {
   const [state, action] = useActionState<CheckoutState, FormData>(payOnlineAction, initialFormState);
+  const t = useT().pay.form;
   const shown = { ...state, values: { email, ...state.values } };
   const router = useRouter();
   // Con el enlace de Tilopay listo se abre su página segura de pago. En la app de Android se abre en el
@@ -655,12 +652,9 @@ export function PayOnlineForm({
   if (url) {
     return (
       <div className="space-y-2 text-sm text-slate-600">
-        <p>
-          Se abrió la página segura de Tilopay. Cuando termines de pagar, vuelve aquí: tu pago aparecerá en
-          tus recibos.
-        </p>
+        <p>{t.opened}</p>
         <a href={url} className="btn-primary inline-flex" rel="noopener">
-          Abrir la página de pago
+          {t.openPage}
         </a>
       </div>
     );
@@ -670,19 +664,9 @@ export function PayOnlineForm({
       <FormAlert state={state} />
       <input type="hidden" name="studentId" value={studentId} />
       <PendingCharges charges={charges} />
-      <Field
-        name="email"
-        label="Correo para el comprobante"
-        type="email"
-        autoComplete="email"
-        required
-        state={shown}
-      />
-      <KeepSubmit pendingText="Abriendo el pago seguro…">Pagar con tarjeta</KeepSubmit>
-      <p className="text-xs text-slate-500">
-        Pagas en la página segura de Tilopay (Visa y Mastercard, con verificación de tu banco). CONECTA no ve
-        los datos de tu tarjeta.
-      </p>
+      <Field name="email" label={t.email} type="email" autoComplete="email" required state={shown} />
+      <KeepSubmit pendingText={t.opening}>{t.payCard}</KeepSubmit>
+      <p className="text-xs text-slate-500">{t.cardNote}</p>
     </KeepForm>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FingerprintIcon } from "@/app/login/login-form";
+import { useT } from "@/lib/i18n/client";
 import {
   biometricReady,
   biometricSaved,
@@ -25,6 +26,7 @@ type State =
  */
 export function BiometricOffer() {
   const [state, setState] = useState<State>({ kind: "oculto" });
+  const t = useT().shell.biometric;
 
   useEffect(() => {
     const pending = pendingBiometric();
@@ -70,12 +72,8 @@ export function BiometricOffer() {
           <FingerprintIcon />
         </span>
         <div>
-          <p className="font-medium text-slate-900">¿Entrar con tu huella la próxima vez?</p>
-          <p className="mt-0.5 text-slate-500">
-            {state.kind === "error"
-              ? "No se pudo activar. Inténtalo de nuevo."
-              : "Tu contraseña queda guardada en este teléfono y solo se abre con tu huella."}
-          </p>
+          <p className="font-medium text-slate-900">{t.question}</p>
+          <p className="mt-0.5 text-slate-500">{state.kind === "error" ? t.failed : t.info}</p>
         </div>
       </div>
       <div className="flex gap-2">
@@ -87,10 +85,10 @@ export function BiometricOffer() {
             setState({ kind: "oculto" });
           }}
         >
-          Ahora no
+          {t.notNow}
         </button>
         <button type="button" className="btn-primary" onClick={activate}>
-          Activar huella
+          {t.activate}
         </button>
       </div>
     </section>

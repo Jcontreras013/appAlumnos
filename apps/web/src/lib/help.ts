@@ -839,9 +839,10 @@ export const HELP_GUIDES: HelpGuide[] = [
         tip: "Al cerrar sesión se borran los libros guardados en el teléfono.",
       },
       {
-        title: "Modo oscuro y avisos al teléfono",
+        title: "Modo oscuro, idioma y avisos al teléfono",
         steps: [
           "El botón de la luna (arriba) cambia al modo oscuro; en «Mi cuenta» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro».",
+          "CONECTA también se ve en inglés: elige «English» en la pantalla de entrada o en «Mi cuenta» → «Idioma». Se recuerda en ese teléfono o computadora; los avisos y mensajes llegan como los escribe el centro.",
           "En «Mi cuenta» → «Avisos al teléfono» activas los avisos y marcas de qué quieres enterarte (avisos del centro, respuestas a tus consultas, justificaciones, el resumen de la semana) y en qué horario.",
         ],
       },
