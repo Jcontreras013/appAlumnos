@@ -29,10 +29,10 @@ import {
   type ClassroomDto,
   type ClassTaskDetailDto,
   type ClassTaskDto,
-  demoPasswordProblem,
   type FamilyAccountDto,
   type GradeDto,
   type LibraryItemDto,
+  passwordSchema,
   type QuizQuestionDto,
   type SchoolYearDto,
   type SectionDto,
@@ -244,9 +244,11 @@ const ANNOUNCEMENT = "Reunión de padres de familia";
 
 async function main() {
   console.log(`Cargando «${CENTRO_DEMO.name}»…`);
-  // Las mismas reglas de las pantallas (personal y familias): si no sirve, se avisa antes de tocar nada.
-  const problem = demoPasswordProblem(PASSWORD);
-  if (problem) throw new Error(`La contraseña de la demo (DEMO_PASSWORD) no sirve: ${problem}`);
+  // La misma regla de las pantallas: si la contraseña no sirve, se avisa antes de tocar nada.
+  const weak = passwordSchema.safeParse(PASSWORD);
+  if (!weak.success) {
+    throw new Error(`La contraseña de la demo (DEMO_PASSWORD) no sirve: ${weak.error.issues[0]?.message}`);
+  }
   const [, , , [, , mathEmail], [, , spanishEmail], [, , primaryEmail]] = CENTRO_DEMO.staff;
   const director = await login(CENTRO_DEMO.staff[0][2], PASSWORD);
 

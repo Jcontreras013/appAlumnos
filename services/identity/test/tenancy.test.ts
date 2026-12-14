@@ -53,7 +53,7 @@ describe("colegios (solo superadmin)", () => {
       payload: {
         name: "Escuela Vespertina",
         slug: "escuela-vespertina",
-        admin: { name: "Admin", email: "admin@colegio-a.hn", password: "otra-clave-que-se-ignora" },
+        admin: { name: "Admin", email: "admin@colegio-a.hn", password: "Otra-clave-que-se-ignora-1" },
       },
     });
     expect(res.statusCode).toBe(201);

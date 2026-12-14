@@ -12,7 +12,6 @@ import {
   type MfaSetupDto,
   mfaCodeInputSchema,
   mfaLoginInputSchema,
-  passwordPolicyFor,
   refreshInputSchema,
   requiresMfa,
   switchMembershipInputSchema,
@@ -21,7 +20,7 @@ import {
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Db, Tx } from "../db/client";
-import { memberships, schools, type User, users } from "../db/schema";
+import { schools, type User, users } from "../db/schema";
 import type { IdentityDeps } from "../deps";
 import { type ResolvedMembership, usableMemberships } from "../lib/access";
 import { audit } from "../lib/audit";
@@ -306,17 +305,9 @@ export async function authRoutes(app: FastifyInstance, { db, keys, tokens, setti
     "/auth/password",
     { preHandler: app.authenticate, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (request, reply) => {
+      const input = parseOrThrow(changePasswordInputSchema, request.body);
       const [user] = await db.select().from(users).where(eq(users.id, request.auth.userId));
       if (!user?.active) throw unauthorized();
-      // Quien solo es padre o madre usa la regla de familias; si tiene otro acceso, la general.
-      const roles = await db
-        .select({ role: memberships.role })
-        .from(memberships)
-        .where(and(eq(memberships.userId, user.id), eq(memberships.active, true)));
-      const input = parseOrThrow(
-        changePasswordInputSchema(passwordPolicyFor(roles.map((r) => r.role))),
-        request.body,
-      );
       if (!(await verifyPassword(user.passwordHash, input.currentPassword))) {
         throw forbidden("La contraseña actual no es correcta");
       }

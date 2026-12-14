@@ -14,7 +14,7 @@ import type { PushSender } from "../src/lib/push";
 import { grantAccess } from "../src/lib/users";
 
 export const SUPERADMIN = { email: "root@plataforma.test", password: "superadmin-segura-123" };
-/** Sirve con las dos reglas: la general (personal) y la de familias (mayúscula y número). */
+/** Cumple la regla de CONECTA: 10 caracteres, una mayúscula y un número. */
 export const PASSWORD = "Contraseña-de-prueba-1";
 
 /**

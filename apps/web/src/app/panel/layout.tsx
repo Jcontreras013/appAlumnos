@@ -3,7 +3,6 @@ import {
   isRegionalRole,
   MESSAGING_ROLES,
   PUSH_ROLES,
-  passwordPolicyFor,
   ROLE_LABELS,
   type Role,
 } from "@escolar/shared";
@@ -454,10 +453,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                   <p className="mt-1 max-w-xl text-sm text-slate-500">{t.shell.temporaryText}</p>
                 </div>
                 <div className="card p-5">
-                  <ChangePasswordForm
-                    temporary
-                    family={passwordPolicyFor(memberships.map((m) => m.role)) === "familia"}
-                  />
+                  <ChangePasswordForm temporary />
                 </div>
               </div>
             ) : mfa.setupRequired ? (

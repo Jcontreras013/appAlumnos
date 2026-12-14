@@ -89,7 +89,7 @@ describe("cuentas en uso por centro", () => {
       method: "POST",
       url: "/auth/password",
       headers: ctx.auth(session),
-      payload: { currentPassword: temp, newPassword: "secretaria-nueva-2026" },
+      payload: { currentPassword: temp, newPassword: "Secretaria-nueva-2026" },
     });
     expect(changed.statusCode).toBe(204);
     expect((await activity()).json<ScopeActivityDto>().schools[0]?.secretaryActive).toBe(true);
