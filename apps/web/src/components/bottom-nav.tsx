@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, iconForHref } from "@/components/icons";
-import { type NavItem, useUnreadMessages } from "@/components/nav";
+import { activeHrefFor, type NavItem, useUnreadMessages } from "@/components/nav";
 import type { Messages } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 
@@ -35,11 +35,7 @@ export function BottomNav({ items, unreadMessages }: { items: NavItem[]; unreadM
     unreadMessages,
     items.some((i) => i.unreadBadge),
   );
-  const matches = (href: string) => (href === "/panel" ? pathname === "/panel" : pathname.startsWith(href));
-  const activeHref = items
-    .map((i) => i.href as string)
-    .filter(matches)
-    .sort((a, b) => b.length - a.length)[0];
+  const activeHref = activeHrefFor(items, pathname);
   return (
     <nav
       aria-label={t.nav.quick}

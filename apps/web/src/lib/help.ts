@@ -28,7 +28,7 @@ const FIRST_LOGIN: HelpSection = {
     "Escribe tu usuario (el personal: la inicial de tu nombre y tu primer apellido, por ejemplo «lpaz»), tu número de identidad o tu correo, y la contraseña temporal que te entregaron en papel.",
     "La plataforma te pide elegir una contraseña nueva: al menos 10 caracteres, con una letra mayúscula y un número, en la combinación que quieras. Desde ahí entras siempre con ella.",
     "Si olvidas la contraseña, pide a quien te dio el acceso una «Nueva contraseña temporal».",
-    "Entrar con Google o Microsoft (si aparece el botón): entra una vez con tu usuario y contraseña, y en «Mi cuenta» → «Entrar con Google o Microsoft» toca «Conectar». Desde ahí, en la pantalla de entrada toca «Continuar con Google» o «Continuar con Microsoft». Si tu correo en CONECTA es tu Gmail o el correo del colegio en Google o Microsoft 365, se conecta sola la primera vez. En la app de Android se entra con la contraseña y la huella.",
+    "Entrar con Google o Microsoft (si aparece el botón): entra una vez con tu usuario y contraseña, y en «Configuración» → «Entrar con Google o Microsoft» toca «Conectar». Desde ahí, en la pantalla de entrada toca «Continuar con Google» o «Continuar con Microsoft». Si tu correo en CONECTA es tu Gmail o el correo del colegio en Google o Microsoft 365, se conecta sola la primera vez. En la app de Android se entra con la contraseña y la huella.",
     "Cada pestaña del navegador tiene su propia sesión: si abres una pestaña nueva y escribes o pegas la dirección de CONECTA, aparece la pantalla de entrada para entrar con cualquier usuario (por ejemplo, para mostrar CONECTA como dirección y como familia a la vez). También lo hace «Abrir otra cuenta», al fondo del menú. Lo que abres desde un enlace de CONECTA (un recibo, un archivo) sigue con tu cuenta.",
     "En la app de Android, después de entrar te ofrece «Activar huella». La próxima vez toca «Entrar con huella». Para quitarla: en la pantalla de entrada, «quitar la huella de este teléfono».",
   ],
@@ -116,11 +116,12 @@ const FAMILY_INQUIRIES: HelpSection = {
 };
 
 const PANEL_TOOLS: HelpSection = {
-  title: "Buscar, modo oscuro y avisos al teléfono",
+  title: "Buscar, configuración y avisos al teléfono",
   steps: [
-    "«Buscar…» (arriba, o Ctrl+K en la computadora) te lleva a cualquier pantalla del menú; el personal también encuentra alumnos por nombre o identidad, y la dirección, al personal.",
-    "El botón de la luna cambia al modo oscuro, que cansa menos la vista de noche. En «Mi cuenta» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro».",
-    "En «Mi cuenta» → «Avisos al teléfono» activas los avisos y marcas de qué temas quieres enterarte (mensajes, avisos del centro, consultas, justificaciones…) y desde qué hora hasta qué hora. Lo que llegue fuera de ese horario te lo avisamos al empezar el siguiente.",
+    "«Buscar…» (arriba, o Ctrl+K en la computadora) te lleva a cualquier pantalla del menú y a cualquier ajuste (por ejemplo, escribe «contraseña» o «bitácora»); el personal también encuentra alumnos por nombre o identidad, y la dirección, al personal.",
+    "«Configuración» (en el menú, arriba de «Ayuda») reúne todos los ajustes en una pantalla: tu contraseña y la verificación en dos pasos, la apariencia y los avisos al teléfono. En la oficina también están los del centro: datos del centro, año, grados y materias, pagos, facturación, exportar datos, bitácora y cierre del año (cada cargo ve los que puede cambiar). «Ver todo en Mi cuenta» abre tu cuenta completa.",
+    "En «Configuración» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro». El modo oscuro cansa menos la vista de noche.",
+    "En «Configuración» → «Avisos al teléfono» activas los avisos y marcas de qué temas quieres enterarte (mensajes, avisos del centro, consultas, justificaciones…) y desde qué hora hasta qué hora. Lo que llegue fuera de ese horario te lo avisamos al empezar el siguiente.",
   ],
 };
 
@@ -301,7 +302,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Logo y color del colegio",
         steps: [
-          "En «Mi centro» sube el logo del colegio (PNG, JPG o WebP de hasta 300 KB): sale en el panel y en los documentos en PDF.",
+          "En «Configuración» → «Datos del centro» sube el logo del colegio (PNG, JPG o WebP de hasta 300 KB): sale en el panel y en los documentos en PDF.",
           "En «Color del colegio» toca el color que más se parezca al del escudo o el uniforme: la página se pinta con él para verlo antes. Toca «Guardar color».",
           "Desde ese momento, los botones, el menú y la pantalla de entrada se ven con ese color para todo el personal, las familias y los alumnos.",
         ],
@@ -309,7 +310,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Configurar pagos: cuentas del banco y tarjeta (Tilopay)",
         steps: [
-          "En «Pagos» → «Configurar pagos», escribe las cuentas del centro para depósitos y transferencias (banco, número de cuenta y a nombre de quién). Las familias las ven cuando avisan que ya pagaron.",
+          "En «Configuración» → «Configurar pagos» (también desde «Pagos»), escribe las cuentas del centro para depósitos y transferencias (banco, número de cuenta y a nombre de quién). Las familias las ven cuando avisan que ya pagaron.",
           "Para la tarjeta, en la misma página escribe el API Key, el API User y el API Password de la cuenta Tilopay del centro (admin.tilopay.com → Integraciones de plataforma). El dinero llega directo al centro.",
           "Mientras la cuenta de Tilopay esté en modo de prueba, elige «En modo de prueba»: se paga con tarjetas de prueba y el recibo dice «PAGO DE PRUEBA». Cuando Tilopay active los cobros reales, cambia a «En producción».",
           "Solo la dirección anula un pago mal registrado (los cobros vuelven a quedar pendientes). Si fue con tarjeta, la devolución del dinero se hace en Tilopay.",
@@ -319,7 +320,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Recordatorios de pago",
         steps: [
           "Vienen encendidos: CONECTA le avisa al teléfono a la familia 3 días antes de que venza un pago y, si no paga, al día siguiente de vencer y luego cada semana (hasta tres veces). Los avisos salen entre 9 de la mañana y 7 de la noche.",
-          "Para cambiar los días o apagarlos, en «Pagos» → «Configurar pagos» → «Recordatorios de pago».",
+          "Para cambiar los días o apagarlos, en «Configuración» → «Configurar pagos» → «Recordatorios de pago».",
           "El aviso no dice montos ni nombres: la familia abre CONECTA y ve su estado de cuenta. Solo lo reciben las familias con cuenta en CONECTA y con los avisos activados.",
           "Las deudas de más de 30 días cuando se encienden no reciben recordatorio automático: para esas, la secretaría usa «Recordar».",
         ],
@@ -328,7 +329,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Facturas con CAI (SAR)",
         steps: [
           "Primero el centro pide a la SAR, en su Oficina Virtual, la autorización para emitir facturas con su propio sistema (autoimpresor). La SAR entrega el CAI, el rango de números autorizado y la fecha límite de emisión.",
-          "En «Pagos» → «Facturación (CAI)», escribe los datos del centro tal como están en el RTN (razón social, RTN, dirección y teléfono), marca «Emitir facturas con CAI» y toca «Guardar datos del emisor».",
+          "En «Configuración» → «Facturación con CAI» (también desde «Pagos» → «Facturación (CAI)»), escribe los datos del centro tal como están en el RTN (razón social, RTN, dirección y teléfono), marca «Emitir facturas con CAI» y toca «Guardar datos del emisor».",
           "Toca «Registrar un CAI» y escribe el CAI, el establecimiento, el punto de emisión, el primer y el último número del rango y la fecha límite; luego «Registrar rango». Si ya emitiste facturas de ese rango en otro sistema, pon en «Siguiente número a usar» el que sigue.",
           "Con «Emitir la factura sola al confirmar cada pago», cada pago confirmado (en caja, por depósito o con tarjeta) sale con su factura. Si la apagas, la oficina la emite desde el recibo con «Emitir factura».",
           "En cada cobro eliges el ISV: la matrícula y la colegiatura van exentas; útiles, uniformes o transporte pueden ir gravados al 15 % o al 18 % (el monto ya incluye el impuesto). Confírmalo con el contador del centro.",
@@ -370,7 +371,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Organizar el año",
         steps: [
-          "En «Año, grados y materias»: crea el año lectivo, ajusta las fechas de los parciales y la nota mínima.",
+          "En «Configuración» → «Año, grados y materias»: crea el año lectivo, ajusta las fechas de los parciales y la nota mínima.",
           "Agrega los grados, las secciones (con su cupo) y las materias. En los colegios bilingües, marca en cada materia si «se imparte en» español o inglés: el asistente de planificación escribe en ese idioma.",
           "Asigna qué docente da cada materia en cada sección.",
           "Si un docente se va, usa «Cambiar docente»: la clase pasa a la persona nueva con sus notas y planificaciones.",
@@ -380,7 +381,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Jornadas: matutina, nocturna, fin de semana",
         steps: [
-          "Si el centro tiene más de una jornada, en «Año, grados y materias» → «Jornadas» agrega cada una con sus días de clase (por ejemplo, «Fin de semana»: sábado y domingo; «Dominical»: solo domingo).",
+          "Si el centro tiene más de una jornada, en «Configuración» → «Año, grados y materias» → «Jornadas» agrega cada una con sus días de clase (por ejemplo, «Fin de semana»: sábado y domingo; «Dominical»: solo domingo).",
           "Al crear o editar una sección, elige su jornada. Las secciones sin jornada siguen de lunes a viernes.",
           "Cada jornada puede tener su propio color y su logo: en «Año, grados y materias», la sección «Logo y color de cada jornada». Así las boletas y constancias de sus alumnos salen con la identidad de su jornada (por ejemplo, la de lunes a viernes y la de domingo, con el mismo colegio).",
           "En «Horario», cada jornada tiene sus propias horas de clase (la nocturna no empieza a las 7). Un docente que da clases en dos jornadas no puede quedar a la misma hora el mismo día.",
@@ -461,14 +462,14 @@ export const HELP_GUIDES: HelpGuide[] = [
         steps: [
           "En la ficha del alumno, «Constancia de matrícula» abre la constancia lista para imprimir, firmar y sellar.",
           "Para el alumno que se gradúa, «Finiquito de graduación» (en la ficha) imprime el paz y salvo: que canceló todo y queda apto para graduarse. Solo sale si no tiene cargos pendientes en ningún año; si los tiene, muestra cuánto debe.",
-          "«Bitácora» muestra quién hizo qué y cuándo en el centro. Nadie la puede modificar.",
+          "«Bitácora» (en «Configuración») muestra quién hizo qué y cuándo en el centro. Nadie la puede modificar.",
           "Si el equipo de CONECTA les ayuda a configurar el centro, lo que hace aparece como «Soporte CONECTA» con el nombre de la persona, desde que entra (con el motivo) hasta que sale.",
         ],
       },
       {
         title: "Cierre del año y paso de grado",
         steps: [
-          "Crea en «Año, grados y materias» el año lectivo siguiente. En «Cierre del año» puedes crear de una vez las mismas secciones.",
+          "Crea en «Configuración» → «Año, grados y materias» el año lectivo siguiente. En «Configuración» → «Cierre del año» puedes crear de una vez las mismas secciones.",
           "«Cierre del año» muestra cada sección: quiénes pasan de grado y quiénes repiten, según las notas finales y las recuperaciones.",
           "Decide los casos pendientes alumno por alumno, toca «Revisar» y luego «Matricular» en el año siguiente.",
           "Al final, marca el año nuevo como vigente en «Año, grados y materias».",
@@ -491,7 +492,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Datos del centro",
         steps: [
-          "«Exportar datos» descarga en Excel la matrícula, las notas de cada parcial y la asistencia del año.",
+          "«Exportar datos» (en «Configuración») descarga en Excel la matrícula, las notas de cada parcial y la asistencia del año.",
           "Son datos de menores: guárdalos con cuidado. Cada descarga queda registrada.",
         ],
       },
@@ -592,7 +593,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Pedir grados, materias y permisos de maestros",
         steps: [
-          "En «Año, grados y materias» llena «Grado», «Sección» o «Materia» y toca «Pedir a la dirección».",
+          "En «Configuración» → «Año, grados y materias» llena «Grado», «Sección» o «Materia» y toca «Pedir a la dirección».",
           "En «Licencias y sustitutos», «Registrar permiso de un maestro» funciona igual.",
           "La dirección recibe un mensaje y lo confirma; recién entonces se crea. Lo ves en «Mis solicitudes».",
         ],
@@ -786,7 +787,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Pagos",
         steps: [
           "En «Pagos» ves lo que debe cada hijo (mensualidades, matrícula…) y cuándo vence.",
-          "CONECTA te avisa al teléfono unos días antes de que venza un pago y si ya venció. Si no los quieres, desmárcalos en «Mi cuenta» → «Avisos al teléfono» → «Recordatorios de pago».",
+          "CONECTA te avisa al teléfono unos días antes de que venza un pago y si ya venció. Si no los quieres, desmárcalos en «Configuración» → «Avisos al teléfono» → «Recordatorios de pago».",
           "Si el centro recibe tarjeta: marca lo que quieres pagar y toca «Pagar con tarjeta». Pagas en la página segura de Tilopay; CONECTA no ve los datos de tu tarjeta.",
           "Al terminar vuelves a CONECTA con tu recibo. También quedan todos tus recibos en «Pagos».",
           "Si pagaste en el banco (depósito o transferencia), abre «¿Ya pagaste por depósito o transferencia? Avisa al centro»: marca lo que pagaste, escribe el banco, el número de referencia y la fecha, y sube la foto o captura del comprobante.",
@@ -842,11 +843,11 @@ export const HELP_GUIDES: HelpGuide[] = [
         tip: "Al cerrar sesión se borran los libros guardados en el teléfono.",
       },
       {
-        title: "Modo oscuro, idioma y avisos al teléfono",
+        title: "Configuración: modo oscuro, idioma y avisos al teléfono",
         steps: [
-          "El botón de la luna (arriba) cambia al modo oscuro; en «Mi cuenta» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro».",
-          "CONECTA también se ve en inglés: elige «English» en la pantalla de entrada o en «Mi cuenta» → «Idioma». Se recuerda en ese teléfono o computadora; los avisos y mensajes llegan como los escribe el centro.",
-          "En «Mi cuenta» → «Avisos al teléfono» activas los avisos y marcas de qué quieres enterarte (avisos del centro, respuestas a tus consultas, justificaciones, el resumen de la semana) y en qué horario.",
+          "«Configuración» (en el menú) reúne tus ajustes: contraseña, apariencia, idioma y avisos al teléfono. En «Configuración» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro» (el modo oscuro cansa menos la vista de noche).",
+          "CONECTA también se ve en inglés: elige «English» en la pantalla de entrada o en «Configuración» → «Idioma». Se recuerda en ese teléfono o computadora; los avisos y mensajes llegan como los escribe el centro.",
+          "En «Configuración» → «Avisos al teléfono» activas los avisos y marcas de qué quieres enterarte (avisos del centro, respuestas a tus consultas, justificaciones, el resumen de la semana) y en qué horario.",
         ],
       },
     ],

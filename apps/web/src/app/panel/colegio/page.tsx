@@ -1,12 +1,13 @@
 import { formatRtn } from "@escolar/shared";
 import type { Metadata } from "next";
 import { SchoolLogo } from "@/components/school-logo";
+import { SettingsBack } from "@/components/settings-back";
 import { requireRole } from "@/lib/dal";
 import { removeLogoAction } from "./actions";
 import { BrandColorForm } from "./color-form";
 import { LogoForm } from "./logo-form";
 
-export const metadata: Metadata = { title: "Mi centro" };
+export const metadata: Metadata = { title: "Datos del centro" };
 
 export default async function SchoolSettingsPage() {
   const { school } = await requireRole("admin");
@@ -15,7 +16,8 @@ export default async function SchoolSettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Mi centro</h1>
+        <SettingsBack />
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Datos del centro</h1>
         <p className="mt-1 text-sm text-slate-500">
           El logo y el color aparecen en el panel de todo el personal, las familias y los alumnos, y el logo
           también en los documentos en PDF.

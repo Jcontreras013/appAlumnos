@@ -87,7 +87,7 @@ registros; las llaves se crean y se guardan directo en AWS Secrets Manager.
    `FCM_SERVICE_ACCOUNT` y el JSON de la cuenta de servicio de Firebase (ver
    [`apps/mobile/README.md`](../apps/mobile/README.md)). Volver a desplegar.
 
-   **Entrar con Google o Microsoft (opcional):** la persona conecta su cuenta en «Mi cuenta» y luego
+   **Entrar con Google o Microsoft (opcional):** la persona conecta su cuenta en «Configuración» y luego
    entra con un botón. La dirección de regreso es `https://<DOMINIO>/oidc/google/callback` (o
    `/oidc/microsoft/callback`).
    - Google: en Google Cloud Console → APIs y servicios → Pantalla de consentimiento de OAuth (tipo

@@ -2,6 +2,7 @@ import { describeClassDays, formatDay } from "@escolar/shared";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Fold, FoldTag } from "@/components/fold";
+import { SettingsBack } from "@/components/settings-back";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { identity } from "@/lib/identity";
@@ -51,7 +52,8 @@ export default async function StructurePage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Año, grados y materias</h1>
+        <SettingsBack />
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Año, grados y materias</h1>
         <p className="mt-1 text-sm text-slate-500">
           {current
             ? `Año lectivo vigente: ${current.name}. Las secciones y docentes de abajo son de ese año.`

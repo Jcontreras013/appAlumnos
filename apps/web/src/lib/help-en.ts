@@ -31,7 +31,7 @@ export const FAMILY_GUIDE_EN: HelpGuide = {
       title: "Payments",
       steps: [
         'In "Payments" you see what each child owes (monthly fees, enrollment…) and when it is due.',
-        'CONECTA notifies your phone a few days before a payment is due and when it is overdue. If you don\'t want these, uncheck them in "My account" → "Phone notifications" → "Payment reminders".',
+        'CONECTA notifies your phone a few days before a payment is due and when it is overdue. If you don\'t want these, uncheck them in "Settings" → "Phone notifications" → "Payment reminders".',
         'If the school takes cards: select what you want to pay and tap "Pay by card". You pay on Tilopay\'s secure page; CONECTA never sees your card details.',
         'When you finish, you come back to CONECTA with your receipt. All your receipts also stay in "Payments".',
         'If you paid at the bank (deposit or transfer), open "Already paid by deposit or transfer? Let the school know": select what you paid, type the bank, the reference number and the date, and upload the photo or screenshot of the receipt.',
@@ -86,11 +86,11 @@ export const FAMILY_GUIDE_EN: HelpGuide = {
       tip: "When you sign out, the books saved on your phone are deleted.",
     },
     {
-      title: "Dark mode, language and phone notifications",
+      title: "Settings: dark mode, language and phone notifications",
       steps: [
-        'The moon button (at the top) switches to dark mode; in "My account" → "Appearance" you choose "Same as my phone or computer", "Light" or "Dark".',
-        'CONECTA can be used in English or Spanish: choose the language on the sign-in screen or in "My account" → "Language". It is remembered on that phone or computer. Notices and messages arrive as the school writes them.',
-        'In "My account" → "Phone notifications" you turn notifications on and choose what you want to hear about (school notices, answers to your questions, excuses, the weekly summary) and at what times.',
+        '"Settings" (in the menu) brings together your settings: password, appearance, language and phone notifications. In "Settings" → "Appearance" you choose "Same as my phone or computer", "Light" or "Dark" (dark mode is easier on the eyes at night).',
+        'CONECTA can be used in English or Spanish: choose the language on the sign-in screen or in "Settings" → "Language · Idioma". It is remembered on that phone or computer. Notices and messages arrive as the school writes them.',
+        'In "Settings" → "Phone notifications" you turn notifications on and choose what you want to hear about (school notices, answers to your questions, excuses, the weekly summary) and at what times.',
       ],
     },
   ],

@@ -56,7 +56,7 @@ export const auth = defineMessages(
     oidc: {
       anyProvider: "Google o Microsoft",
       notConnected: (p: string) =>
-        `Tu cuenta de ${p} todavía no está conectada a CONECTA. Entra con tu usuario y contraseña y conéctala en «Mi cuenta» → «Entrar con Google o Microsoft».`,
+        `Tu cuenta de ${p} todavía no está conectada a CONECTA. Entra con tu usuario y contraseña y conéctala en «Configuración» → «Entrar con Google o Microsoft».`,
       cancelled: (p: string) => `No se completó la entrada con ${p}. Vuelve a intentarlo cuando quieras.`,
       expired: (p: string) =>
         `La página de ${p} tardó demasiado o se abrió en otra pestaña. Vuelve a intentarlo.`,
@@ -123,7 +123,7 @@ export const auth = defineMessages(
     oidc: {
       anyProvider: "Google or Microsoft",
       notConnected: (p: string) =>
-        `Your ${p} account is not connected to CONECTA yet. Sign in with your username and password and connect it in «My account» → «Sign in with Google or Microsoft».`,
+        `Your ${p} account is not connected to CONECTA yet. Sign in with your username and password and connect it in «Settings» → «Sign in with Google or Microsoft».`,
       cancelled: (p: string) => `Signing in with ${p} was not completed. Try again whenever you like.`,
       expired: (p: string) => `The ${p} page took too long or was opened in another tab. Please try again.`,
       locked: "The account is locked for 15 minutes after failed attempts. Please try again later.",

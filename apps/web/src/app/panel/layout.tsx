@@ -7,7 +7,6 @@ import {
   type Role,
 } from "@escolar/shared";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { AnotherAccountButton } from "@/components/another-account";
 import { BiometricOffer } from "@/components/biometric-offer";
@@ -25,7 +24,6 @@ import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
 import { SidebarToggle } from "@/components/sidebar-toggle";
 import { NEW_TAB_SCRIPT, TabAccount } from "@/components/tab-account";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/toaster";
 import { academic } from "@/lib/academic";
 import { APP_MARK, APP_NAME } from "@/lib/brand";
@@ -37,6 +35,7 @@ import { currentLicense } from "@/lib/license";
 import { MODULES } from "@/lib/modules";
 import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { idleMinutes } from "@/lib/session-cookies";
+import { SETTINGS_PATHS, settingsSearchItems } from "@/lib/settings";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { endSupportAction, logoutAction, switchMembershipAction } from "./actions";
@@ -229,15 +228,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       badge: pendingRequests,
     });
   if (is("secretaria")) add("El centro", "/panel/solicitudes", "Mis solicitudes");
-  if (is("admin", "coordinador", "secretaria")) {
-    add("El centro", "/panel/estructura", "Año, grados y materias");
-    add("El centro", "/panel/exportar", "Exportar datos");
-  }
-  if (is("admin")) {
-    add("El centro", "/panel/cierre", "Cierre del año");
-    add("El centro", "/panel/bitacora", "Bitácora");
-    add("El centro", "/panel/colegio", "Datos del centro");
-  }
+  // Los ajustes de la cuenta y del centro (datos del centro, año y grados, pagos, facturación, bitácora,
+  // cierre del año…) viven en una sola pantalla: el menú queda corto.
+  items.push({ href: "/panel/configuracion", label: nav.settings, also: SETTINGS_PATHS });
   items.push({ href: "/panel/ayuda", label: nav.help });
   // La barra de abajo del celular: lo que cada rol más usa (el resto, en «Más»).
   const BOTTOM: Partial<Record<Role, string[]>> = {
@@ -351,12 +344,6 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                   }
                   footer={
                     <>
-                      <Link
-                        href="/panel/cuenta"
-                        className="text-sm font-medium text-slate-600 hover:text-slate-900"
-                      >
-                        {t.shell.myAccount}
-                      </Link>
                       <LogoutButton action={logoutAction} />
                       <AnotherAccountButton />
                     </>
@@ -389,13 +376,12 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             <div className="flex shrink-0 items-center gap-2">
               {!gated && (
                 <GlobalSearch
-                  items={items}
+                  items={[...items, ...settingsSearchItems(t, user.role)]}
                   people={is("admin", "secretaria", "coordinador", "docente")}
                   staff={is("admin")}
                   studentPage={is("docente") && !teachersEnroll ? "asistencia" : "ficha"}
                 />
               )}
-              <ThemeToggle initial={theme} />
               {others.length > 0 && (
                 // Una maestra en dos escuelas cambia de centro aquí, sin volver a iniciar sesión.
                 <details className="relative">
@@ -418,12 +404,6 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                   </div>
                 </details>
               )}
-              <Link
-                href="/panel/cuenta"
-                className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:block"
-              >
-                {t.shell.myAccount}
-              </Link>
               {/* «Cerrar sesión» vive al fondo de la barra lateral (y del menú ☰ en el celular). Aquí solo en el
                 celular antes de poder usar el panel, cuando todavía no hay menú ☰. */}
               {gated && (

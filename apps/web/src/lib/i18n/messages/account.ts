@@ -65,7 +65,7 @@ export const account = defineMessages(
       title: "Avisos en este teléfono",
       defaultAbout: "cuando te escriban",
       hours:
-        "en tu horario de avisos (de fábrica, de 6:00 a. m. a 7:00 p. m., de lunes a viernes, y también sábado y domingo si tu centro tiene jornada de fin de semana; lo cambias en Mi cuenta)",
+        "en tu horario de avisos (de fábrica, de 6:00 a. m. a 7:00 p. m., de lunes a viernes, y también sábado y domingo si tu centro tiene jornada de fin de semana; lo cambias en Configuración)",
       on: (about: string, hours: string) =>
         `Activados. Te avisamos ${about}, ${hours}. Lo que llegue fuera de ese horario te lo avisamos al empezar la jornada.`,
       iphone: {
@@ -160,7 +160,7 @@ export const account = defineMessages(
       title: "Notifications on this phone",
       defaultAbout: "when someone writes to you",
       hours:
-        "during your notification hours (by default 6:00 AM to 7:00 PM, Monday to Friday, plus Saturday and Sunday if your school has weekend classes; you can change this in My account)",
+        "during your notification hours (by default 6:00 AM to 7:00 PM, Monday to Friday, plus Saturday and Sunday if your school has weekend classes; you can change this in Settings)",
       on: (about, hours) =>
         `On. We'll notify you ${about}, ${hours}. Anything that arrives outside those hours is sent when they start.`,
       iphone: {

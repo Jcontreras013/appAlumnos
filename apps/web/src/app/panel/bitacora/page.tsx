@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { FilterBar, FilterEmpty, FilterFold, FilterRow, FilterScope } from "@/components/quick-filter";
+import { SettingsBack } from "@/components/settings-back";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { identity } from "@/lib/identity";
@@ -88,7 +89,8 @@ export default async function AuditPage({ searchParams }: PageProps<"/panel/bita
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Bitácora</h1>
+        <SettingsBack />
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Bitácora</h1>
         <p className="mt-1 text-sm text-slate-500">
           Quién hizo qué y cuándo en {session.school?.name}. Se registra solo y nadie la puede modificar.
         </p>
