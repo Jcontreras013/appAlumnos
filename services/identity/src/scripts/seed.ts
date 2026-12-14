@@ -9,7 +9,7 @@
  *   las familias, las notas y el aula virtual los carga después academic con `seed-centro-demo`.
  */
 import { databaseUrlFromEnv, optionalEnv, requireEnv } from "@escolar/service-kit";
-import { CENTRO_DEMO, passwordSchema, type SchoolRole } from "@escolar/shared";
+import { CENTRO_DEMO, demoPasswordProblem, type SchoolRole } from "@escolar/shared";
 import { eq } from "drizzle-orm";
 import { createDb } from "../db/client";
 import { conversationMembers, conversations, messages, schools, users } from "../db/schema";
@@ -130,11 +130,9 @@ try {
 
   if (optionalEnv("SEED_CENTRO_DEMO", "false") === "true") {
     const password = requireEnv("SEED_DEMO_PASSWORD");
-    // La misma regla que piden las pantallas: si no sirve, se avisa antes de crear nada.
-    const weak = passwordSchema.safeParse(password);
-    if (!weak.success) {
-      throw new Error(`La contraseña de la demo (DEMO_PASSWORD) no sirve: ${weak.error.issues[0]?.message}`);
-    }
+    // Las mismas reglas de las pantallas (personal y familias): si no sirve, se avisa antes de crear nada.
+    const problem = demoPasswordProblem(password);
+    if (problem) throw new Error(`La contraseña de la demo (DEMO_PASSWORD) no sirve: ${problem}`);
     let [school] = await db.select().from(schools).where(eq(schools.slug, CENTRO_DEMO.slug));
     if (!school) {
       [school] = await db

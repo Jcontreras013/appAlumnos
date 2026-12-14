@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { weakPasswordReason } from "./passwords";
+import {
+  familyPasswordReason,
+  type PasswordPolicy,
+  passwordPolicyFor,
+  weakPasswordReason,
+} from "./passwords";
 import { REGIONAL_ROLES, SCHOOL_ROLES } from "./roles";
 
 /** Esquemas de validación compartidos entre el frontend (Next.js) y los servicios. */
@@ -10,14 +15,36 @@ export const emailSchema = z
   .toLowerCase()
   .pipe(z.email({ error: "Correo electrónico inválido" }));
 
-export const passwordSchema = z
-  .string()
-  .min(10, { error: "La contraseña debe tener al menos 10 caracteres" })
-  .max(200, { error: "La contraseña es demasiado larga" })
-  .superRefine((value, ctx) => {
-    const reason = value.length >= 10 ? weakPasswordReason(value) : null;
-    if (reason) ctx.addIssue({ code: "custom", message: reason });
-  });
+const passwordWith = (check: (password: string) => string | null) =>
+  z
+    .string()
+    .min(10, { error: "La contraseña debe tener al menos 10 caracteres" })
+    .max(200, { error: "La contraseña es demasiado larga" })
+    .superRefine((value, ctx) => {
+      const reason = value.length >= 10 ? check(value) : null;
+      if (reason) ctx.addIssue({ code: "custom", message: reason });
+    });
+
+/** Regla general (personal, alumnos, regionales): 10 caracteres y que no sea de las más usadas. */
+export const passwordSchema = passwordWith(weakPasswordReason);
+
+/** Regla de las familias: 10 caracteres, una mayúscula y un número; lo demás, como quieran. */
+export const familyPasswordSchema = passwordWith(familyPasswordReason);
+
+export function passwordSchemaFor(policy: PasswordPolicy) {
+  return policy === "familia" ? familyPasswordSchema : passwordSchema;
+}
+
+/**
+ * La contraseña de las cuentas de la demo la usan el personal y la familia: tiene que cumplir las dos
+ * reglas. Devuelve qué le falta, o `null` si sirve.
+ */
+export function demoPasswordProblem(password: string): string | null {
+  const issue =
+    passwordSchema.safeParse(password).error?.issues[0] ??
+    familyPasswordSchema.safeParse(password).error?.issues[0];
+  return issue?.message ?? null;
+}
 
 /**
  * Se entra con el correo o con el número de identidad (muchas familias no usan correo). El campo se
@@ -46,16 +73,19 @@ export function loginIdentifier(
   return { email: trimmed.toLowerCase() };
 }
 
-export const changePasswordInputSchema = z
-  .object({
-    currentPassword: z.string().min(1, { error: "Escribe tu contraseña actual" }).max(200),
-    newPassword: passwordSchema,
-  })
-  .refine((v) => v.currentPassword !== v.newPassword, {
-    error: "La contraseña nueva debe ser distinta de la actual",
-    path: ["newPassword"],
-  });
-export type ChangePasswordInput = z.infer<typeof changePasswordInputSchema>;
+/** Cambiar la contraseña propia; la regla de la nueva depende de quién es (`passwordPolicyFor`). */
+export function changePasswordInputSchema(policy: PasswordPolicy) {
+  return z
+    .object({
+      currentPassword: z.string().min(1, { error: "Escribe tu contraseña actual" }).max(200),
+      newPassword: passwordSchemaFor(policy),
+    })
+    .refine((v) => v.currentPassword !== v.newPassword, {
+      error: "La contraseña nueva debe ser distinta de la actual",
+      path: ["newPassword"],
+    });
+}
+export type ChangePasswordInput = z.infer<ReturnType<typeof changePasswordInputSchema>>;
 
 export type LoginInput = z.infer<typeof loginInputSchema>;
 
@@ -104,8 +134,16 @@ export const createUserInputSchema = z
         .pipe(z.string().regex(/^\d{13}$/, { error: "La identidad debe tener 13 dígitos" }))
         .optional(),
     ),
-    password: z.preprocess(blankToUndefined, passwordSchema.optional()),
+    // La regla depende del rol (familias o general): se revisa abajo, cuando ya se sabe el rol.
+    password: z.preprocess(blankToUndefined, z.string().max(200).optional()),
     role: z.enum(SCHOOL_ROLES, { error: "Rol inválido" }),
+  })
+  .superRefine((v, ctx) => {
+    if (v.password === undefined) return;
+    const check = passwordSchemaFor(passwordPolicyFor([v.role])).safeParse(v.password);
+    for (const issue of check.error?.issues ?? []) {
+      ctx.addIssue({ code: "custom", message: issue.message, path: ["password"] });
+    }
   })
   .refine((v) => v.email || v.nationalId || STAFF_ROLES.includes(v.role as (typeof STAFF_ROLES)[number]), {
     // El personal entra con su usuario automático; las demás cuentas, con correo o identidad.

@@ -4,6 +4,7 @@ import {
   noticeTopicsFor,
   OIDC_PROVIDER_LABELS,
   PUSH_ROLES,
+  passwordPolicyFor,
   ROLE_LABELS,
   type Role,
   type SchoolRole,
@@ -32,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AccountPage({ searchParams }: PageProps<"/panel/cuenta">) {
-  const [{ user, current, mfa, accessToken }, jar, query, account] = await Promise.all([
+  const [{ user, current, memberships, mfa, accessToken }, jar, query, account] = await Promise.all([
     getSession(),
     cookies(),
     searchParams,
@@ -168,7 +169,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
       )}
       <section className="card p-5">
         <h2 className="mb-3 font-semibold text-slate-900">{t.changePassword}</h2>
-        <ChangePasswordForm />
+        <ChangePasswordForm family={passwordPolicyFor(memberships.map((m) => m.role)) === "familia"} />
       </section>
       <section className="card space-y-3 p-5">
         <h2 className="font-semibold text-slate-900">{t.mfa.title}</h2>

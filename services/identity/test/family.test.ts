@@ -64,18 +64,35 @@ describe("cuentas de familias", () => {
     const change = (payload: object) =>
       ctx.app.inject({ method: "POST", url: "/auth/password", headers: ctx.auth(token), payload });
     expect(
-      (await change({ currentPassword: "otra-cosa-123", newPassword: "nueva-clave-segura" })).statusCode,
+      (await change({ currentPassword: "otra-cosa-123", newPassword: "Mi-casa-azul-7" })).statusCode,
     ).toBe(403);
     expect(
       (await change({ currentPassword: account.temporaryPassword, newPassword: "corta" })).statusCode,
     ).toBe(400);
+    // Regla de las familias: 10 caracteres, una mayúscula y un número; lo demás, libre.
+    const missing = await change({
+      currentPassword: account.temporaryPassword,
+      newPassword: "nueva-clave-segura",
+    });
+    expect(missing.statusCode).toBe(400);
+    expect(missing.body).toContain("al menos una letra mayúscula y un número");
+    const noDigit = await change({
+      currentPassword: account.temporaryPassword,
+      newPassword: "Nueva-clave-segura",
+    });
+    expect(noDigit.body).toContain("al menos un número");
+    const noUpper = await change({
+      currentPassword: account.temporaryPassword,
+      newPassword: "nueva-clave-2026",
+    });
+    expect(noUpper.body).toContain("al menos una letra mayúscula");
+    // Una que el personal no puede usar (de las más usadas) a una madre sí le sirve.
     expect(
-      (await change({ currentPassword: account.temporaryPassword, newPassword: "nueva-clave-segura" }))
-        .statusCode,
+      (await change({ currentPassword: account.temporaryPassword, newPassword: "Honduras2026" })).statusCode,
     ).toBe(204);
 
     expect((await ctx.login("0801198501234", account.temporaryPassword as string)).res.statusCode).toBe(401);
-    const fresh = await ctx.tokenFor("0801198501234", "nueva-clave-segura");
+    const fresh = await ctx.tokenFor("0801198501234", "Honduras2026");
     const me = (
       await ctx.app.inject({ method: "GET", url: "/me", headers: ctx.auth(fresh) })
     ).json<MeResponseDto>();
@@ -96,6 +113,18 @@ describe("cuentas de familias", () => {
     expect(reset.statusCode).toBe(403);
   });
 
+  it("quien además trabaja en la escuela sigue con la regla general al cambiar su contraseña", async () => {
+    const token = await ctx.tokenFor("docente@familias.hn");
+    const res = await ctx.app.inject({
+      method: "POST",
+      url: "/auth/password",
+      headers: ctx.auth(token),
+      payload: { currentPassword: PASSWORD, newPassword: "Honduras2026" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toContain("más usadas");
+  });
+
   it("una identidad y un correo de cuentas distintas no se mezclan", async () => {
     const res = await grant({ name: "Mezcla", nationalId: "0801198501234", email: "docente@familias.hn" });
     expect(res.statusCode).toBe(409);
@@ -109,7 +138,7 @@ describe("cuentas de familias", () => {
     });
     const body = reset.json<FamilyAccountDto>();
     expect(body.temporaryPassword).toBeTruthy();
-    expect((await ctx.login("0801198501234", "nueva-clave-segura")).res.statusCode).toBe(401);
+    expect((await ctx.login("0801198501234", "Honduras2026")).res.statusCode).toBe(401);
     expect(
       (await ctx.login("0801198501234", body.temporaryPassword as string)).body.user.mustChangePassword,
     ).toBe(true);

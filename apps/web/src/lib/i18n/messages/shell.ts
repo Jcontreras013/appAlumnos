@@ -64,6 +64,8 @@ export const shell = defineMessages(
       current: "Contraseña actual",
       next: "Contraseña nueva",
       hint: "Al menos 10 caracteres. Una frase corta (mango-río-4821-tarde) es fácil de recordar y difícil de adivinar; no se aceptan las más usadas ni solo números.",
+      familyHint:
+        "Al menos 10 caracteres, con una letra mayúscula y un número. Puede ser la combinación que quieras.",
       repeat: "Repite la contraseña nueva",
       submit: "Cambiar contraseña",
       saving: "Guardando…",
@@ -152,6 +154,8 @@ export const shell = defineMessages(
       current: "Current password",
       next: "New password",
       hint: "At least 10 characters. A short phrase (mango-river-4821-evening) is easy to remember and hard to guess; very common passwords and numbers only are not accepted.",
+      familyHint:
+        "At least 10 characters, with one uppercase letter and one number. Any combination you like.",
       repeat: "Repeat the new password",
       submit: "Change password",
       saving: "Saving…",

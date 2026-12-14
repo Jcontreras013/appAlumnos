@@ -26,7 +26,7 @@ const FIRST_LOGIN: HelpSection = {
   steps: [
     "Abre la dirección de la plataforma en el navegador del teléfono o la computadora.",
     "Escribe tu usuario (el personal: la inicial de tu nombre y tu primer apellido, por ejemplo «lpaz»), tu número de identidad o tu correo, y la contraseña temporal que te entregaron en papel.",
-    "La plataforma te pide elegir una contraseña nueva de al menos 10 caracteres (no sirven las más usadas, como «Honduras2026», ni solo números). Desde ahí entras siempre con ella.",
+    "La plataforma te pide elegir una contraseña nueva de al menos 10 caracteres. Padres y madres: con una letra mayúscula y un número, en la combinación que quieran. Personal y alumnos: no sirven las más usadas, como «Honduras2026», ni solo números. Desde ahí entras siempre con ella.",
     "Si olvidas la contraseña, pide a quien te dio el acceso una «Nueva contraseña temporal».",
     "Entrar con Google o Microsoft (si aparece el botón): entra una vez con tu usuario y contraseña, y en «Mi cuenta» → «Entrar con Google o Microsoft» toca «Conectar». Desde ahí, en la pantalla de entrada toca «Continuar con Google» o «Continuar con Microsoft». Si tu correo en CONECTA es tu Gmail o el correo del colegio en Google o Microsoft 365, se conecta sola la primera vez. En la app de Android se entra con la contraseña y la huella.",
     "Cada pestaña del navegador tiene su propia sesión: si abres una pestaña nueva y escribes o pegas la dirección de CONECTA, aparece la pantalla de entrada para entrar con cualquier usuario (por ejemplo, para mostrar CONECTA como dirección y como familia a la vez). También lo hace «Abrir otra cuenta», al fondo del menú. Lo que abres desde un enlace de CONECTA (un recibo, un archivo) sigue con tu cuenta.",
@@ -769,7 +769,7 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Entrar",
         steps: [
           "El centro te entrega una carta con tu usuario (tu número de identidad o tu correo) y una contraseña temporal.",
-          "Al entrar por primera vez eliges tu propia contraseña.",
+          "Al entrar por primera vez eliges tu propia contraseña: al menos 10 caracteres, con una letra mayúscula y un número. La combinación es libre.",
           "Si la olvidas, pídele una nueva a la secretaría del centro.",
         ],
       },

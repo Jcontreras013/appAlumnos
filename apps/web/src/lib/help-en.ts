@@ -15,7 +15,7 @@ export const FAMILY_GUIDE_EN: HelpGuide = {
       title: "Signing in",
       steps: [
         "The school gives you a letter with your username (your ID number or your email) and a temporary password.",
-        "The first time you sign in, you choose your own password.",
+        "The first time you sign in, you choose your own password: at least 10 characters, with one uppercase letter and one number. Any combination works.",
         "If you forget it, ask the school office for a new one.",
       ],
     },

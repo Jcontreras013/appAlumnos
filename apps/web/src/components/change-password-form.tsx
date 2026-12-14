@@ -6,7 +6,14 @@ import { Field, FormAlert, SubmitButton } from "@/components/form-controls";
 import { initialFormState } from "@/lib/form-state";
 import { useT } from "@/lib/i18n/client";
 
-export function ChangePasswordForm({ temporary = false }: { temporary?: boolean }) {
+/** `family`: la cuenta solo es de padre o madre (regla de familias: mayúscula y número). */
+export function ChangePasswordForm({
+  temporary = false,
+  family = false,
+}: {
+  temporary?: boolean;
+  family?: boolean;
+}) {
   const [state, action] = useActionState(changePasswordAction, initialFormState);
   const t = useT().shell.password;
   return (
@@ -26,7 +33,7 @@ export function ChangePasswordForm({ temporary = false }: { temporary?: boolean 
         label={t.next}
         type="password"
         autoComplete="new-password"
-        hint={t.hint}
+        hint={family ? t.familyHint : t.hint}
         required
         state={state}
       />

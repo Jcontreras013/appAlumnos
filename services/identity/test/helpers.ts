@@ -14,7 +14,8 @@ import type { PushSender } from "../src/lib/push";
 import { grantAccess } from "../src/lib/users";
 
 export const SUPERADMIN = { email: "root@plataforma.test", password: "superadmin-segura-123" };
-export const PASSWORD = "contraseña-de-prueba-1";
+/** Sirve con las dos reglas: la general (personal) y la de familias (mayúscula y número). */
+export const PASSWORD = "Contraseña-de-prueba-1";
 
 /**
  * Levanta el servicio completo contra un Postgres real en memoria (PGlite) con las migraciones

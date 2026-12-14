@@ -9,8 +9,9 @@ name: Cargar el centro de demostración
 #
 # Corre dos tareas de ECS en la cuenta de AWS: el seed de identity (el centro y su personal) y el de
 # academic (lo demás, a través de las APIs de identity y academic, dentro de la VPC).
-# La contraseña de todas las cuentas de la demo sale del secreto DEMO_PASSWORD, con la misma regla de
-# CONECTA (mínimo 10 caracteres y que no sea de las muy usadas); si no sirve, se avisa antes de crear nada.
+# La contraseña de todas las cuentas de la demo sale del secreto DEMO_PASSWORD, con las reglas de CONECTA
+# para el personal y las familias (mínimo 10 caracteres, una mayúscula, un número y que no sea de las muy
+# usadas); si no sirve, se avisa antes de crear nada.
 # Este registro es público: no muestra contraseñas.
 
 on:
@@ -59,6 +60,11 @@ jobs:
           fi
           if [ "${#CLAVE_DEMO}" -lt 10 ]; then
             echo "::error::DEMO_PASSWORD tiene que tener al menos 10 caracteres."
+            exit 1
+          fi
+          # La cuenta de la familia de la demo pide una mayúscula y un número.
+          if ! [[ "$CLAVE_DEMO" =~ [[:upper:]] && "$CLAVE_DEMO" =~ [[:digit:]] ]]; then
+            echo "::error::DEMO_PASSWORD tiene que tener al menos una letra mayúscula y un número."
             exit 1
           fi
           ACCOUNT=$(aws sts get-caller-identity --query Account --output text)

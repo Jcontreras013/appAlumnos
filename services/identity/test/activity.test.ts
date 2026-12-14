@@ -115,7 +115,7 @@ describe("cuentas en uso por centro", () => {
       method: "POST",
       url: "/auth/password",
       headers: ctx.auth(session),
-      payload: { currentPassword: family.temporaryPassword, newPassword: "familia-nueva-2026" },
+      payload: { currentPassword: family.temporaryPassword, newPassword: "Familia-nueva-2026" },
     });
     expect((await activity()).json<ScopeActivityDto>().activatedFamilyUserIds).toEqual([family.userId]);
   });

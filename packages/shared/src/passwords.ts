@@ -133,3 +133,25 @@ export function weakPasswordReason(password: string): string | null {
   }
   return null;
 }
+
+/**
+ * Qué regla de contraseña le toca a una persona según sus accesos. Las cuentas que solo son de padre o
+ * madre usan la regla de familias: cualquier combinación sirve con tal de tener 10 caracteres, una
+ * mayúscula y un número. Si además trabaja en un centro, es alumno o tiene otro acceso, sigue la regla
+ * general, porque la misma contraseña abre también ese acceso.
+ */
+export type PasswordPolicy = "familia" | "general";
+
+export function passwordPolicyFor(roles: readonly string[]): PasswordPolicy {
+  return roles.length > 0 && roles.every((role) => role === "padre") ? "familia" : "general";
+}
+
+/** Lo que le falta a la contraseña de una familia, o `null` si ya sirve (el largo se revisa aparte). */
+export function familyPasswordReason(password: string): string | null {
+  const upper = /\p{Lu}/u.test(password);
+  const digit = /\d/.test(password);
+  if (!upper && !digit) return "La contraseña debe tener al menos una letra mayúscula y un número";
+  if (!upper) return "La contraseña debe tener al menos una letra mayúscula";
+  if (!digit) return "La contraseña debe tener al menos un número";
+  return null;
+}

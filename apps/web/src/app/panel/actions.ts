@@ -10,6 +10,7 @@ import {
   oidcProviderSchema,
   type PasswordResetDto,
   PUSH_ROLES,
+  passwordPolicyFor,
   type Role,
   type SchoolRole,
 } from "@escolar/shared";
@@ -56,9 +57,10 @@ export async function switchMembershipAction(formData: FormData) {
 
 /** Cambiar la contraseña propia (obligatorio si el centro entregó una temporal). */
 export async function changePasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await getSession();
+  const { accessToken, memberships } = await getSession();
   const values = formValues(formData, ["currentPassword", "newPassword", "confirmPassword"]);
-  const parsed = changePasswordInputSchema.safeParse(values);
+  const policy = passwordPolicyFor(memberships.map((m) => m.role));
+  const parsed = changePasswordInputSchema(policy).safeParse(values);
   if (!parsed.success) return { ...fromZodError(parsed.error), values: {} };
   if (values.newPassword !== values.confirmPassword) {
     return {

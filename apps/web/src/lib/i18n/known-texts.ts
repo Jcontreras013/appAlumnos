@@ -22,6 +22,17 @@ const EXACT: Record<string, string> = {
   "Las contraseñas no coinciden": "The passwords don't match",
   "La contraseña actual no es correcta": "Your current password is not correct",
   "Listo: tu contraseña quedó cambiada.": "Done: your password was changed.",
+  "Escribe tu contraseña actual": "Type your current password",
+  "No coincide con la contraseña nueva": "It doesn't match the new password",
+  "La contraseña debe tener al menos 10 caracteres": "The password must have at least 10 characters",
+  "La contraseña es demasiado larga": "The password is too long",
+  "La contraseña debe tener al menos una letra mayúscula y un número":
+    "The password must have at least one uppercase letter and one number",
+  "La contraseña debe tener al menos una letra mayúscula":
+    "The password must have at least one uppercase letter",
+  "La contraseña debe tener al menos un número": "The password must have at least one number",
+  "La contraseña nueva debe ser distinta de la actual":
+    "The new password must be different from the current one",
   "Listo: la justificación le llegó al maestro. Te avisaremos cuando la revise.":
     "Done: the teacher received the excuse. We'll let you know when it's reviewed.",
   "Aviso enviado. El centro lo revisa en el banco y te deja el recibo aquí.":
