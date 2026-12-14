@@ -1,4 +1,4 @@
-import { databaseUrlFromEnv, intEnv, optionalEnv } from "@escolar/service-kit";
+import { databaseUrlFromEnv, intEnv, internalKeyFromEnv, optionalEnv } from "@escolar/service-kit";
 
 /** Proveedor del asistente de planificación con IA y lo que necesita para conectarse. */
 export type PlanAssistantConfig =
@@ -32,6 +32,11 @@ export interface AcademicConfig {
   files: { kind: "s3"; bucket: string } | { kind: "local"; dir: string | null };
   /** PAYMENTS_ENCRYPTION_KEY: cifra las llaves secretas de la pasarela de cada centro. */
   paymentsKey: string | null;
+  /**
+   * INTERNAL_API_KEY: la misma llave en identity y academic. Con ella academic pide a identity los
+   * recordatorios de pago automáticos. Sin llave no hay recordatorios automáticos (los manuales sí).
+   */
+  internalApiKey: string | null;
 }
 
 /**
@@ -107,5 +112,6 @@ export function loadConfig(): AcademicConfig {
       : { kind: "local", dir: process.env.FILES_DIR?.trim() || null },
     // Cifra las llaves secretas de la pasarela de cada centro (secreto de AWS en producción).
     paymentsKey: process.env.PAYMENTS_ENCRYPTION_KEY?.trim() || null,
+    internalApiKey: internalKeyFromEnv(process.env),
   };
 }

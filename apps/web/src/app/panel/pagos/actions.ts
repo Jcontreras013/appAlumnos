@@ -4,6 +4,7 @@ import {
   bankInfoInputSchema,
   feeInputSchema,
   officePaymentInputSchema,
+  paymentRemindersInputSchema,
   paymentReportInputSchema,
   paymentSettingsInputSchema,
   rejectPaymentSchema,
@@ -182,6 +183,46 @@ export async function savePaymentSettingsAction(_prev: FormState, formData: Form
         : "Guardado. El pago con tarjeta está apagado.";
     },
   });
+}
+
+export async function savePaymentRemindersAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { accessToken } = await requireRole("admin");
+  return runFormAction(formData, {
+    schema: paymentRemindersInputSchema,
+    fields: ["enabled", "daysBefore"],
+    build: (v) => ({ ...v, enabled: v.enabled === "on" }),
+    submit: async (input) => {
+      const saved = await academic.savePaymentReminders(accessToken, input);
+      revalidatePath("/panel/pagos", "layout");
+      return saved.reminders.enabled
+        ? `Listo: CONECTA avisa a las familias ${saved.reminders.daysBefore} ${saved.reminders.daysBefore === 1 ? "día" : "días"} antes de que venza un pago y cuando ya venció.`
+        : "Guardado. Los recordatorios automáticos están apagados; puedes recordar a mano desde Pagos.";
+    },
+  });
+}
+
+/** Resultado de «Recordar»: el mensaje para el aviso que aparece y se va. */
+export type ReminderResult = { ok: boolean; message: string };
+
+/** Recordar el pago a una familia (con studentId) o a todas las que tienen saldo vencido. */
+export async function sendPaymentRemindersAction(studentId?: string): Promise<ReminderResult> {
+  const { accessToken } = await office();
+  const id = studentId ? z.uuid().safeParse(studentId) : null;
+  if (id && !id.success) return { ok: false, message: "Alumno no válido" };
+  try {
+    const res = await academic.sendPaymentReminders(accessToken, id?.data);
+    revalidatePath("/panel/pagos");
+    if (studentId) return { ok: true, message: "Listo: a la familia le llega el recordatorio en CONECTA." };
+    const families = `${res.students} ${res.students === 1 ? "familia" : "familias"}`;
+    const skipped = res.skipped
+      ? ` ${res.skipped} no ${res.skipped === 1 ? "lo recibe" : "lo reciben"}: sin cuenta en CONECTA o ya se les recordó hoy.`
+      : "";
+    return res.students
+      ? { ok: true, message: `Recordatorio enviado a ${families}.${skipped}` }
+      : { ok: false, message: `No se envió a nadie.${skipped || " No hay saldos vencidos."}` };
+  } catch (err) {
+    return { ok: false, message: fromServiceError(err).error ?? "No se pudo enviar el recordatorio" };
+  }
 }
 
 /** La dirección pública de CONECTA a la que vuelve la familia desde Tilopay. */

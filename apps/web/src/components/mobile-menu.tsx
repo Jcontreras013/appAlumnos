@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { OPEN_MENU_EVENT } from "@/components/bottom-nav";
 import { Nav, type NavItem, type UpcomingItem } from "@/components/nav";
+import { useT } from "@/lib/i18n/client";
 
 /**
  * Menú del celular: un botón (☰) abre la barra lateral desde la izquierda, como en una app. Se cierra
@@ -29,6 +30,7 @@ export function MobileMenu({
   footer: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const t = useT().shell.nav;
   // El menú se dibuja aparte, encima de toda la página: dentro del encabezado quedaba debajo de la
   // barra de abajo (Inicio, Alumnos… Más), que tapaba «Cerrar sesión».
   const [mounted, setMounted] = useState(false);
@@ -64,7 +66,7 @@ export function MobileMenu({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Abrir el menú"
+        aria-label={t.openMenu}
         aria-expanded={open}
         aria-controls="menu-lateral"
         className="relative -ml-1 grid size-10 shrink-0 place-items-center rounded-lg text-slate-700 hover:bg-slate-100 md:hidden"
@@ -83,7 +85,7 @@ export function MobileMenu({
         </svg>
         {unreadMessages > 0 && (
           <span className="absolute right-1 top-1 size-2.5 rounded-full bg-brand-600 ring-2 ring-white">
-            <span className="sr-only">Hay mensajes sin leer</span>
+            <span className="sr-only">{t.unreadDot}</span>
           </span>
         )}
       </button>
@@ -94,7 +96,7 @@ export function MobileMenu({
             <button
               type="button"
               tabIndex={-1}
-              aria-label="Cerrar el menú"
+              aria-label={t.closeMenu}
               onClick={() => setOpen(false)}
               className={`absolute inset-0 bg-slate-900/40 transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
             />
@@ -102,7 +104,7 @@ export function MobileMenu({
               id="menu-lateral"
               role="dialog"
               aria-modal="true"
-              aria-label="Menú"
+              aria-label={t.menu}
               inert={!open}
               className={`absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col bg-white shadow-2xl transition-transform duration-200 ease-out ${
                 open ? "translate-x-0" : "-translate-x-full"
@@ -113,7 +115,7 @@ export function MobileMenu({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  aria-label="Cerrar el menú"
+                  aria-label={t.closeMenu}
                   className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
                 >
                   <svg

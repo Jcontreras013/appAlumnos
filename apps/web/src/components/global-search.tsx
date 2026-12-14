@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icon, type IconName, iconForHref } from "@/components/icons";
 import type { NavItem } from "@/components/nav";
+import { useT } from "@/lib/i18n/client";
 
 type Found = GlobalSearchDto & { staff: { id: string; name: string; role: string }[] };
 
@@ -42,6 +43,7 @@ export function GlobalSearch({
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
   const [open, setOpen] = useState(false);
+  const t = useT().shell.search;
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Found | null>(null);
   const [loading, setLoading] = useState(false);
@@ -115,7 +117,7 @@ export function GlobalSearch({
     for (const p of pages)
       out.push({
         key: `p:${p.href}`,
-        group: "Ir a",
+        group: t.goTo,
         icon: iconForHref(p.href),
         title: p.label,
         detail: p.group,
@@ -161,7 +163,7 @@ export function GlobalSearch({
         href: `/panel/documentos/${d.id}`,
       });
     return out;
-  }, [query, found, items, studentPage]);
+  }, [query, found, items, studentPage, t]);
 
   // Al cambiar los resultados, la opción elegida no se sale de la lista.
   const current = Math.max(0, Math.min(active, results.length - 1));
@@ -196,12 +198,12 @@ export function GlobalSearch({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Buscar (Ctrl+K)"
-        title="Buscar (Ctrl+K)"
+        aria-label={t.button}
+        title={t.button}
         className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-500 hover:border-slate-300 hover:text-slate-700 print:hidden"
       >
         <Icon name="search" className="size-4" />
-        <span className="hidden lg:inline">Buscar…</span>
+        <span className="hidden lg:inline">{t.short}</span>
         <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 text-[11px] font-medium text-slate-500 lg:inline">
           Ctrl K
         </kbd>
@@ -213,7 +215,7 @@ export function GlobalSearch({
         onClick={(e) => {
           if (e.target === dialog.current) setOpen(false);
         }}
-        aria-label="Buscar en el panel"
+        aria-label={t.dialog}
         className="mx-auto mt-[10vh] w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/40"
       >
         <div className="flex items-center gap-3 border-b border-slate-200 px-4">
@@ -226,8 +228,8 @@ export function GlobalSearch({
               setActive(0);
             }}
             onKeyDown={onInputKey}
-            placeholder={people ? "Alumno, familia, maestro, documento o pantalla…" : "¿Qué pantalla buscas?"}
-            aria-label="Buscar"
+            placeholder={people ? "Alumno, familia, maestro, documento o pantalla…" : t.screens}
+            aria-label={t.label}
             role="combobox"
             aria-expanded={results.length > 0}
             aria-controls={listId}
@@ -276,17 +278,11 @@ export function GlobalSearch({
           })}
           {results.length === 0 && (
             <p className="px-3 py-8 text-center text-sm text-slate-500">
-              {q.length < 2
-                ? "Escribe al menos dos letras."
-                : loading
-                  ? "Buscando…"
-                  : `Nada coincide con «${q}».`}
+              {q.length < 2 ? t.twoLetters : loading ? t.searching : t.nothing(q)}
             </p>
           )}
         </div>
-        <p className="hidden border-t border-slate-200 px-4 py-2 text-xs text-slate-400 sm:block">
-          ↑ ↓ para elegir · Enter para abrir · Esc para cerrar
-        </p>
+        <p className="hidden border-t border-slate-200 px-4 py-2 text-xs text-slate-400 sm:block">{t.keys}</p>
       </dialog>
     </>
   );

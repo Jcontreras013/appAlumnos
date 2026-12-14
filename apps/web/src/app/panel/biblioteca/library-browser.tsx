@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  formatDate,
   formatFileSize,
   LIBRARY_AUDIENCE_LABELS,
   LIBRARY_FILE_TYPES,
@@ -11,6 +10,8 @@ import {
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { formatDateIn, type Messages } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/client";
 import { savedLibraryIds } from "@/lib/library-offline";
 import { libraryFileUrl } from "@/lib/library-urls";
 import { removeLibraryItemAction } from "./actions";
@@ -19,8 +20,15 @@ const ALL = "";
 /** Los materiales sin grado (para todo el centro). */
 const GENERAL = "general";
 
-const kindLabel = (item: LibraryItemDto) =>
-  item.kind === "enlace" ? "Enlace" : (LIBRARY_FILE_TYPES[item.file?.contentType ?? ""]?.label ?? "Archivo");
+/** El tipo («PDF», «Word»…; «Enlace» y «Archivo» en el idioma de la persona) y su color. */
+function kindOf(item: LibraryItemDto, t: Messages["library"]) {
+  const key =
+    item.kind === "enlace"
+      ? "Enlace"
+      : (LIBRARY_FILE_TYPES[item.file?.contentType ?? ""]?.label ?? "Archivo");
+  const label = key === "Enlace" ? t.link : key === "Archivo" ? t.file : key;
+  return { label, style: KIND_STYLE[key] ?? "bg-slate-100 text-slate-700" };
+}
 
 const isPdf = (item: LibraryItemDto) => item.file?.contentType === "application/pdf";
 
@@ -39,13 +47,14 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
   const [grade, setGrade] = useState(ALL);
   const [subject, setSubject] = useState(ALL);
   const [saved, setSaved] = useState<Set<string>>(new Set());
+  const t = useT().library;
 
   useEffect(() => {
     void savedLibraryIds().then(setSaved);
   }, []);
 
-  const grades = unique(items.map((i) => (i.gradeId ? [i.gradeId, i.gradeName ?? "Grado"] : null)));
-  const subjects = unique(items.map((i) => (i.subjectId ? [i.subjectId, i.subjectName ?? "Materia"] : null)));
+  const grades = unique(items.map((i) => (i.gradeId ? [i.gradeId, i.gradeName ?? t.grade] : null)));
+  const subjects = unique(items.map((i) => (i.subjectId ? [i.subjectId, i.subjectName ?? t.subject] : null)));
   const hasGeneral = items.some((i) => !i.gradeId);
 
   const shown = items.filter(
@@ -53,7 +62,7 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
       (grade === ALL || (grade === GENERAL ? !i.gradeId : i.gradeId === grade)) &&
       (subject === ALL || i.subjectId === subject) &&
       matchesSearch(
-        [i.title, i.description, i.gradeName, i.subjectName, i.file?.name, kindLabel(i)]
+        [i.title, i.description, i.gradeName, i.subjectName, i.file?.name, kindOf(i, t).label]
           .filter(Boolean)
           .join(" "),
         query,
@@ -62,10 +71,8 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
 
   if (items.length === 0) {
     return (
-      <EmptyState kind="clases" title={family ? "Todavía no hay materiales" : "La biblioteca está vacía"}>
-        {family
-          ? "Cuando el centro comparta libros o guías para el grado de sus hijos, aparecerán aquí."
-          : "Sube el primer libro o guía con «Agregar material»."}
+      <EmptyState kind="clases" title={family ? t.emptyTitle : "La biblioteca está vacía"}>
+        {family ? t.emptyText : "Sube el primer libro o guía con «Agregar material»."}
       </EmptyState>
     );
   }
@@ -75,34 +82,34 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
       <div className="card grid gap-3 p-3 sm:grid-cols-[1fr_12rem_12rem]">
         <div>
           <label htmlFor={`${ids}-q`} className="sr-only">
-            Buscar
+            {t.search}
           </label>
           <input
             id={`${ids}-q`}
             type="search"
             className="input"
-            placeholder="Buscar por título, materia o grado"
+            placeholder={t.searchPlaceholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
         <div>
           <label htmlFor={`${ids}-g`} className="sr-only">
-            Grado
+            {t.grade}
           </label>
           <select id={`${ids}-g`} className="input" value={grade} onChange={(e) => setGrade(e.target.value)}>
-            <option value={ALL}>Todos los grados</option>
+            <option value={ALL}>{t.allGrades}</option>
             {grades.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
               </option>
             ))}
-            {hasGeneral && <option value={GENERAL}>Para todo el centro</option>}
+            {hasGeneral && <option value={GENERAL}>{t.wholeSchool}</option>}
           </select>
         </div>
         <div>
           <label htmlFor={`${ids}-m`} className="sr-only">
-            Materia
+            {t.subject}
           </label>
           <select
             id={`${ids}-m`}
@@ -110,7 +117,7 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
           >
-            <option value={ALL}>Todas las materias</option>
+            <option value={ALL}>{t.allSubjects}</option>
             {subjects.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -121,14 +128,12 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
       </div>
 
       <p className="px-1 text-xs text-slate-500" aria-live="polite">
-        {shown.length === items.length
-          ? `${items.length} ${items.length === 1 ? "material" : "materiales"}`
-          : `${shown.length} de ${items.length}`}
-        {saved.size > 0 && ` · ${saved.size} guardado${saved.size === 1 ? "" : "s"} en este dispositivo`}
+        {shown.length === items.length ? t.count(items.length) : t.countOf(shown.length, items.length)}
+        {saved.size > 0 && t.savedCount(saved.size)}
       </p>
 
       {shown.length === 0 ? (
-        <p className="card p-6 text-center text-sm text-slate-500">Nada coincide con la búsqueda.</p>
+        <p className="card p-6 text-center text-sm text-slate-500">{t.noMatch}</p>
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {shown.map((item) => (
@@ -141,15 +146,15 @@ export function LibraryBrowser({ items, family }: { items: LibraryItemDto[]; fam
 }
 
 function LibraryCard({ item, family, saved }: { item: LibraryItemDto; family: boolean; saved: boolean }) {
-  const label = kindLabel(item);
-  const place = [item.gradeName ?? "Todo el centro", item.subjectName].filter(Boolean).join(" · ");
+  const t = useT().library;
+  const locale = useLocale();
+  const kind = kindOf(item, t);
+  const place = [item.gradeName ?? t.wholeSchoolShort, item.subjectName].filter(Boolean).join(" · ");
   return (
     <li className="card flex flex-col gap-2 p-4">
       <div className="flex items-start gap-3">
-        <span
-          className={`mt-0.5 shrink-0 rounded-md px-2 py-1 text-xs font-bold ${KIND_STYLE[label] ?? "bg-slate-100 text-slate-700"}`}
-        >
-          {label}
+        <span className={`mt-0.5 shrink-0 rounded-md px-2 py-1 text-xs font-bold ${kind.style}`}>
+          {kind.label}
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="font-semibold text-slate-900">{item.title}</h3>
@@ -172,30 +177,30 @@ function LibraryCard({ item, family, saved }: { item: LibraryItemDto; family: bo
         )}
         {saved && (
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
-            Guardado en este dispositivo
+            {t.savedHere}
           </span>
         )}
         <span className="text-slate-400">
-          {item.uploadedByName} · {formatDate(item.createdAt)}
+          {item.uploadedByName} · {formatDateIn(locale, item.createdAt)}
         </span>
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
         {item.kind === "enlace" && item.url ? (
           <a href={item.url} target="_blank" rel="noopener noreferrer" className="btn-primary">
-            Abrir enlace
+            {t.openLink}
           </a>
         ) : isPdf(item) ? (
           <Link href={`/panel/biblioteca/${item.id}`} className="btn-primary">
-            Leer
+            {t.read}
           </Link>
         ) : (
           <a href={libraryFileUrl(item.id)} download={item.file?.name} className="btn-primary">
-            Descargar
+            {t.download}
           </a>
         )}
         {isPdf(item) && (
           <a href={libraryFileUrl(item.id)} download={item.file?.name} className="btn-secondary">
-            Descargar
+            {t.download}
           </a>
         )}
         {item.canDelete && (
@@ -203,14 +208,14 @@ function LibraryCard({ item, family, saved }: { item: LibraryItemDto; family: bo
             action={removeLibraryItemAction}
             className="ml-auto"
             onSubmit={(e) => {
-              if (!window.confirm(`¿Quitar «${item.title}» de la biblioteca? Ya nadie lo podrá abrir.`)) {
+              if (!window.confirm(t.removeConfirm(item.title))) {
                 e.preventDefault();
               }
             }}
           >
             <input type="hidden" name="id" value={item.id} />
             <button type="submit" className="text-sm font-medium text-red-700 hover:underline">
-              Quitar
+              {t.remove}
             </button>
           </form>
         )}

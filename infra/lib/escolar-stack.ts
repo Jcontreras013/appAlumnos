@@ -325,6 +325,13 @@ export class EscolarStack extends Stack {
       subnets: [{ subnetType: ec2.SubnetType.PUBLIC }],
     });
 
+    // Llave entre servicios: academic la usa para pedirle a identity los recordatorios de pago
+    // automáticos (identity no le responde a nadie más en /internal/*). Se genera sola, nadie la ve.
+    const internalKey = new secretsmanager.Secret(this, "LlaveInterna", {
+      description: "Llave entre los servicios identity y academic (recordatorios de pago de CONECTA)",
+      generateSecretString: { passwordLength: 48, excludePunctuation: true },
+    });
+
     const identity = backendService("identity", {
       port: 3001,
       environment: { FILES_BUCKET: attachmentsBucket.bucketName, AWS_REGION: this.region },
@@ -334,6 +341,7 @@ export class EscolarStack extends Stack {
         JWT_KEY_ID: ecs.Secret.fromSecretsManager(jwtSecret, "JWT_KEY_ID"),
         JWT_PRIVATE_KEY: ecs.Secret.fromSecretsManager(jwtSecret, "JWT_PRIVATE_KEY"),
         JWT_PUBLIC_KEY: ecs.Secret.fromSecretsManager(jwtSecret, "JWT_PUBLIC_KEY"),
+        INTERNAL_API_KEY: ecs.Secret.fromSecretsManager(internalKey),
         // Avisos de mensajes al celular: identity los manda directo a los servicios de avisos de
         // Google, Apple y Mozilla (sale a internet por su IP pública, como hacia ECR).
         ...(pushSecret
@@ -421,6 +429,7 @@ export class EscolarStack extends Stack {
       secrets: {
         ...assistant.secrets,
         PAYMENTS_ENCRYPTION_KEY: ecs.Secret.fromSecretsManager(paymentsKey),
+        INTERNAL_API_KEY: ecs.Secret.fromSecretsManager(internalKey),
       },
     });
     // academic solo puede leer y escribir en sus carpetas, no en los adjuntos de los mensajes.

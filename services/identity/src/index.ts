@@ -36,7 +36,16 @@ const files =
     : localFileStore(config.files.dir ?? DEFAULT_FILES_DIR);
 // Entrar con Google o Microsoft: solo los que tengan GOOGLE_CLIENT_ID/SECRET o MICROSOFT_CLIENT_ID/SECRET.
 const oidc = createOidcClient(oidcProvidersFromEnv());
-const app = await buildApp({ db, keys, settings: config, push, nativePush, files, oidc });
+const app = await buildApp({
+  db,
+  keys,
+  settings: config,
+  push,
+  nativePush,
+  files,
+  oidc,
+  internalApiKey: config.internalApiKey,
+});
 app.log.info({ providers: oidc?.providers().map((p) => p.id) ?? [] }, "Entrar con Google o Microsoft");
 app.log.info(
   config.files.kind === "s3"

@@ -14,10 +14,13 @@ import {
   type BalanceRowDto,
   bankInfoInputSchema,
   type ChargeDto,
+  DEFAULT_PAYMENT_REMINDERS,
   type FeeDto,
   type FeeScope,
   feeInputSchema,
   isBankMethod,
+  MANUAL_REMINDER_COOLDOWN_HOURS,
+  MAX_NOTICE_TARGETS,
   type OnlinePaymentStartDto,
   officePaymentInputSchema,
   onlinePaymentInputSchema,
@@ -25,16 +28,19 @@ import {
   type PaymentMethod,
   type PaymentSettingsDto,
   type PaymentStatus,
+  paymentRemindersInputSchema,
   paymentReportInputSchema,
   paymentSettingsInputSchema,
   type ReceivedReportDto,
   receivedQuerySchema,
   rejectPaymentSchema,
+  type SendRemindersResultDto,
   type StudentAccountDto,
+  sendRemindersInputSchema,
   type TaxKind,
   voidPaymentSchema,
 } from "@escolar/shared";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, max, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { DbOrTx } from "../db/client";
@@ -46,6 +52,7 @@ import {
   invoices,
   type Payment,
   paymentItems,
+  paymentReminders,
   paymentSettings,
   payments,
   sections,
@@ -55,7 +62,9 @@ import {
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { childrenOf, studentOf } from "../lib/family";
+import { bearerOf } from "../lib/identity-client";
 import { autoInvoice, fiscalOf, voidPaymentInvoices } from "../lib/invoicing";
+import { accountsByKind, chunks, familyAccountsOf } from "../lib/payment-reminders";
 import { findCurrentYear, sectionLabel } from "../lib/queries";
 import { openSecret, sealSecret } from "../lib/secret-box";
 import { consultOrder, createPaymentLink, type TilopayAccount, TilopayError } from "../lib/tilopay";
@@ -603,11 +612,12 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
       .where(and(eq(studentCharges.schoolId, schoolId), eq(studentCharges.status, "pendiente")))
       .groupBy(studentCharges.studentId, students.firstNames, students.lastNames)
       .orderBy(asc(students.lastNames), asc(students.firstNames));
-    const sectionsOf = await currentSections(
-      db,
-      schoolId,
-      rows.map((r) => r.studentId),
-    );
+    const studentIds = rows.map((r) => r.studentId);
+    const [sectionsOf, accountsOf, lastReminders] = await Promise.all([
+      currentSections(db, schoolId, studentIds),
+      familyAccountsOf(db, schoolId, studentIds),
+      lastRemindersOf(db, schoolId, studentIds),
+    ]);
     return rows
       .map((r) => {
         const section = sectionsOf.get(r.studentId);
@@ -619,9 +629,103 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
           pendingCents: r.pending,
           overdueCents: r.overdue,
           pendingCharges: r.count,
+          reachable: Boolean(accountsOf.get(r.studentId)?.length),
+          lastReminderAt: lastReminders.get(r.studentId)?.toISOString() ?? null,
         };
       })
       .filter((r) => !sectionId || r.sectionId === sectionId);
+  });
+
+  /** Cuándo salió el último recordatorio de pago (automático o de la oficina) de cada alumno. */
+  async function lastRemindersOf(tx: DbOrTx, schoolId: string, studentIds: string[]) {
+    if (!studentIds.length) return new Map<string, Date>();
+    const rows = await tx
+      .select({ studentId: paymentReminders.studentId, at: max(paymentReminders.createdAt) })
+      .from(paymentReminders)
+      .where(and(eq(paymentReminders.schoolId, schoolId), inArray(paymentReminders.studentId, studentIds)))
+      .groupBy(paymentReminders.studentId);
+    return new Map(rows.flatMap((r) => (r.at ? [[r.studentId, r.at] as const] : [])));
+  }
+
+  /**
+   * «Recordar» desde la oficina: a la familia de un alumno con saldo pendiente, o (sin alumno) a todas
+   * las que tienen algo vencido. El aviso sale con la sesión de quien lo pide (identity revisa que sea
+   * la oficina). Nadie recibe dos recordatorios de la oficina el mismo día.
+   */
+  app.post("/payments/reminders", office, async (request): Promise<SendRemindersResultDto> => {
+    const schoolId = tenantOf(request);
+    const { studentId } = parseOrThrow(sendRemindersInputSchema, request.body ?? {});
+    const today = todayIso(deps.today);
+    const owing = await db
+      .select({
+        studentId: studentCharges.studentId,
+        overdue: sql<boolean>`bool_or(${studentCharges.dueOn} < ${today})`,
+      })
+      .from(studentCharges)
+      .where(
+        and(
+          eq(studentCharges.schoolId, schoolId),
+          eq(studentCharges.status, "pendiente"),
+          studentId ? eq(studentCharges.studentId, studentId) : undefined,
+        ),
+      )
+      .groupBy(studentCharges.studentId);
+    const wanted = studentId ? owing : owing.filter((o) => o.overdue);
+    if (studentId && !wanted.length) throw badRequest("Este alumno no tiene pagos pendientes");
+    const ids = wanted.map((w) => w.studentId);
+    const since = new Date(Date.now() - MANUAL_REMINDER_COOLDOWN_HOURS * 3_600_000);
+    const [accountsOf, recent] = await Promise.all([
+      familyAccountsOf(db, schoolId, ids),
+      ids.length
+        ? db
+            .selectDistinct({ studentId: paymentReminders.studentId })
+            .from(paymentReminders)
+            .where(
+              and(
+                eq(paymentReminders.schoolId, schoolId),
+                inArray(paymentReminders.studentId, ids),
+                // Automático o a mano: a una familia no le llegan dos recordatorios el mismo día.
+                gt(paymentReminders.createdAt, since),
+              ),
+            )
+        : Promise.resolve([]),
+    ]);
+    const remindedToday = new Set(recent.map((r) => r.studentId));
+    if (studentId && remindedToday.has(studentId)) {
+      throw conflict("A esta familia ya se le recordó hoy. Puedes volver a recordarle mañana.");
+    }
+    const reminders = wanted
+      .filter((w) => accountsOf.get(w.studentId)?.length && !remindedToday.has(w.studentId))
+      .map((w) => ({ studentId: w.studentId, kind: w.overdue ? "pago_vencido" : "pago_proximo" }) as const);
+    if (studentId && !reminders.length) {
+      throw badRequest("Nadie de su familia tiene cuenta en CONECTA: dale acceso desde su ficha.");
+    }
+    let accounts = 0;
+    for (const [kind, userIds] of accountsByKind(reminders, accountsOf)) {
+      for (const part of chunks(userIds, MAX_NOTICE_TARGETS)) {
+        await deps.identity.notify(bearerOf(request), { kind, userIds: part });
+      }
+      accounts += userIds.length;
+    }
+    if (reminders.length) {
+      await db.transaction(async (tx) => {
+        await tx.insert(paymentReminders).values(
+          reminders.map((r) => ({
+            schoolId,
+            studentId: r.studentId,
+            kind: r.kind,
+            automatic: false,
+            byName: request.auth.name,
+            accounts: accountsOf.get(r.studentId)?.length ?? 0,
+          })),
+        );
+        await audit(tx, request, {
+          action: "payments.reminders_sent",
+          data: { students: reminders.length, accounts, single: Boolean(studentId) },
+        });
+      });
+    }
+    return { students: reminders.length, accounts, skipped: wanted.length - reminders.length };
   });
 
   // ── Pagos en la oficina ──
@@ -1382,6 +1486,9 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
     hasPassword: Boolean(row?.passwordEncrypted),
     canStoreSecrets: Boolean(paymentsKey),
     bankInfo: row?.bankInfo ?? "",
+    reminders: row
+      ? { enabled: row.remindersEnabled, daysBefore: row.reminderDaysBefore }
+      : { ...DEFAULT_PAYMENT_REMINDERS },
   });
 
   app.get("/payment-settings", director, async (request): Promise<PaymentSettingsDto> => {
@@ -1433,7 +1540,25 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         },
       });
     });
-    return settingsDto({ schoolId, bankInfo: current?.bankInfo ?? "", ...values });
+    return settingsDto(await settingsOf(db, schoolId));
+  });
+
+  /** Recordatorios automáticos de pago: encendidos o no, y cuántos días antes de vencer. */
+  app.put("/payment-settings/reminders", director, async (request): Promise<PaymentSettingsDto> => {
+    const schoolId = tenantOf(request);
+    const input = parseOrThrow(paymentRemindersInputSchema, request.body);
+    const values = { remindersEnabled: input.enabled, reminderDaysBefore: input.daysBefore };
+    await db.transaction(async (tx) => {
+      await tx
+        .insert(paymentSettings)
+        .values({ schoolId, ...values, updatedByUserId: request.auth.userId })
+        .onConflictDoUpdate({
+          target: paymentSettings.schoolId,
+          set: { ...values, updatedByUserId: request.auth.userId, updatedAt: new Date() },
+        });
+      await audit(tx, request, { action: "payment_settings.reminders", data: input });
+    });
+    return settingsDto(await settingsOf(db, schoolId));
   });
 
   /** Las cuentas del centro para depósitos y transferencias, que ven las familias al avisar un pago. */

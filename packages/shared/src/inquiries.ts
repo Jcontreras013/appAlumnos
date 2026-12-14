@@ -49,7 +49,9 @@ const blankToUndefined = (v: unknown) =>
 export const inquiryInputSchema = z.object({
   studentId: z.uuid({ error: "Elige a tu hijo" }),
   /** El id de la clase (maestro y materia) o «direccion». */
-  to: z.union([z.literal(INQUIRY_TO_DIRECTION), z.uuid()], { error: "Elige a quién le escribes" }),
+  to: z.union([z.literal(INQUIRY_TO_DIRECTION), z.uuid({ error: "Elige a quién le escribes" })], {
+    error: "Elige a quién le escribes",
+  }),
   kind: z.enum(INQUIRY_KINDS, { error: "Elige si es una pregunta o una cita" }),
   topic: z.enum(INQUIRY_TOPICS, { error: "Elige el tema" }),
   body: z

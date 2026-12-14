@@ -24,6 +24,8 @@ export interface IdentityDeps {
   files: FileStore;
   /** Entrar con Google o Microsoft; null si la instalación no configuró ninguno. */
   oidc: OidcClient | null;
+  /** Llave entre servicios (recordatorios de pago de academic); null = rutas internas apagadas. */
+  internalApiKey: string | null;
   /** Reloj (las pruebas lo fijan para revisar el horario de atención). */
   now: () => Date;
 }

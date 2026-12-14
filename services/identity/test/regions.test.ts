@@ -157,7 +157,7 @@ describe("una maestra en dos escuelas (jornada matutina y vespertina)", () => {
         payload: { name: "Maestra Mejía", email: "maestra@ihb.hn", password, role: "docente" },
       });
     maestra = (await create(directorA, PASSWORD)).json();
-    const second = (await create(directorB, "clave-distinta-ignorada")).json() as CreatedUserDto;
+    const second = (await create(directorB, "Clave-distinta-ignorada-1")).json() as CreatedUserDto;
     expect(maestra.linkedExisting).toBe(false);
     expect(second.linkedExisting).toBe(true);
     expect(second.id).toBe(maestra.id);

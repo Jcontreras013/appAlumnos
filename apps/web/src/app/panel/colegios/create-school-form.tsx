@@ -67,7 +67,7 @@ export function CreateSchoolForm({ districts }: { districts: Array<{ value: stri
           label="Contraseña temporal"
           type="password"
           autoComplete="new-password"
-          hint="Mínimo 10 caracteres; no se aceptan las más usadas ni solo números."
+          hint="Al menos 10 caracteres, con una letra mayúscula y un número."
           required
           state={state}
         />

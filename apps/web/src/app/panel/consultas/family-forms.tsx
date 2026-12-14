@@ -1,37 +1,35 @@
 "use client";
 
 import {
-  INQUIRY_KIND_LABELS,
   INQUIRY_KINDS,
   INQUIRY_REPLY_DAYS,
   INQUIRY_TO_DIRECTION,
-  INQUIRY_TOPIC_LABELS,
   INQUIRY_TOPICS,
   type InquiryTargetsDto,
 } from "@escolar/shared";
 import { useActionState, useEffect, useState } from "react";
 import { Field, FormAlert, SelectField, SubmitButton, TextAreaField } from "@/components/form-controls";
 import { initialFormState } from "@/lib/form-state";
+import { useT } from "@/lib/i18n/client";
 import { toastOnSuccess } from "@/lib/toast";
 import { askInquiryAction, cancelInquiryAction, markInquiriesSeenAction } from "./actions";
 
 /** Nueva consulta: a qué maestro de cuál hijo (o a la dirección), pregunta o cita, tema y el texto. */
 export function NewInquiryForm({ targets }: { targets: InquiryTargetsDto[] }) {
   const [state, action] = useActionState(askInquiryAction, initialFormState);
+  const all = useT().inquiries;
+  const t = all.form;
   const v = state.ok ? undefined : state.values;
   const [studentId, setStudentId] = useState(v?.studentId ?? targets[0]?.studentId ?? "");
   const child = targets.find((t) => t.studentId === studentId);
-  const recipients = [
-    ...(child?.teachers ?? []),
-    { value: INQUIRY_TO_DIRECTION, label: "Dirección del centro" },
-  ];
+  const recipients = [...(child?.teachers ?? []), { value: INQUIRY_TO_DIRECTION, label: t.direction }];
   return (
     <form action={action} className="space-y-3" noValidate key={state.ok ? state.message : "consulta"}>
       <FormAlert state={state} />
       {targets.length > 1 ? (
         <SelectField
           name="studentId"
-          label="Sobre"
+          label={t.about}
           options={targets.map((t) => ({
             value: t.studentId,
             label: t.sectionLabel ? `${t.studentName} (${t.sectionLabel})` : t.studentName,
@@ -46,14 +44,14 @@ export function NewInquiryForm({ targets }: { targets: InquiryTargetsDto[] }) {
       <SelectField
         key={studentId}
         name="to"
-        label="Para"
+        label={t.to}
         options={recipients}
-        placeholder="Elige al maestro o la dirección"
+        placeholder={t.toPlaceholder}
         defaultValue={v?.studentId === studentId ? v?.to : undefined}
         state={state}
       />
       <fieldset>
-        <legend className="label">Es</legend>
+        <legend className="label">{t.kind}</legend>
         <div className="flex flex-wrap gap-4 text-sm text-slate-700">
           {INQUIRY_KINDS.map((k) => (
             <label key={k} className="flex items-center gap-2">
@@ -64,55 +62,56 @@ export function NewInquiryForm({ targets }: { targets: InquiryTargetsDto[] }) {
                 defaultChecked={(v?.kind ?? "pregunta") === k}
                 className="size-4 accent-brand-600"
               />
-              {INQUIRY_KIND_LABELS[k]}
+              {all.labels.kind[k]}
             </label>
           ))}
         </div>
       </fieldset>
       <SelectField
         name="topic"
-        label="Tema"
-        options={INQUIRY_TOPICS.map((t) => ({ value: t, label: INQUIRY_TOPIC_LABELS[t] }))}
+        label={t.topic}
+        options={INQUIRY_TOPICS.map((topic) => ({ value: topic, label: all.labels.topic[topic] }))}
         defaultValue={v?.topic ?? "notas"}
         state={state}
       />
       <TextAreaField
         name="body"
-        label="Tu consulta"
+        label={t.body}
         rows={5}
         maxLength={1500}
-        placeholder="Escribe tu pregunta. Si pides una cita, di qué días y horas te quedan bien."
+        placeholder={t.bodyPlaceholder}
         defaultValue={v?.body}
         state={state}
       />
       <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-        Te responden en un máximo de {INQUIRY_REPLY_DAYS} días hábiles. Para algo urgente, llama al centro.
+        {t.replyTime(INQUIRY_REPLY_DAYS)}
       </p>
-      <SubmitButton pendingText="Enviando…">Enviar</SubmitButton>
+      <SubmitButton pendingText={t.sending}>{t.send}</SubmitButton>
     </form>
   );
 }
 
 export function CancelInquiryForm({ id, kind }: { id: string; kind: "pregunta" | "cita" }) {
   const [state, action] = useActionState(toastOnSuccess(cancelInquiryAction), initialFormState);
+  const t = useT().inquiries.cancel;
   return (
     <details className="text-sm">
       <summary className="cursor-pointer text-xs font-semibold text-slate-500 hover:text-red-700">
-        {kind === "cita" ? "Cancelar la cita" : "Cancelar la consulta"}
+        {kind === "cita" ? t.meeting : t.inquiry}
       </summary>
       <form action={action} className="mt-2 space-y-2">
         <FormAlert state={state} />
         <input type="hidden" name="id" value={id} />
         <Field
           name="reason"
-          label="Motivo (opcional)"
+          label={t.reason}
           idPrefix={`cancelar-${id}`}
           maxLength={300}
-          placeholder="Me surgió un compromiso"
+          placeholder={t.reasonPlaceholder}
           state={state}
         />
         <button type="submit" className="btn-secondary text-red-700">
-          Sí, cancelar
+          {t.confirm}
         </button>
       </form>
     </details>

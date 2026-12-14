@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { Fragment, useState } from "react";
 import { Icon, iconForHref } from "@/components/icons";
 import { fetchPanelJson, usePoll } from "@/components/messages/use-poll";
+import { useT } from "@/lib/i18n/client";
 
 export interface NavItem {
   href: Route;
@@ -48,6 +49,7 @@ export function Nav({
   vertical?: boolean;
 }) {
   const pathname = usePathname();
+  const t = useT().shell.nav;
   const unread = useUnreadMessages(
     unreadMessages,
     items.some((i) => i.unreadBadge),
@@ -61,7 +63,7 @@ export function Nav({
     .sort((a, b) => b.length - a.length)[0];
   return (
     <nav
-      aria-label="Principal"
+      aria-label={t.main}
       className={
         vertical ? "flex flex-col gap-1" : "flex gap-1 overflow-x-auto md:flex-col md:overflow-visible"
       }
@@ -97,13 +99,13 @@ export function Nav({
               {Boolean(item.badge) && (
                 <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
                   {item.badge}
-                  <span className="sr-only"> por confirmar</span>
+                  <span className="sr-only">{t.pending}</span>
                 </span>
               )}
               {item.unreadBadge && unread > 0 && (
                 <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">
                   {unread > 99 ? "99+" : unread}
-                  <span className="sr-only"> conversaciones sin leer</span>
+                  <span className="sr-only">{t.unread}</span>
                 </span>
               )}
             </Link>
@@ -113,13 +115,13 @@ export function Nav({
       {upcoming.length > 0 && (
         <div className={vertical ? "mt-6" : "hidden md:mt-6 md:block"}>
           <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Próximamente
+            {t.upcoming}
           </p>
           {upcoming.map((item) => (
             <span
               key={item.label}
               className="flex items-center justify-between px-3 py-2 text-sm text-slate-400"
-              title={`Llega en la fase ${item.phase}`}
+              title={t.phase(item.phase)}
             >
               {item.label}
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold">

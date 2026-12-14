@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { weakPasswordReason } from "./passwords";
+import { passwordReason } from "./passwords";
 import { REGIONAL_ROLES, SCHOOL_ROLES } from "./roles";
 
 /** Esquemas de validación compartidos entre el frontend (Next.js) y los servicios. */
@@ -10,12 +10,13 @@ export const emailSchema = z
   .toLowerCase()
   .pipe(z.email({ error: "Correo electrónico inválido" }));
 
+/** Al menos 10 caracteres, una mayúscula y un número; lo demás, libre (`passwordReason`). */
 export const passwordSchema = z
   .string()
   .min(10, { error: "La contraseña debe tener al menos 10 caracteres" })
   .max(200, { error: "La contraseña es demasiado larga" })
   .superRefine((value, ctx) => {
-    const reason = value.length >= 10 ? weakPasswordReason(value) : null;
+    const reason = value.length >= 10 ? passwordReason(value) : null;
     if (reason) ctx.addIssue({ code: "custom", message: reason });
   });
 

@@ -1,4 +1,10 @@
-import { formatDay, formatLempiras, PAYMENT_METHOD_LABELS, todayInHonduras } from "@escolar/shared";
+import {
+  formatDate,
+  formatDay,
+  formatLempiras,
+  PAYMENT_METHOD_LABELS,
+  todayInHonduras,
+} from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
@@ -8,7 +14,7 @@ import { FilterBar, FilterEmpty, FilterFold, FilterRow, FilterScope } from "@/co
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { cancelFeeAction } from "./actions";
-import { FeeForm, ReviewReportForms } from "./forms";
+import { FeeForm, RemindAllButton, RemindButton, ReviewReportForms } from "./forms";
 
 export const metadata: Metadata = { title: "Pagos" };
 
@@ -44,6 +50,8 @@ export default async function PaymentsPage() {
     bySection.set(key, [...(bySection.get(key) ?? []), b]);
   }
   const groups = [...bySection.entries()].filter(([, list]) => list.length > 0);
+  // Familias con saldo vencido a las que les puede llegar el recordatorio.
+  const remindable = balances.filter((b) => b.overdueCents > 0 && b.reachable).length;
 
   return (
     <div className="space-y-6">
@@ -179,7 +187,10 @@ export default async function PaymentsPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-3">
-          <h2 className="font-semibold text-slate-900">Quién debe</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-slate-900">Quién debe</h2>
+            {remindable > 0 && <RemindAllButton families={remindable} />}
+          </div>
           {groups.length === 0 ? (
             <p className="card p-6 text-center text-sm text-slate-500">Nadie tiene cobros pendientes.</p>
           ) : (
@@ -206,12 +217,24 @@ export default async function PaymentsPage() {
                     >
                       <ul className="divide-y divide-slate-100">
                         {list.map((b) => (
-                          <FilterRow key={b.studentId} as="li" text={b.studentName}>
+                          <FilterRow
+                            key={b.studentId}
+                            as="li"
+                            text={b.studentName}
+                            className="flex items-center gap-1 pr-2 hover:bg-slate-50"
+                          >
                             <Link
                               href={`/panel/pagos/alumno/${b.studentId}`}
-                              className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-slate-50"
+                              className="flex min-w-0 flex-1 items-center justify-between gap-3 py-2.5 pl-4 text-sm"
                             >
-                              <span className="font-medium text-slate-900">{b.studentName}</span>
+                              <span className="min-w-0">
+                                <span className="block font-medium text-slate-900">{b.studentName}</span>
+                                {b.lastReminderAt && (
+                                  <span className="block text-xs text-slate-500">
+                                    Recordado el {formatDate(b.lastReminderAt)}
+                                  </span>
+                                )}
+                              </span>
                               <span className="text-right tabular-nums">
                                 {formatLempiras(b.pendingCents)}
                                 {b.overdueCents > 0 && (
@@ -221,6 +244,7 @@ export default async function PaymentsPage() {
                                 )}
                               </span>
                             </Link>
+                            <RemindButton studentId={b.studentId} reachable={b.reachable} />
                           </FilterRow>
                         ))}
                       </ul>

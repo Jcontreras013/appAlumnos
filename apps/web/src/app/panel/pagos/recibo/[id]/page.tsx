@@ -1,4 +1,4 @@
-import { formatDate, formatDay, formatLempiras, isBankMethod, PAYMENT_METHOD_LABELS } from "@escolar/shared";
+import { formatLempiras, isBankMethod } from "@escolar/shared";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -6,10 +6,14 @@ import { PrintButton } from "@/components/print-button";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
+import { formatDateIn, formatDayIn } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 import { ProofUpload } from "../../forms";
 import { IssueInvoiceForm } from "../../invoice-forms";
 
-export const metadata: Metadata = { title: "Recibo" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getPanelT()).pay.receiptPage.title };
+}
 
 /** Recibo de pago, listo para imprimir. La oficina, la familia del alumno o el alumno que paga lo suyo. */
 export default async function ReceiptPage({ params, searchParams }: PageProps<"/panel/pagos/recibo/[id]">) {
@@ -21,6 +25,8 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
     if (err instanceof ServiceError && err.status === 404) notFound();
     throw err;
   });
+  const [locale, all] = await Promise.all([getPanelLocale(), getPanelT()]);
+  const t = all.pay.receiptPage;
   const family = session.user.role === "padre";
   const office = session.user.role === "admin" || session.user.role === "secretaria";
   const when = p.confirmedAt ?? p.createdAt;
@@ -53,7 +59,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           }
           className="text-sm text-slate-500 hover:text-slate-900"
         >
-          ← {family ? "Pagos" : session.user.role === "estudiante" ? "Mis pagos" : "Estado de cuenta"}
+          ← {family ? t.backFamily : session.user.role === "estudiante" ? t.backStudent : "Estado de cuenta"}
         </Link>
         <PrintButton />
       </div>
@@ -70,58 +76,58 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         <header className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <p className="text-lg font-semibold text-slate-900">{session.school?.name}</p>
-            <p className="text-sm text-slate-500">Recibo de pago</p>
+            <p className="text-sm text-slate-500">{t.heading}</p>
           </div>
           <div className="text-right">
-            <p className="text-xs uppercase tracking-wide text-slate-500">Número</p>
+            <p className="text-xs uppercase tracking-wide text-slate-500">{t.number}</p>
             <p className="text-2xl font-bold tabular-nums text-slate-900">{p.receiptNumber}</p>
           </div>
         </header>
         {p.status === "anulado" && (
           <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
-            ANULADO: {p.voidReason}
+            {t.voided(p.voidReason ?? "")}
           </p>
         )}
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <dt className="text-slate-500">Alumno</dt>
+            <dt className="text-slate-500">{t.student}</dt>
             <dd className="font-medium text-slate-900">{p.studentName}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Sección</dt>
+            <dt className="text-slate-500">{t.section}</dt>
             <dd className="font-medium text-slate-900">{p.sectionLabel ?? "—"}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Fecha</dt>
-            <dd className="font-medium text-slate-900">{formatDate(when)}</dd>
+            <dt className="text-slate-500">{t.date}</dt>
+            <dd className="font-medium text-slate-900">{formatDateIn(locale, when)}</dd>
           </div>
           <div>
-            <dt className="text-slate-500">Forma de pago</dt>
+            <dt className="text-slate-500">{t.method}</dt>
             <dd className="font-medium text-slate-900">
-              {PAYMENT_METHOD_LABELS[p.method]}
+              {all.pay.methods[p.method]}
               {p.bank && ` · ${p.bank}`}
             </dd>
           </div>
           {p.reference && (
             <div>
-              <dt className="text-slate-500">Referencia</dt>
+              <dt className="text-slate-500">{t.reference}</dt>
               <dd className="font-medium text-slate-900">{p.reference}</dd>
             </div>
           )}
           {p.paidOn && (
             <div>
               <dt className="text-slate-500">
-                {p.method === "transferencia" ? "Transferido el" : "Depositado el"}
+                {p.method === "transferencia" ? t.transferredOn : t.depositedOn}
               </dt>
-              <dd className="font-medium text-slate-900">{formatDay(p.paidOn)}</dd>
+              <dd className="font-medium text-slate-900">{formatDayIn(locale, p.paidOn)}</dd>
             </div>
           )}
         </dl>
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th className="py-2 font-semibold">Concepto</th>
-              <th className="py-2 text-right font-semibold">Monto</th>
+              <th className="py-2 font-semibold">{t.item}</th>
+              <th className="py-2 text-right font-semibold">{t.amount}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -134,7 +140,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
           </tbody>
           <tfoot>
             <tr className="border-t border-slate-300">
-              <td className="py-2 font-semibold">Total</td>
+              <td className="py-2 font-semibold">{t.total}</td>
               <td className="py-2 text-right text-base font-bold tabular-nums">
                 {formatLempiras(p.amountCents)}
               </td>
@@ -143,23 +149,23 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
         </table>
         <p className="text-xs text-slate-500">
           {p.method === "tarjeta"
-            ? `Pagado en línea por ${p.byName}.`
+            ? t.paidOnline(p.byName)
             : p.reviewedByName
-              ? `Avisó: ${p.byName}. Confirmó en el banco: ${p.reviewedByName}.`
-              : `Recibió: ${p.byName}.`}
+              ? t.reportedBy(p.byName, p.reviewedByName)
+              : t.receivedBy(p.byName)}
         </p>
       </article>
       {p.invoice && (
         <div className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm print:hidden">
           <p className="text-slate-700">
-            {p.invoice.status === "emitida" ? "Factura" : "Factura anulada"}{" "}
+            {p.invoice.status === "emitida" ? t.invoice : t.invoiceVoided}{" "}
             <span className="font-mono font-semibold text-slate-900">{p.invoice.number}</span>
           </p>
           <Link
             href={`/panel/pagos/factura/${p.invoice.id}` as Route}
             className="font-semibold text-brand-700 hover:underline"
           >
-            {p.invoice.status === "emitida" ? "Ver e imprimir la factura" : "Ver la factura anulada"}
+            {p.invoice.status === "emitida" ? t.viewInvoice : t.viewVoided}
           </Link>
         </div>
       )}
@@ -184,7 +190,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
               rel="noopener"
               className="font-semibold text-brand-700 hover:underline"
             >
-              Ver comprobante del banco ↗
+              {t.bankProof}
             </a>
           )}
           {office && p.status === "confirmado" && (

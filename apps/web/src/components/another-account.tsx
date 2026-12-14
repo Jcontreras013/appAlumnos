@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
+import { useT } from "@/lib/i18n/client";
 import { isNativeApp } from "@/lib/native-app";
 
 /**
@@ -11,18 +12,19 @@ import { isNativeApp } from "@/lib/native-app";
  */
 export function AnotherAccountButton({ block = false }: { block?: boolean }) {
   const [native, setNative] = useState(false);
+  const t = useT().shell;
   useEffect(() => setNative(isNativeApp()), []);
   if (native) return null;
   return (
     <button
       type="button"
-      title="Entra con otro usuario en una pestaña nueva; esta sigue abierta con tu cuenta"
+      title={t.anotherAccountTitle}
       className={`btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 ${block ? "w-full justify-center" : ""}`}
       // Sin «de dónde viene»: la pestaña nueva se trata como una dirección escrita (CONECTA en blanco).
       onClick={() => window.open("/login", "_blank", "noopener,noreferrer")}
     >
       <Icon name="plus" className="size-4" />
-      Abrir otra cuenta
+      {t.anotherAccount}
     </button>
   );
 }

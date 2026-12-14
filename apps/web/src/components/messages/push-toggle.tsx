@@ -7,6 +7,7 @@ import {
   saveNativePushAction,
   savePushAction,
 } from "@/app/panel/mensajes/actions";
+import { useT } from "@/lib/i18n/client";
 import {
   nativePermission,
   nativePushAvailable,
@@ -101,7 +102,7 @@ export async function forgetPushOnThisDevice(): Promise<void> {
 export function PushToggle({
   publicKey,
   nativeAvailable,
-  about = "cuando te escriban",
+  about: aboutProp,
 }: {
   publicKey: string | null;
   nativeAvailable: boolean;
@@ -111,6 +112,8 @@ export function PushToggle({
   const [state, setState] = useState<State>("cargando");
   const [error, setError] = useState<string | null>(null);
   const native = nativePushAvailable();
+  const t = useT().account.push;
+  const about = aboutProp ?? t.defaultAbout;
 
   useEffect(() => {
     if (!native) return;
@@ -171,10 +174,10 @@ export function PushToggle({
           return;
         }
         const result = await enableNative();
-        if (!result.ok) setError(result.error ?? "No se pudieron activar los avisos");
+        if (!result.ok) setError(result.error ?? t.failed);
         setState(result.ok ? "encendidos" : "apagados");
       } catch {
-        setError("La app no pudo activar los avisos. Revisa la conexión e intenta de nuevo.");
+        setError(t.appFailed);
         setState("apagados");
       }
       return;
@@ -201,13 +204,13 @@ export function PushToggle({
       const result = await savePushAction(sub.toJSON());
       if (!result.ok) {
         await sub.unsubscribe();
-        setError(result.error ?? "No se pudieron activar los avisos");
+        setError(result.error ?? t.failed);
         setState("apagados");
         return;
       }
       setState("encendidos");
     } catch {
-      setError("Este navegador no permitió activar los avisos. Intenta de nuevo o usa Chrome.");
+      setError(t.browserFailed);
       setState("apagados");
     }
   }
@@ -217,42 +220,29 @@ export function PushToggle({
     setState("apagados");
   }
 
-  const hours =
-    "en tu horario de avisos (de fábrica, de 6:00 a. m. a 7:00 p. m., de lunes a viernes, y también sábado y domingo si tu centro tiene jornada de fin de semana; lo cambias en Mi cuenta)";
+  const hours = t.hours;
   return (
     <div className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 text-sm">
-        <p className="font-medium text-slate-900">Avisos en este teléfono</p>
+        <p className="font-medium text-slate-900">{t.title}</p>
         {state === "encendidos" ? (
-          <p className="mt-0.5 text-slate-500">
-            Activados. Te avisamos {about}, {hours}. Lo que llegue fuera de ese horario te lo avisamos al
-            empezar la jornada.
-          </p>
+          <p className="mt-0.5 text-slate-500">{t.on(about, hours)}</p>
         ) : state === "iphone" ? (
           <p className="mt-0.5 text-slate-500">
-            En iPhone, primero toca <strong>Compartir</strong> y luego <strong>Agregar a inicio</strong>. Abre
-            CONECTA desde ese ícono y activa los avisos ahí.
+            {t.iphone.before}
+            <strong>{t.iphone.share}</strong>
+            {t.iphone.middle}
+            <strong>{t.iphone.add}</strong>
+            {t.iphone.after}
           </p>
         ) : state === "bloqueados" && native ? (
-          <p className="mt-0.5 text-slate-500">
-            Los avisos de CONECTA están apagados en el teléfono. Actívalos en Ajustes → Apps → CONECTA →
-            Notificaciones y vuelve a esta página.
-          </p>
+          <p className="mt-0.5 text-slate-500">{t.blockedApp}</p>
         ) : state === "bloqueados" ? (
-          <p className="mt-0.5 text-slate-500">
-            Los avisos están bloqueados para este sitio. Actívalos en la configuración del navegador (el
-            candado junto a la dirección → Notificaciones → Permitir) y vuelve a esta página.
-          </p>
+          <p className="mt-0.5 text-slate-500">{t.blockedSite}</p>
         ) : state === "no-disponible" ? (
-          <p className="mt-0.5 text-slate-500">
-            Este navegador no permite avisos. En Android usa Chrome; en iPhone, agrega CONECTA a la pantalla
-            de inicio.
-          </p>
+          <p className="mt-0.5 text-slate-500">{t.unavailable}</p>
         ) : (
-          <p className="mt-0.5 text-slate-500">
-            Que el teléfono te avise cuando un compañero te escriba, {hours}. El aviso no muestra el texto del
-            mensaje.
-          </p>
+          <p className="mt-0.5 text-slate-500">{t.off(about, hours)}</p>
         )}
         {error && (
           <p className="mt-1 text-red-700" role="alert">
@@ -262,7 +252,7 @@ export function PushToggle({
       </div>
       {state === "encendidos" ? (
         <button type="button" className="btn-secondary shrink-0" onClick={() => void disable()}>
-          Desactivar
+          {t.disable}
         </button>
       ) : state === "apagados" || state === "activando" ? (
         <button
@@ -271,7 +261,7 @@ export function PushToggle({
           disabled={state === "activando"}
           onClick={() => void enable()}
         >
-          {state === "activando" ? "Activando…" : "Activar avisos"}
+          {state === "activando" ? t.enabling : t.enable}
         </button>
       ) : null}
     </div>

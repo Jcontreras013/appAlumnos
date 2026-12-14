@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { idleLogoutAction } from "@/app/panel/actions";
 import { activityHeaders, lastActivity, saveActivity } from "@/lib/activity";
+import { useT } from "@/lib/i18n/client";
 
 const EVENTS = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"] as const;
 /** Cada cuánto, como mucho, se le avisa al servidor que la persona sigue usando la página. */
@@ -18,6 +19,7 @@ const BEAT_MS = 2 * 60_000;
  */
 export function IdleLogout({ minutes }: { minutes: number }) {
   const [warning, setWarning] = useState(false);
+  const t = useT().shell;
   useEffect(() => {
     const limit = minutes * 60_000;
     let last = Date.now();
@@ -87,9 +89,9 @@ export function IdleLogout({ minutes }: { minutes: number }) {
       role="alert"
       className="fixed inset-x-4 bottom-24 z-50 md:bottom-4 mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-lg print:hidden"
     >
-      <span>Por seguridad, tu sesión se cerrará en unos minutos por inactividad.</span>
+      <span>{t.idleWarning}</span>
       <button type="button" className="btn-primary px-3 py-1.5" onClick={() => setWarning(false)}>
-        Seguir conectado
+        {t.stayConnected}
       </button>
     </div>
   );

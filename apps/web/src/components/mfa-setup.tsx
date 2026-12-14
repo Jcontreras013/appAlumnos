@@ -8,12 +8,14 @@ import {
   type MfaSetupState,
   startMfaSetupAction,
 } from "@/app/panel/actions";
+import { useT } from "@/lib/i18n/client";
 
 function Submit() {
   const { pending } = useFormStatus();
+  const t = useT().account.mfa;
   return (
     <button type="submit" className="btn-primary" disabled={pending} aria-busy={pending}>
-      {pending ? "Verificando…" : "Activar"}
+      {pending ? t.verifying : t.activate}
     </button>
   );
 }
@@ -27,6 +29,7 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
   const [pending, startTransition] = useTransition();
   const [enabled, enable] = useActionState<MfaEnableState, FormData>(enableMfaAction, {});
   const [saved, setSaved] = useState(false);
+  const t = useT().account.mfa;
 
   if (enabled.recoveryCodes) {
     return (
@@ -35,14 +38,12 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
           role="status"
           className="rounded-lg border border-brand-100 bg-brand-50 p-3 text-sm text-brand-900"
         >
-          Listo: la verificación en dos pasos está activada. Desde ahora, al entrar te pedirá el código de la
-          app.
+          {t.done}
         </div>
         <div>
-          <h3 className="font-semibold text-slate-900">Tus códigos de recuperación</h3>
+          <h3 className="font-semibold text-slate-900">{t.codesTitle}</h3>
           <p className="mt-1 text-sm text-slate-600">
-            Si pierdes el teléfono, cada código sirve una vez para entrar. Imprímelos o anótalos y guárdalos
-            en un lugar seguro: <strong>no se vuelven a mostrar</strong>.
+            {t.codesIntro} <strong>{t.codesOnce}</strong>.
           </p>
         </div>
         <ul className="grid max-w-md grid-cols-2 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4 font-mono text-sm">
@@ -52,19 +53,19 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
         </ul>
         <div className="flex flex-wrap items-center gap-4 print:hidden">
           <button type="button" className="btn-secondary" onClick={() => window.print()}>
-            Imprimir
+            {t.print}
           </button>
           <label className="flex items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-            Ya los guardé
+            {t.saved}
           </label>
           {saved ? (
             <a href={doneHref} className="btn-primary">
-              Continuar
+              {t.continue}
             </a>
           ) : (
             <span className="btn-primary pointer-events-none opacity-50" aria-disabled="true">
-              Continuar
+              {t.continue}
             </span>
           )}
         </div>
@@ -81,12 +82,9 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
           </p>
         )}
         <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-700">
-          <li>
-            Instala en tu teléfono una app de autenticación: Google Authenticator o Microsoft Authenticator
-            (gratis).
-          </li>
-          <li>Escanea con ella el código QR que te mostramos.</li>
-          <li>Escribe el código de 6 dígitos que aparece en la app.</li>
+          <li>{t.step1}</li>
+          <li>{t.step2}</li>
+          <li>{t.step3}</li>
         </ol>
         <button
           type="button"
@@ -94,7 +92,7 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
           disabled={pending}
           onClick={() => startTransition(async () => setStarted(await startMfaSetupAction()))}
         >
-          {pending ? "Preparando…" : "Mostrar el código QR"}
+          {pending ? t.preparing : t.showQr}
         </button>
       </div>
     );
@@ -108,13 +106,13 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
           viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`}
           className="size-52 rounded-lg border border-slate-200 bg-[#fff]"
           role="img"
-          aria-label="Código QR para la app de autenticación"
+          aria-label={t.qrAria}
           shapeRendering="crispEdges"
         >
           <path d={qr.d} fill="#0f172a" />
         </svg>
         <p className="max-w-52 text-xs text-slate-500">
-          ¿No puedes escanear? En la app elige «Ingresar clave» y escribe:
+          {t.cantScan}
           <span className="mt-1 block font-mono text-slate-800" data-testid="clave-2fa">
             {secret.match(/.{1,4}/g)?.join(" ")}
           </span>
@@ -131,7 +129,7 @@ export function MfaSetup({ doneHref = "/panel" }: { doneHref?: string }) {
         )}
         <div>
           <label htmlFor="mfa-code" className="label">
-            Código de la app
+            {t.code}
           </label>
           <input
             id="mfa-code"

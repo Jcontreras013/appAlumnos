@@ -89,7 +89,7 @@ describe("cuentas en uso por centro", () => {
       method: "POST",
       url: "/auth/password",
       headers: ctx.auth(session),
-      payload: { currentPassword: temp, newPassword: "secretaria-nueva-2026" },
+      payload: { currentPassword: temp, newPassword: "Secretaria-nueva-2026" },
     });
     expect(changed.statusCode).toBe(204);
     expect((await activity()).json<ScopeActivityDto>().schools[0]?.secretaryActive).toBe(true);
@@ -115,7 +115,7 @@ describe("cuentas en uso por centro", () => {
       method: "POST",
       url: "/auth/password",
       headers: ctx.auth(session),
-      payload: { currentPassword: family.temporaryPassword, newPassword: "familia-nueva-2026" },
+      payload: { currentPassword: family.temporaryPassword, newPassword: "Familia-nueva-2026" },
     });
     expect((await activity()).json<ScopeActivityDto>().activatedFamilyUserIds).toEqual([family.userId]);
   });

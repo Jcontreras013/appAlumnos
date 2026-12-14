@@ -4,19 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, iconForHref } from "@/components/icons";
 import { type NavItem, useUnreadMessages } from "@/components/nav";
+import type { Messages } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/client";
 
 /** Nombres cortos para la barra de abajo (no caben los del menú). */
-const SHORT: Record<string, string> = {
+const shortNames = (t: Messages["shell"]["short"]): Record<string, string> => ({
   "/panel/alumnos": "Alumnos",
   "/panel/cuaderno": "Cuaderno",
-  "/panel/aula": "Clases",
+  "/panel/aula": t.classes,
   "/panel/planificacion": "Planificar",
   "/panel/seguimiento": "Seguimiento",
-  "/panel/pagos/familia": "Pagos",
-  "/panel/pagos/mis-pagos": "Pagos",
-  "/panel/mis-notas": "Notas",
-  "/panel/familia": "Mis hijos",
-};
+  "/panel/pagos/familia": t.payments,
+  "/panel/pagos/mis-pagos": t.payments,
+  "/panel/mis-notas": t.grades,
+  "/panel/familia": t.myChildren,
+});
 
 /** Abre el menú lateral (MobileMenu lo escucha): «Más» en la barra de abajo. */
 export const OPEN_MENU_EVENT = "conecta:abrir-menu";
@@ -27,6 +29,8 @@ export const OPEN_MENU_EVENT = "conecta:abrir-menu";
  */
 export function BottomNav({ items, unreadMessages }: { items: NavItem[]; unreadMessages: number }) {
   const pathname = usePathname();
+  const t = useT().shell;
+  const SHORT = shortNames(t.short);
   const unread = useUnreadMessages(
     unreadMessages,
     items.some((i) => i.unreadBadge),
@@ -38,7 +42,7 @@ export function BottomNav({ items, unreadMessages }: { items: NavItem[]; unreadM
     .sort((a, b) => b.length - a.length)[0];
   return (
     <nav
-      aria-label="Accesos rápidos"
+      aria-label={t.nav.quick}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden print:hidden"
     >
       <ul className="mx-auto grid max-w-md grid-cols-5">
@@ -62,13 +66,13 @@ export function BottomNav({ items, unreadMessages }: { items: NavItem[]; unreadM
                 {Boolean(item.badge) && (
                   <span className="absolute right-[22%] top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">
                     {(item.badge ?? 0) > 9 ? "9+" : item.badge}
-                    <span className="sr-only"> pendientes</span>
+                    <span className="sr-only">{t.nav.pendingShort}</span>
                   </span>
                 )}
                 {item.unreadBadge && unread > 0 && (
                   <span className="absolute right-[22%] top-1 grid h-4 min-w-4 place-items-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold text-white">
                     {unread > 9 ? "9+" : unread}
-                    <span className="sr-only"> conversaciones sin leer</span>
+                    <span className="sr-only">{t.nav.unread}</span>
                   </span>
                 )}
               </Link>
@@ -84,7 +88,7 @@ export function BottomNav({ items, unreadMessages }: { items: NavItem[]; unreadM
             <span className="grid h-7 w-12 place-items-center rounded-full">
               <Icon name="more" className="size-[22px]" />
             </span>
-            Más
+            {t.nav.more}
           </button>
         </li>
       </ul>

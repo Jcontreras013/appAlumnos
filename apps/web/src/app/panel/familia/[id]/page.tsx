@@ -8,8 +8,11 @@ import { FamilyHealth } from "@/components/family-health";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
+import { getPanelT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Mi hijo" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getPanelT()).family.child.title };
+}
 
 export default async function ChildPage({ params }: PageProps<"/panel/familia/[id]">) {
   const session = await requireRole("padre");
@@ -29,23 +32,25 @@ export default async function ChildPage({ params }: PageProps<"/panel/familia/[i
     .filter((d) => d.status === "ausente" && d.date >= addDays(today, -EXCUSE_PAST_DAYS))
     .map((d) => d.date);
   const { student, period } = child;
+  const t = await getPanelT();
 
   return (
     <div className="space-y-6">
       <div>
         <Link href="/panel/familia" className="text-sm text-slate-500 hover:text-slate-900">
-          ← Mis hijos
+          {t.family.child.back}
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold text-slate-900">{student.name}</h1>
             <p className="text-sm text-slate-500">
-              {student.sectionLabel ?? "Sin matrícula vigente"} · Año {student.schoolYearName ?? "—"}
+              {student.sectionLabel ?? t.family.home.noEnrollment} ·{" "}
+              {t.family.child.year(student.schoolYearName ?? "—")}
               {period && ` · ${period.name}`}
             </p>
           </div>
           <Link href={`/panel/familia/${student.id}/boleta`} className="btn-secondary">
-            Ver boleta
+            {t.family.child.reportCard}
           </Link>
         </div>
       </div>

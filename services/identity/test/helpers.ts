@@ -14,7 +14,8 @@ import type { PushSender } from "../src/lib/push";
 import { grantAccess } from "../src/lib/users";
 
 export const SUPERADMIN = { email: "root@plataforma.test", password: "superadmin-segura-123" };
-export const PASSWORD = "contraseña-de-prueba-1";
+/** Cumple la regla de CONECTA: 10 caracteres, una mayúscula y un número. */
+export const PASSWORD = "Contraseña-de-prueba-1";
 
 /**
  * Levanta el servicio completo contra un Postgres real en memoria (PGlite) con las migraciones
@@ -22,7 +23,13 @@ export const PASSWORD = "contraseña-de-prueba-1";
  */
 export async function setupIdentity(
   settings: Partial<TokenSettings> & { requireMfa?: boolean } = {},
-  options: { push?: PushSender; nativePush?: NativePushSender; now?: () => Date; oidc?: OidcClient } = {},
+  options: {
+    push?: PushSender;
+    nativePush?: NativePushSender;
+    now?: () => Date;
+    oidc?: OidcClient;
+    internalApiKey?: string | null;
+  } = {},
 ) {
   const client = new PGlite();
   const db = drizzle(client, { schema }) as unknown as Db;
@@ -39,6 +46,7 @@ export async function setupIdentity(
     nativePush: options.nativePush ?? null,
     files,
     oidc: options.oidc ?? null,
+    internalApiKey: options.internalApiKey ?? null,
     now: options.now,
   });
   await grantAccess(db, { name: "Root", role: "superadmin", ...SUPERADMIN });

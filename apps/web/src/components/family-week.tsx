@@ -1,8 +1,8 @@
-import { type FamilyWeekDto, formatDay, formatLempiras } from "@escolar/shared";
+import { type FamilyWeekDto, formatLempiras } from "@escolar/shared";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+import { formatDayIn } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 
 /** Una línea del resumen: ícono, lo que pasó y, si hace falta, el detalle. */
 function Line({
@@ -33,16 +33,19 @@ function Line({
  * de actividades de esta semana, las tareas y el próximo pago. Los viernes en la tarde llega un aviso
  * al teléfono para que lo revisen.
  */
-export function FamilyWeek({ weeks }: { weeks: FamilyWeekDto[] }) {
+export async function FamilyWeek({ weeks }: { weeks: FamilyWeekDto[] }) {
   if (weeks.length === 0) return null;
+  const [locale, all] = await Promise.all([getPanelLocale(), getPanelT()]);
+  const t = all.family.week;
+  const day = (iso: string) => formatDayIn(locale, iso);
   const monday = weeks[0]?.weekStart;
   return (
     <section aria-labelledby="semana" className="card overflow-hidden">
       <div className="border-b border-slate-200 px-5 py-4">
         <h2 id="semana" className="font-semibold text-slate-900">
-          Así va la semana
+          {t.title}
         </h2>
-        {monday && <p className="text-sm text-slate-500">Desde el lunes {formatDay(monday)}.</p>}
+        {monday && <p className="text-sm text-slate-500">{t.since(day(monday))}</p>}
       </div>
       <div className="grid divide-y divide-slate-200 md:grid-cols-2 md:divide-x md:divide-y-0">
         {weeks.map((w) => {
@@ -61,23 +64,20 @@ export function FamilyWeek({ weeks }: { weeks: FamilyWeekDto[] }) {
                   icon={a.absent > 0 ? "alert" : "check"}
                   tone={a.days === 0 ? "neutral" : a.absent > 0 ? "warn" : "ok"}
                 >
-                  {a.days === 0
-                    ? "Todavía no hay asistencia esta semana."
-                    : `Asistió ${plural(a.present + a.late, "día", "días")} de ${a.days}`}
-                  {missed > 0 &&
-                    ` · ${plural(missed, "falta", "faltas")}${a.justified ? ` (${a.justified} justificada${a.justified === 1 ? "" : "s"})` : ""}`}
-                  {a.late > 0 && ` · ${plural(a.late, "llegada tarde", "llegadas tarde")}`}
+                  {a.days === 0 ? t.noAttendance : t.attended(a.present + a.late, a.days)}
+                  {missed > 0 && t.missed(missed, a.justified)}
+                  {a.late > 0 && t.late(a.late)}
                 </Line>
                 <Line icon="grades" tone={w.newGrades.length ? "ok" : "neutral"}>
                   {w.newGrades.length === 0 ? (
-                    "Sin notas nuevas esta semana."
+                    t.noGrades
                   ) : (
                     <>
-                      {plural(w.newGrades.length, "nota nueva", "notas nuevas")}:
+                      {t.newGrades(w.newGrades.length)}:
                       <span className="block text-xs text-slate-500">
                         {w.newGrades
                           .slice(0, 4)
-                          .map((g) => `${g.subjectName}, ${g.activity}: ${g.points} de ${g.maxPoints}`)
+                          .map((g) => t.gradeLine(g.subjectName, g.activity, g.points, g.maxPoints))
                           .join(" · ")}
                         {w.newGrades.length > 4 && " · …"}
                       </span>
@@ -86,10 +86,10 @@ export function FamilyWeek({ weeks }: { weeks: FamilyWeekDto[] }) {
                 </Line>
                 <Line icon="book" tone={w.homework.length ? "warn" : "neutral"}>
                   {w.homework.length === 0 ? (
-                    "Sin tareas en la planificación de esta semana."
+                    t.noHomework
                   ) : (
                     <>
-                      {plural(w.homework.length, "tarea", "tareas")} esta semana:
+                      {t.homework(w.homework.length)}:
                       <span className="block text-xs text-slate-500">
                         {w.homework.map((h) => `${h.subjectName}: ${h.homework}`).join(" · ")}
                       </span>
@@ -98,18 +98,18 @@ export function FamilyWeek({ weeks }: { weeks: FamilyWeekDto[] }) {
                 </Line>
                 <Line icon="wallet" tone={!w.nextCharge ? "ok" : w.nextCharge.overdue ? "bad" : "neutral"}>
                   {!w.nextCharge ? (
-                    "Pagos al día."
+                    t.paidUp
                   ) : (
                     <>
-                      {w.nextCharge.overdue ? "Pago vencido" : "Próximo pago"}: {w.nextCharge.name},{" "}
-                      {formatLempiras(w.nextCharge.amountCents)} · {w.nextCharge.overdue ? "venció" : "vence"}{" "}
-                      el {formatDay(w.nextCharge.dueOn)}
-                      {w.overdueCharges > 1 && ` (${w.overdueCharges} vencidos)`}.{" "}
+                      {w.nextCharge.overdue ? t.overduePayment : t.nextPayment}: {w.nextCharge.name},{" "}
+                      {formatLempiras(w.nextCharge.amountCents)} ·{" "}
+                      {t.due(w.nextCharge.overdue, day(w.nextCharge.dueOn))}
+                      {w.overdueCharges > 1 && t.overdueCount(w.overdueCharges)}.{" "}
                       <Link
                         href="/panel/pagos/familia"
                         className="font-semibold text-brand-700 hover:underline"
                       >
-                        Ver pagos
+                        {t.viewPayments}
                       </Link>
                     </>
                   )}

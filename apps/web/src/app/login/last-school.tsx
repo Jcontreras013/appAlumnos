@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { paintBrandColor } from "@/lib/brand-color";
+import { useT } from "@/lib/i18n/client";
 import { forgetLastSchool, type LastSchool, readLastSchool } from "@/lib/last-school";
 
 /**
@@ -10,6 +11,7 @@ import { forgetLastSchool, type LastSchool, readLastSchool } from "@/lib/last-sc
  */
 export function LastSchoolBadge() {
   const [school, setSchool] = useState<LastSchool | null>(null);
+  const t = useT().auth;
   useEffect(() => setSchool(readLastSchool()), []);
   // La pantalla de entrada toma el color del colegio (y lo suelta con «No es mi colegio»).
   useEffect(() => paintBrandColor(school?.brandColor), [school?.brandColor]);
@@ -33,7 +35,7 @@ export function LastSchoolBadge() {
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-slate-500">Bienvenido de nuevo a</p>
+        <p className="text-xs font-medium text-slate-500">{t.welcomeBack}</p>
         <p className="line-clamp-2 font-semibold leading-snug text-slate-900">{school.name}</p>
         <button
           type="button"
@@ -43,7 +45,7 @@ export function LastSchoolBadge() {
           }}
           className="mt-0.5 text-xs text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline"
         >
-          No es mi colegio
+          {t.notMySchool}
         </button>
       </div>
     </div>

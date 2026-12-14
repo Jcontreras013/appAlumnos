@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Field, FormAlert, SubmitButton } from "@/components/form-controls";
 import { initialFormState } from "@/lib/form-state";
+import { useT } from "@/lib/i18n/client";
 import { biometricSaved, readBiometric, rememberForBiometric, removeBiometric } from "@/lib/native-biometric";
 import { loginAction } from "./actions";
 
 export function LoginForm({ expired, idle = false }: { expired: boolean; idle?: boolean }) {
   const [state, action] = useActionState(loginAction, initialFormState);
+  const t = useT().auth;
   const form = useRef<HTMLFormElement>(null);
   // En la app de Android, si la persona activó la huella: «Entrar con huella».
   const [fingerprint, setFingerprint] = useState(false);
@@ -31,11 +33,9 @@ export function LoginForm({ expired, idle = false }: { expired: boolean; idle?: 
     viaFingerprint.current = false;
     removeBiometric().then(() => {
       setFingerprint(false);
-      setNotice(
-        "La contraseña guardada con tu huella ya no sirve. Entra con tu contraseña y vuelve a activar la huella.",
-      );
+      setNotice(t.fingerprintStale);
     });
-  }, [state]);
+  }, [state, t]);
 
   async function enterWithFingerprint() {
     setNotice(null);
@@ -43,9 +43,7 @@ export function LoginForm({ expired, idle = false }: { expired: boolean; idle?: 
     if (!result.ok) {
       if (result.reason === "ya-no-sirve") {
         setFingerprint(false);
-        setNotice(
-          "Las huellas del teléfono cambiaron. Entra con tu contraseña y vuelve a activar la huella.",
-        );
+        setNotice(t.fingerprintChanged);
       }
       return;
     }
@@ -60,9 +58,9 @@ export function LoginForm({ expired, idle = false }: { expired: boolean; idle?: 
   const shown = notice
     ? { error: notice }
     : !state.error && idle
-      ? { error: "Por seguridad, tu sesión se cerró por inactividad. Vuelve a iniciar sesión." }
+      ? { error: t.idle }
       : !state.error && expired
-        ? { error: "Tu sesión expiró. Vuelve a iniciar sesión." }
+        ? { error: t.expired }
         : state;
 
   return (
@@ -87,28 +85,28 @@ export function LoginForm({ expired, idle = false }: { expired: boolean; idle?: 
             className="btn-primary flex w-full items-center justify-center gap-2 py-3"
           >
             <FingerprintIcon />
-            Entrar con huella
+            {t.fingerprint}
           </button>
           <p className="text-center text-xs text-slate-500">
-            o escribe tu usuario y tu contraseña ·{" "}
+            {t.orType}{" "}
             <button
               type="button"
               className="font-medium text-slate-600 underline"
               onClick={() => removeBiometric().then(() => setFingerprint(false))}
             >
-              quitar la huella de este teléfono
+              {t.removeFingerprint}
             </button>
           </p>
         </>
       )}
       <Field
         name="email"
-        label="Usuario, correo o identidad"
+        label={t.login}
         type="text"
         inputMode="email"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder="lpaz, nombre@correo.hn o 0801-1985-01234"
+        placeholder={t.loginPlaceholder}
         autoComplete="username"
         required
         autoFocus={!fingerprint}
@@ -116,18 +114,18 @@ export function LoginForm({ expired, idle = false }: { expired: boolean; idle?: 
       />
       <Field
         name="password"
-        label="Contraseña"
+        label={t.password}
         type="password"
         autoComplete="current-password"
         required
         state={state}
       />
       <div className="pt-2 [&>button]:w-full">
-        <SubmitButton pendingText="Entrando…">Iniciar sesión</SubmitButton>
+        <SubmitButton pendingText={t.submitting}>{t.submit}</SubmitButton>
       </div>
       <p className="text-center text-sm">
         <Link href="/login/olvide" className="font-medium text-brand-700 hover:underline">
-          ¿Olvidaste tu contraseña?
+          {t.forgot}
         </Link>
       </p>
     </form>

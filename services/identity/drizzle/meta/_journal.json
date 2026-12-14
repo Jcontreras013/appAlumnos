@@ -155,6 +155,13 @@
       "when": 1796766706751,
       "tag": "0021_avisos_de_salud",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797010248140,
+      "tag": "0022_avisos_de_pago",
+      "breakpoints": true
     }
   ]
 }

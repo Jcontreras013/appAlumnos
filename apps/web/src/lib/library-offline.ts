@@ -39,7 +39,9 @@ export async function savedLibraryFile(id: string): Promise<ArrayBuffer | null> 
   }
 }
 
-export type SaveResult = { ok: true } | { ok: false; error: string };
+/** Por qué no se guardó (la pantalla lo dice en el idioma de la persona). */
+export type SaveError = "unsupported" | "downloadFailed" | "noSpace" | "saveFailed";
+export type SaveResult = { ok: true } | { ok: false; error: SaveError };
 
 /**
  * Baja el archivo completo y lo guarda (con el avance para la barra). También guarda la página del
@@ -50,11 +52,11 @@ export async function saveLibraryFile(
   onProgress: (fraction: number) => void,
 ): Promise<SaveResult> {
   if (!canStore()) {
-    return { ok: false, error: "Este navegador no puede guardar libros. Usa la app o Chrome actualizado." };
+    return { ok: false, error: "unsupported" };
   }
   try {
     const res = await fetch(libraryFileUrl(id), { cache: "no-store" });
-    if (!res.ok || !res.body) return { ok: false, error: "No se pudo bajar el libro. Intenta de nuevo." };
+    if (!res.ok || !res.body) return { ok: false, error: "downloadFailed" };
     const total = Number(res.headers.get("content-length")) || 0;
     const reader = res.body.getReader();
     const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -78,12 +80,7 @@ export async function saveLibraryFile(
     return { ok: true };
   } catch (err) {
     const full = err instanceof DOMException && err.name === "QuotaExceededError";
-    return {
-      ok: false,
-      error: full
-        ? "No hay espacio en el teléfono para guardarlo. Quita otros libros guardados o libera espacio."
-        : "No se pudo guardar. Revisa tu conexión e intenta de nuevo.",
-    };
+    return { ok: false, error: full ? "noSpace" : "saveFailed" };
   }
 }
 

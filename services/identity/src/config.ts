@@ -1,4 +1,4 @@
-import { databaseUrlFromEnv, intEnv, optionalEnv, pemEnv } from "@escolar/service-kit";
+import { databaseUrlFromEnv, intEnv, internalKeyFromEnv, optionalEnv, pemEnv } from "@escolar/service-kit";
 import { type FcmServiceAccount, parseServiceAccount } from "./lib/fcm";
 
 export interface TokenSettings {
@@ -37,6 +37,8 @@ export interface IdentityConfig extends TokenSettings {
    * en la demo). Sin ninguna, la carpeta `.adjuntos` junto al servicio.
    */
   files: { kind: "s3"; bucket: string } | { kind: "local"; dir: string | null };
+  /** Llave entre servicios (INTERNAL_API_KEY): academic la usa para los recordatorios de pago. */
+  internalApiKey: string | null;
 }
 
 export const DEFAULT_TOKEN_SETTINGS: TokenSettings = {
@@ -73,6 +75,7 @@ export function loadConfig(): IdentityConfig {
     files: process.env.FILES_BUCKET?.trim()
       ? { kind: "s3", bucket: process.env.FILES_BUCKET.trim() }
       : { kind: "local", dir: process.env.FILES_DIR?.trim() || null },
+    internalApiKey: internalKeyFromEnv(),
   };
 }
 

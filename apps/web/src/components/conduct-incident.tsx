@@ -10,6 +10,8 @@ import {
 } from "@escolar/shared";
 import Link from "next/link";
 import { CancelMeasureButton, DeleteIncidentButton, MeasureForm } from "@/components/conduct-forms";
+import { formatDayIn, formatRangeIn } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 
 export const SEVERITY_STYLES: Record<ConductSeverity, string> = {
   leve: "bg-slate-100 text-slate-700",
@@ -164,18 +166,20 @@ export function IncidentCard({
 }
 
 /** Medidas como las ve la familia o la departamental: sin la descripción del incidente. */
-export function ConductRecordList({ records }: { records: ConductRecordDto[] }) {
+export async function ConductRecordList({ records }: { records: ConductRecordDto[] }) {
+  const [locale, all] = await Promise.all([getPanelLocale(), getPanelT()]);
+  const { labels, overview: t } = all.family;
   return (
     <ul className="divide-y divide-slate-100">
       {records.map((r) => (
         <li key={r.measureId} className="space-y-1 px-4 py-3 text-sm">
           <p className="flex flex-wrap items-center gap-1.5">
-            <Pill className={MEASURE_STYLES[r.kind]}>{CONDUCT_MEASURE_LABELS[r.kind]}</Pill>
-            <span className="text-xs text-slate-600">{measureDates(r)}</span>
+            <Pill className={MEASURE_STYLES[r.kind]}>{labels.measure[r.kind]}</Pill>
+            <span className="text-xs text-slate-600">{formatRangeIn(locale, r.startsOn, r.endsOn)}</span>
           </p>
           <p className="text-xs text-slate-500">
-            Por: {CONDUCT_CATEGORY_LABELS[r.category]} ({CONDUCT_SEVERITY_LABELS[r.severity].toLowerCase()}) ·{" "}
-            {formatDay(r.incidentDate)}
+            {t.conductReason(labels.category[r.category], labels.severity[r.severity])} ·{" "}
+            {formatDayIn(locale, r.incidentDate)}
           </p>
           <p className="text-slate-700">{r.notes}</p>
         </li>

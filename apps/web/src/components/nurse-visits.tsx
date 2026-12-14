@@ -1,6 +1,8 @@
 import { NURSE_OUTCOME_LABELS, type NurseOutcome } from "@escolar/shared";
 import type { Route } from "next";
 import Link from "next/link";
+import { formatVisitTimeIn } from "@/lib/i18n";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 
 const WHEN = new Intl.DateTimeFormat("es-HN", {
   weekday: "short",
@@ -22,10 +24,10 @@ const OUTCOME_TONE: Record<NurseOutcome, string> = {
   emergencia: "bg-red-50 text-red-800",
 };
 
-export function OutcomeTag({ outcome }: { outcome: NurseOutcome }) {
+export function OutcomeTag({ outcome, label }: { outcome: NurseOutcome; label?: string }) {
   return (
     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${OUTCOME_TONE[outcome]}`}>
-      {NURSE_OUTCOME_LABELS[outcome]}
+      {label ?? NURSE_OUTCOME_LABELS[outcome]}
     </span>
   );
 }
@@ -46,7 +48,15 @@ interface Visit {
 }
 
 /** Visitas a enfermería: la ve el personal (con el alumno) y la familia (las de su hijo). */
-export function NurseVisitList({ visits, showStudent = false }: { visits: Visit[]; showStudent?: boolean }) {
+export async function NurseVisitList({
+  visits,
+  showStudent = false,
+}: {
+  visits: Visit[];
+  showStudent?: boolean;
+}) {
+  const [locale, all] = await Promise.all([getPanelLocale(), getPanelT()]);
+  const t = all.family.health;
   return (
     <ul className="divide-y divide-slate-100">
       {visits.map((v) => (
@@ -63,25 +73,25 @@ export function NurseVisitList({ visits, showStudent = false }: { visits: Visit[
             {showStudent && v.sectionLabel && (
               <span className="text-xs text-slate-500">{v.sectionLabel}</span>
             )}
-            <span className="text-xs text-slate-500">{visitTime(v.occurredAt)}</span>
-            <OutcomeTag outcome={v.outcome} />
-            {v.familyNotified && <span className="text-xs text-slate-500">· Familia avisada</span>}
+            <span className="text-xs text-slate-500">{formatVisitTimeIn(locale, v.occurredAt)}</span>
+            <OutcomeTag outcome={v.outcome} label={all.family.labels.nurseOutcome[v.outcome]} />
+            {v.familyNotified && <span className="text-xs text-slate-500">{t.familyNotified}</span>}
           </div>
           <p className="text-slate-800">
-            <span className="font-medium">Motivo:</span> {v.reason}
+            <span className="font-medium">{t.reason}</span> {v.reason}
             {v.temperature !== null && <span className="text-slate-500"> · {v.temperature} °C</span>}
           </p>
           {v.care && (
             <p className="text-slate-600">
-              <span className="font-medium">Atención:</span> {v.care}
+              <span className="font-medium">{t.care}</span> {v.care}
             </p>
           )}
           {v.medication && (
             <p className="text-slate-600">
-              <span className="font-medium">Medicamento:</span> {v.medication}
+              <span className="font-medium">{t.medication}</span> {v.medication}
             </p>
           )}
-          <p className="text-xs text-slate-400">Atendió {v.byName}</p>
+          <p className="text-xs text-slate-400">{t.seenBy(v.byName)}</p>
         </li>
       ))}
     </ul>

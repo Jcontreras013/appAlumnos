@@ -1,9 +1,10 @@
 "use client";
 
-import { ANNOUNCEMENT_RESPONSE_LABELS, type AnnouncementDto } from "@escolar/shared";
+import type { AnnouncementDto } from "@escolar/shared";
 import { useId, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { ackAnnouncementAction } from "@/app/panel/avisos/actions";
+import { useT } from "@/lib/i18n/client";
 
 function Choice({ value, children, tone }: { value: string; children: string; tone: "yes" | "no" }) {
   const { pending } = useFormStatus();
@@ -27,19 +28,21 @@ function Choice({ value, children, tone }: { value: string; children: string; to
 export function AnnouncementAnswer({ item }: { item: AnnouncementDto }) {
   const id = useId();
   const [editing, setEditing] = useState(false);
+  const { notices: t, labels: all } = useT().family;
+  const common = useT().shell.common;
   if (!item.requiresAck) return null;
-  const labels = ANNOUNCEMENT_RESPONSE_LABELS[item.responseKind];
+  const labels = all.response[item.responseKind];
 
   if (item.responseKind === "enterado") {
     return item.acked ? (
       <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
-        ✓ Enterado
+        {t.acked}
       </span>
     ) : (
       <form action={ackAnnouncementAction}>
         <input type="hidden" name="id" value={item.id} />
         <Choice value="" tone="yes">
-          Enterado
+          {labels.yes}
         </Choice>
       </form>
     );
@@ -53,14 +56,14 @@ export function AnnouncementAnswer({ item }: { item: AnnouncementDto }) {
             item.answer ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"
           }`}
         >
-          Respondiste: {item.answer ? labels.yes : labels.no}
+          {t.answered((item.answer ? labels.yes : labels.no) ?? "")}
         </span>
         <button
           type="button"
           onClick={() => setEditing(true)}
           className="text-xs font-semibold text-slate-500 hover:text-slate-900"
         >
-          Cambiar
+          {t.change}
         </button>
       </p>
     );
@@ -70,18 +73,14 @@ export function AnnouncementAnswer({ item }: { item: AnnouncementDto }) {
     <form action={ackAnnouncementAction} onSubmit={() => setEditing(false)} className="space-y-2">
       <input type="hidden" name="id" value={item.id} />
       <label htmlFor={`${id}-nota`} className="sr-only">
-        Comentario (opcional)
+        {t.comment}
       </label>
       <input
         id={`${id}-nota`}
         name="note"
         maxLength={300}
         className="input text-sm"
-        placeholder={
-          item.responseKind === "asistencia"
-            ? "Comentario (opcional), por ejemplo otra fecha que te quede"
-            : "Comentario (opcional)"
-        }
+        placeholder={item.responseKind === "asistencia" ? t.commentAttend : t.comment}
       />
       <div className="flex flex-wrap gap-2">
         <Choice value="si" tone="yes">
@@ -96,7 +95,7 @@ export function AnnouncementAnswer({ item }: { item: AnnouncementDto }) {
             onClick={() => setEditing(false)}
             className="text-xs font-semibold text-slate-500 hover:text-slate-900"
           >
-            Cancelar
+            {common.cancel}
           </button>
         )}
       </div>

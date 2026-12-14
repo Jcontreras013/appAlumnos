@@ -20,7 +20,15 @@ function spanishVoice(): SpeechSynthesisVoice | undefined {
  * «Escuchar»: lee el aviso en voz alta con la voz del teléfono o la computadora (no sale nada a
  * internet). Sirve a quien lee con dificultad o va manejando. Si el navegador no puede, no se muestra.
  */
-export function ListenButton({ text, label = "Escuchar" }: { text: string; label?: string }) {
+export function ListenButton({
+  text,
+  label = "Escuchar",
+  stopLabel = "Detener",
+}: {
+  text: string;
+  label?: string;
+  stopLabel?: string;
+}) {
   const [supported, setSupported] = useState(false);
   const [speaking, setSpeaking] = useState(false);
 
@@ -61,7 +69,7 @@ export function ListenButton({ text, label = "Escuchar" }: { text: string; label
       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
     >
       <Icon name={speaking ? "stop" : "volume"} className="size-3.5" />
-      {speaking ? "Detener" : label}
+      {speaking ? stopLabel : label}
     </button>
   );
 }

@@ -1,5 +1,7 @@
-import { DEFAULT_CLASS_DAYS, type ScheduleDto, WEEKDAY_LABELS, weekdayOf } from "@escolar/shared";
+import { DEFAULT_CLASS_DAYS, type ScheduleDto } from "@escolar/shared";
 import { Icon } from "@/components/icons";
+import type { Messages } from "@/lib/i18n";
+import { getPanelT } from "@/lib/i18n/server";
 import { subjectStyle } from "@/lib/subject-style";
 
 /**
@@ -8,20 +10,36 @@ import { subjectStyle } from "@/lib/subject-style";
  * sección, en el horario de un docente). Un docente con clases en varias jornadas ve un horario por
  * jornada, cada uno con sus horas.
  */
-export function ScheduleGrid({ schedule, show }: { schedule: ScheduleDto; show: "teacher" | "section" }) {
+export async function ScheduleGrid({
+  schedule,
+  show,
+}: {
+  schedule: ScheduleDto;
+  show: "teacher" | "section";
+}) {
+  const { schedule: t, labels } = (await getPanelT()).family;
+  const texts = { ...t, weekdays: labels.weekdays };
   if (schedule.shifts && schedule.shifts.length > 1) {
     return (
       <div className="space-y-6">
         {schedule.shifts.map((g) => (
           <div key={g.shiftName ?? "-"} className="space-y-2">
-            <h3 className="text-sm font-semibold text-slate-700">{g.shiftName ?? "Jornada regular"}</h3>
-            <Grid blocks={g.blocks} slots={g.slots} classDays={g.classDays} show={show} />
+            <h3 className="text-sm font-semibold text-slate-700">{g.shiftName ?? t.regular}</h3>
+            <Grid blocks={g.blocks} slots={g.slots} classDays={g.classDays} show={show} t={texts} />
           </div>
         ))}
       </div>
     );
   }
-  return <Grid blocks={schedule.blocks} slots={schedule.slots} classDays={schedule.classDays} show={show} />;
+  return (
+    <Grid
+      blocks={schedule.blocks}
+      slots={schedule.slots}
+      classDays={schedule.classDays}
+      show={show}
+      t={texts}
+    />
+  );
 }
 
 function Grid({
@@ -29,11 +47,14 @@ function Grid({
   slots,
   classDays,
   show,
-}: Pick<ScheduleDto, "blocks" | "slots"> & { classDays?: number[]; show: "teacher" | "section" }) {
+  t,
+}: Pick<ScheduleDto, "blocks" | "slots"> & {
+  classDays?: number[];
+  show: "teacher" | "section";
+  t: Messages["family"]["schedule"] & { weekdays: string[] };
+}) {
   if (blocks.length === 0) {
-    return (
-      <p className="text-sm text-slate-500">Todavía no se definieron las horas de clase de esta jornada.</p>
-    );
+    return <p className="text-sm text-slate-500">{t.noBlocks}</p>;
   }
   const days = classDays?.length ? classDays : [...DEFAULT_CLASS_DAYS];
   const at = (weekday: number, block: number) =>
@@ -43,10 +64,10 @@ function Grid({
       <table className={`w-full border-collapse text-sm ${days.length > 3 ? "min-w-[40rem]" : ""}`}>
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-slate-500">
-            <th className="w-24 py-2 pr-2 font-semibold">Hora</th>
+            <th className="w-24 py-2 pr-2 font-semibold">{t.time}</th>
             {days.map((d) => (
               <th key={d} className="px-2 py-2 font-semibold">
-                {WEEKDAY_LABELS[weekdayOf(d)]}
+                {t.weekdays[d - 1]}
               </th>
             ))}
           </tr>

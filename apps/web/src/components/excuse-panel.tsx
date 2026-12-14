@@ -7,8 +7,6 @@ import {
   EXCUSE_AHEAD_DAYS,
   EXCUSE_FILE_MAX_BYTES,
   EXCUSE_PAST_DAYS,
-  EXCUSE_STATUS_LABELS,
-  formatDay,
   formatFileSize,
 } from "@escolar/shared";
 import { useRouter } from "next/navigation";
@@ -17,6 +15,9 @@ import { createExcuseAction, type ExcuseFormState, withdrawExcuseAction } from "
 import { FormAlert, SubmitButton } from "@/components/form-controls";
 import { Icon } from "@/components/icons";
 import { EXCUSE_STATUS_STYLES, excuseRange } from "@/lib/excuses";
+import { formatDayIn, type Messages } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { translateKnown } from "@/lib/i18n/known-texts";
 import { isPhoto, readyToUpload } from "@/lib/photo";
 import { toast } from "@/lib/toast";
 import { uploadError, uploadFile } from "@/lib/upload-client";
@@ -25,13 +26,16 @@ import { uploadError, uploadFile } from "@/lib/upload-client";
  * Revisa el archivo elegido antes de enviar (tipo y peso). Una foto pesada no es problema: se achica
  * antes de subirla, así que su peso se mira después (`shrunk`).
  */
-function fileProblem(file: File | undefined, shrunk = false): string | null {
+function fileProblem(
+  t: Messages["family"]["excuses"],
+  file: File | undefined,
+  shrunk = false,
+): string | null {
   if (!file) return null;
   const type = classFileTypeOf(file.name, file.type);
-  if (!type || !(type.startsWith("image/") || type === "application/pdf"))
-    return `«${file.name}» no sirve: sube una foto o un PDF de la constancia.`;
+  if (!type || !(type.startsWith("image/") || type === "application/pdf")) return t.badType(file.name);
   if (file.size > EXCUSE_FILE_MAX_BYTES && (shrunk || !isPhoto(file)))
-    return `«${file.name}» pesa ${formatFileSize(file.size)}: el máximo es ${formatFileSize(EXCUSE_FILE_MAX_BYTES)}.`;
+    return t.tooBig(file.name, formatFileSize(file.size), formatFileSize(EXCUSE_FILE_MAX_BYTES));
   return null;
 }
 
@@ -52,6 +56,9 @@ export function ExcusePanel({
   excuses: AbsenceExcuseDto[];
 }) {
   const id = useId();
+  const locale = useLocale();
+  const all = useT();
+  const t = all.family.excuses;
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -66,14 +73,13 @@ export function ExcusePanel({
   const [state, action] = useActionState<ExcuseFormState, FormData>(async (prev, formData) => {
     const picked = fileRef.current?.files?.[0];
     const file = picked ? await readyToUpload(picked) : undefined;
-    const bad = fileProblem(file, true);
+    const bad = fileProblem(t, file, true);
     if (bad) return { error: bad };
     const result = await createExcuseAction(prev, formData);
     if (result.ok && result.excuseId && file) {
       const type = classFileTypeOf(file.name, file.type) ?? file.type;
       const res = await uploadFile(`/api/justificaciones/${result.excuseId}`, file, type);
-      if (res.status !== 201)
-        toast(`La justificación se envió, pero la foto no: ${uploadError(res)}`, "error");
+      if (res.status !== 201) toast(t.photoFailed(uploadError(res)), "error");
     }
     if (result.ok) {
       formRef.current?.reset();
@@ -95,27 +101,21 @@ export function ExcusePanel({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
         <div>
           <h2 id={`${id}-titulo`} className="font-semibold text-slate-900">
-            Justificar ausencias
+            {t.title}
           </h2>
-          <p className="text-sm text-slate-500">
-            Cuéntale al maestro por qué faltó y, si tienes, sube la foto de la constancia.
-          </p>
+          <p className="text-sm text-slate-500">{t.intro}</p>
         </div>
         {!open && (
           <button type="button" className="btn-secondary" onClick={() => start(today)}>
             <Icon name="plus" className="size-4" />
-            Avisar de una falta
+            {t.report}
           </button>
         )}
       </div>
 
       {pendingDays.length > 0 && !open && (
         <div className="border-b border-slate-200 bg-amber-50/60 px-5 py-3">
-          <p className="mb-2 text-sm font-medium text-amber-900">
-            {pendingDays.length === 1
-              ? "Una falta sin justificar"
-              : `${pendingDays.length} faltas sin justificar`}
-          </p>
+          <p className="mb-2 text-sm font-medium text-amber-900">{t.pending(pendingDays.length)}</p>
           <div className="flex flex-wrap gap-2">
             {pendingDays.map((day) => (
               <button
@@ -124,7 +124,7 @@ export function ExcusePanel({
                 onClick={() => start(day)}
                 className="rounded-full bg-white px-3 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100"
               >
-                {formatDay(day)} · Justificar
+                {formatDayIn(locale, day)} · {t.justify}
               </button>
             ))}
           </div>
@@ -138,7 +138,7 @@ export function ExcusePanel({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor={`${id}-desde`} className="label">
-                Desde
+                {t.from}
               </label>
               <input
                 id={`${id}-desde`}
@@ -157,7 +157,7 @@ export function ExcusePanel({
             </div>
             <div>
               <label htmlFor={`${id}-hasta`} className="label">
-                Hasta
+                {t.to}
               </label>
               <input
                 id={`${id}-hasta`}
@@ -170,12 +170,14 @@ export function ExcusePanel({
                 max={addDays(today, EXCUSE_AHEAD_DAYS)}
                 onChange={(e) => setToDate(e.target.value)}
               />
-              {state.fields?.toDate && <p className="mt-1 text-xs text-red-600">{state.fields.toDate}</p>}
+              {state.fields?.toDate && (
+                <p className="mt-1 text-xs text-red-600">{translateKnown(locale, state.fields.toDate)}</p>
+              )}
             </div>
           </div>
           <div>
             <label htmlFor={`${id}-reason`} className="label">
-              Motivo
+              {t.reason}
             </label>
             <textarea
               id={`${id}-reason`}
@@ -184,32 +186,33 @@ export function ExcusePanel({
               minLength={5}
               maxLength={600}
               className="input min-h-24"
-              placeholder="Por ejemplo: tuvo fiebre y lo llevamos al centro de salud."
+              placeholder={t.placeholder}
               defaultValue={state.values?.reason}
             />
-            {state.fields?.reason && <p className="mt-1 text-xs text-red-600">{state.fields.reason}</p>}
+            {state.fields?.reason && (
+              <p className="mt-1 text-xs text-red-600">{translateKnown(locale, state.fields.reason)}</p>
+            )}
           </div>
           <div>
             <label htmlFor={`${id}-foto`} className="label">
-              Constancia (opcional)
+              {t.proof}
             </label>
             <input
               id={`${id}-foto`}
               ref={fileRef}
               type="file"
               accept="image/*,application/pdf"
-              onChange={(e) => setProblem(fileProblem(e.target.files?.[0]))}
+              onChange={(e) => setProblem(fileProblem(t, e.target.files?.[0]))}
               className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-semibold file:text-brand-700"
             />
             <p className={`mt-1 text-xs ${problem ? "text-red-600" : "text-slate-500"}`}>
-              {problem ??
-                `Foto o PDF de la constancia médica. Las fotos se achican solas; un PDF, hasta ${formatFileSize(EXCUSE_FILE_MAX_BYTES)}.`}
+              {problem ?? t.proofHint(formatFileSize(EXCUSE_FILE_MAX_BYTES))}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <SubmitButton pendingText="Enviando…">Enviar justificación</SubmitButton>
+            <SubmitButton pendingText={t.sending}>{t.send}</SubmitButton>
             <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>
-              Cancelar
+              {all.shell.common.cancel}
             </button>
           </div>
         </form>
@@ -220,17 +223,17 @@ export function ExcusePanel({
           {excuses.map((e) => (
             <li key={e.id} className="space-y-1 px-5 py-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium text-slate-900">{excuseRange(e)}</span>
+                <span className="font-medium text-slate-900">{excuseRange(e, locale)}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${EXCUSE_STATUS_STYLES[e.status]}`}
                 >
-                  {EXCUSE_STATUS_LABELS[e.status]}
+                  {all.family.labels.excuse[e.status]}
                 </span>
               </div>
               <p className="text-slate-700">{e.reason}</p>
               {e.reviewedByName && (
                 <p className="text-xs text-slate-500">
-                  Revisó {e.reviewedByName}
+                  {t.reviewedBy(e.reviewedByName)}
                   {e.reviewNote && `: «${e.reviewNote}»`}
                 </p>
               )}
@@ -242,7 +245,7 @@ export function ExcusePanel({
                     rel="noopener"
                     className="text-xs font-medium text-brand-700 hover:underline"
                   >
-                    Ver constancia
+                    {t.viewProof}
                   </a>
                 )}
                 {e.status === "pendiente" && (
@@ -250,7 +253,7 @@ export function ExcusePanel({
                     <input type="hidden" name="id" value={e.id} />
                     <input type="hidden" name="studentId" value={studentId} />
                     <button type="submit" className="text-xs font-medium text-slate-500 hover:text-red-700">
-                      Retirar
+                      {t.withdraw}
                     </button>
                   </form>
                 )}
@@ -259,10 +262,7 @@ export function ExcusePanel({
           ))}
         </ul>
       ) : (
-        !open &&
-        pendingDays.length === 0 && (
-          <p className="px-5 py-4 text-sm text-slate-500">No has enviado justificaciones este año.</p>
-        )
+        !open && pendingDays.length === 0 && <p className="px-5 py-4 text-sm text-slate-500">{t.none}</p>
       )}
     </section>
   );

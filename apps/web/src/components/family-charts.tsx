@@ -1,14 +1,12 @@
 import {
-  ATTENDANCE_LABELS,
   type AttendanceStatus,
   addDays,
   type FamilyChildDto,
   mondayOf,
   todayInHonduras,
-  WEEKDAY_LABELS,
-  weekdayOf,
 } from "@escolar/shared";
 import { SubjectIcon } from "@/components/subject-icon";
+import type { Messages } from "@/lib/i18n";
 import { subjectStyle } from "@/lib/subject-style";
 
 /**
@@ -23,7 +21,9 @@ function notaDe(g: { grade: number | null; projected: number | null } | undefine
   return { valor: g.projected, parcial: g.projected !== null };
 }
 
-export function GradesTrend({ child }: { child: FamilyChildDto }) {
+type ChartTexts = Messages["family"]["charts"];
+
+export function GradesTrend({ child, t }: { child: FamilyChildDto; t: ChartTexts }) {
   const { periods, subjects, passingGrade, period: vigente } = child;
   if (!subjects.length || !periods.length) return null;
   const orden = [...periods].sort((a, b) => a.number - b.number);
@@ -40,10 +40,15 @@ export function GradesTrend({ child }: { child: FamilyChildDto }) {
   return (
     <section className="card overflow-hidden">
       <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
-        Avance por parcial
+        {t.progress}
       </h2>
       <div className="space-y-5 p-4">
-        <LineaPromedio etiquetas={visibles.map((p) => p.name)} valores={promedios} minima={passingGrade} />
+        <LineaPromedio
+          etiquetas={visibles.map((p) => p.name)}
+          valores={promedios}
+          minima={passingGrade}
+          t={t}
+        />
         <ul className="space-y-3">
           {subjects.map((s) => {
             const st = subjectStyle(s.subjectName);
@@ -92,12 +97,11 @@ export function GradesTrend({ child }: { child: FamilyChildDto }) {
         </ul>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block w-5 border-t border-dashed border-slate-500" /> Nota mínima (
-            {passingGrade})
+            <span className="inline-block w-5 border-t border-dashed border-slate-500" />{" "}
+            {t.passingGrade(passingGrade)}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block size-3 rounded-sm bg-slate-400 opacity-55" /> Parcial en curso: con
-            lo evaluado hasta hoy
+            <span className="inline-block size-3 rounded-sm bg-slate-400 opacity-55" /> {t.inProgress}
           </span>
         </p>
       </div>
@@ -115,10 +119,12 @@ function LineaPromedio({
   etiquetas,
   valores,
   minima,
+  t,
 }: {
   etiquetas: string[];
   valores: Array<number | null>;
   minima: number;
+  t: ChartTexts;
 }) {
   const W = 320;
   const H = 120;
@@ -141,17 +147,14 @@ function LineaPromedio({
   return (
     <div>
       <p className="text-sm text-slate-600">
-        Promedio general{" "}
+        {t.overall}{" "}
         {ultimo !== null && (
-          <strong className={ultimo < minima ? "text-red-700" : "text-slate-900"}>· va con {ultimo}</strong>
+          <strong className={ultimo < minima ? "text-red-700" : "text-slate-900"}>
+            {t.goingWith(ultimo)}
+          </strong>
         )}
       </p>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="mt-1 h-32 w-full"
-        role="img"
-        aria-label="Promedio general por parcial"
-      >
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-32 w-full" role="img" aria-label={t.overallAria}>
         <line
           x1={0}
           x2={W}
@@ -161,7 +164,7 @@ function LineaPromedio({
           strokeDasharray="4 4"
         />
         <text x={2} y={y(minima) + 11} textAnchor="start" fontSize="9" fill="var(--color-slate-500)">
-          mínima {minima}
+          {t.passingShort(minima)}
         </text>
         {trazo && (
           <path
@@ -215,9 +218,17 @@ const COLOR_DIA: Record<AttendanceStatus, string> = {
   justificada: "bg-sky-400 text-white",
 };
 
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
-export function AttendanceCalendar({ child, self }: { child: FamilyChildDto; self: boolean }) {
+export function AttendanceCalendar({
+  child,
+  self,
+  t: texts,
+}: {
+  child: FamilyChildDto;
+  self: boolean;
+  t: Messages["family"];
+}) {
+  const t = texts.charts;
+  const labels = texts.labels.attendance;
   const { attendance } = child;
   const today = todayInHonduras();
   const dias = [...attendance.classDays].sort((a, b) => a - b);
@@ -229,11 +240,11 @@ export function AttendanceCalendar({ child, self }: { child: FamilyChildDto; sel
   return (
     <section className="card overflow-hidden">
       <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
-        Asistencia de las últimas 6 semanas
+        {t.attendanceTitle}
       </h2>
       <div className="space-y-4 p-4">
         {attendance.days.length === 0 ? (
-          <p className="text-sm text-slate-500">Todavía no hay asistencia registrada.</p>
+          <p className="text-sm text-slate-500">{t.noAttendance}</p>
         ) : (
           <>
             <table className="w-full table-fixed border-separate border-spacing-1.5 text-center">
@@ -241,7 +252,7 @@ export function AttendanceCalendar({ child, self }: { child: FamilyChildDto; sel
                 <tr className="text-[11px] font-semibold uppercase text-slate-500">
                   <th className="w-12" />
                   {dias.map((d) => (
-                    <th key={d}>{WEEKDAY_LABELS[weekdayOf(d)].slice(0, 3)}</th>
+                    <th key={d}>{t.weekdaysShort[d - 1]}</th>
                   ))}
                 </tr>
               </thead>
@@ -251,7 +262,7 @@ export function AttendanceCalendar({ child, self }: { child: FamilyChildDto; sel
                   return (
                     <tr key={lunes}>
                       <td className="text-left text-[11px] text-slate-500">
-                        {f.getUTCDate()} {MESES[f.getUTCMonth()]}
+                        {t.dayMonth(f.getUTCDate(), t.monthsShort[f.getUTCMonth()] ?? "")}
                       </td>
                       {dias.map((d) => {
                         const fecha = addDays(lunes, d - 1);
@@ -261,7 +272,7 @@ export function AttendanceCalendar({ child, self }: { child: FamilyChildDto; sel
                         return (
                           <td key={d}>
                             <div
-                              title={s ? `${fecha}: ${ATTENDANCE_LABELS[s]}` : fecha}
+                              title={s ? `${fecha}: ${labels[s]}` : fecha}
                               className={`mx-auto grid aspect-square max-w-11 place-items-center rounded-lg text-xs font-semibold tabular-nums ${
                                 s
                                   ? COLOR_DIA[s]
@@ -284,11 +295,11 @@ export function AttendanceCalendar({ child, self }: { child: FamilyChildDto; sel
               {(["presente", "ausente", "tarde", "justificada"] as const).map((s) => (
                 <li key={s} className="inline-flex items-center gap-1.5">
                   <span className={`inline-block size-3.5 rounded ${COLOR_DIA[s]}`} />
-                  {s === "presente" ? (self ? "Asististe" : "Asistió") : ATTENDANCE_LABELS[s]} ({conteo(s)})
+                  {s === "presente" ? t.attended(self) : labels[s]} ({conteo(s)})
                 </li>
               ))}
               <li className="inline-flex items-center gap-1.5">
-                <span className="inline-block size-3.5 rounded bg-slate-100" /> Sin lista
+                <span className="inline-block size-3.5 rounded bg-slate-100" /> {t.notTaken}
               </li>
             </ul>
           </>
