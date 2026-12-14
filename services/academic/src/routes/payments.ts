@@ -797,6 +797,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         today: todayIso(deps.today),
         byUserId: request.auth.userId,
         byName: request.auth.name,
+        request,
       });
       await audit(tx, request, {
         action: "payment.recorded",
@@ -1060,6 +1061,7 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
         today: todayIso(deps.today),
         byUserId: request.auth.userId,
         byName: request.auth.name,
+        request,
       });
       await audit(tx, request, {
         action: "payment.report_confirmed",

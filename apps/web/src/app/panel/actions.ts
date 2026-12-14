@@ -54,6 +54,16 @@ export async function switchMembershipAction(formData: FormData) {
   redirect("/panel");
 }
 
+/** Salir del modo soporte: la pestaña vuelve a la plataforma, a la lista de centros. */
+export async function endSupportAction() {
+  const { accessToken, support } = await getSession();
+  if (support) {
+    const refreshToken = (await cookies()).get(REFRESH_COOKIE)?.value;
+    await setSessionCookies(await identity.endSupport(accessToken, refreshToken));
+  }
+  redirect("/panel/colegios");
+}
+
 /** Cambiar la contraseña propia (obligatorio si el centro entregó una temporal). */
 export async function changePasswordAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const { accessToken } = await getSession();

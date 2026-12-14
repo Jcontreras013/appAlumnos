@@ -5,10 +5,11 @@ import { family } from "./messages/family";
 import { inquiries } from "./messages/inquiries";
 import { library } from "./messages/library";
 import { pay } from "./messages/pay";
+import { settings } from "./messages/settings";
 import { shell } from "./messages/shell";
 
 /** Todos los textos traducidos, por parte de la plataforma. */
-const MESSAGES = { auth, shell, family, pay, account, inquiries, library };
+const MESSAGES = { auth, shell, family, pay, account, inquiries, library, settings };
 
 export type Messages = { [K in keyof typeof MESSAGES]: (typeof MESSAGES)[K]["es"] };
 

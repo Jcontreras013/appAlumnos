@@ -26,7 +26,7 @@ export function MobileMenu({
   brand: ReactNode;
   /** Quién entró (nombre y cargo). */
   who: ReactNode;
-  /** «Mi cuenta» y «Cerrar sesión», al pie. */
+  /** «Cerrar sesión» y «Abrir otra cuenta», al pie (los ajustes están en «Configuración»). */
   footer: ReactNode;
 }) {
   const [open, setOpen] = useState(false);

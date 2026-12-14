@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { FilterBar, FilterEmpty, FilterFold, FilterRow, FilterScope } from "@/components/quick-filter";
+import { SettingsBack } from "@/components/settings-back";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { identity } from "@/lib/identity";
@@ -24,8 +25,17 @@ const DETAIL_KEYS: Record<string, string> = {
   schools: "centros",
 };
 
+/** Texto guardado en el evento, si lo hay. */
+const dataText = (e: AuditEventDto, key: string) => {
+  const v = e.data?.[key];
+  return typeof v === "string" && v ? v : null;
+};
+
 function detail(e: AuditEventDto): string {
   if (!e.data) return "";
+  // Modo soporte: el motivo con que entró la plataforma y cómo terminó.
+  if (e.action === "support.started") return dataText(e, "reason") ? `Motivo: ${dataText(e, "reason")}` : "";
+  if (e.action === "support.ended") return dataText(e, "how") ?? "";
   return Object.entries(DETAIL_KEYS)
     .filter(([key]) => {
       const v = e.data?.[key];
@@ -61,7 +71,13 @@ export default async function AuditPage({ searchParams }: PageProps<"/panel/bita
         ? names.get(e.entityId)
         : undefined;
     const extra = [target, detail(e)].filter(Boolean).join(" · ");
-    const actor = e.actorUserId ? (names.get(e.actorUserId) ?? "Otra cuenta") : "Sistema";
+    // Lo que hizo el equipo de CONECTA en modo soporte se distingue del personal del centro.
+    const actor =
+      e.data?.support === true
+        ? `Soporte CONECTA (${dataText(e, "supportBy") ?? "plataforma"})`
+        : e.actorUserId
+          ? (names.get(e.actorUserId) ?? "Otra cuenta")
+          : "Sistema";
     return { e, actor, extra, text: `${actor} ${auditLabel(e.action)} ${extra}` };
   });
 
@@ -73,7 +89,8 @@ export default async function AuditPage({ searchParams }: PageProps<"/panel/bita
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Bitácora</h1>
+        <SettingsBack />
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Bitácora</h1>
         <p className="mt-1 text-sm text-slate-500">
           Quién hizo qué y cuándo en {session.school?.name}. Se registra solo y nadie la puede modificar.
         </p>

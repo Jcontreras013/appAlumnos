@@ -18,6 +18,26 @@ export interface NavItem {
   group?: string;
   /** Un número fijo al lado (por ejemplo, solicitudes por confirmar). */
   badge?: number;
+  /** Otras pantallas que también marcan esta opción (las de ajustes marcan «Configuración»). */
+  also?: string[];
+}
+
+/**
+ * La opción del menú que corresponde a la pantalla abierta: la más específica que coincide. En
+ * /panel/region/indicadores se marca «Indicadores», no también «Tablero de centros»; en
+ * /panel/pagos/configuracion, «Configuración» y no «Pagos».
+ */
+export function activeHrefFor(items: NavItem[], pathname: string): string | undefined {
+  const within = (prefix: string) =>
+    prefix === "/panel" ? pathname === "/panel" : pathname === prefix || pathname.startsWith(`${prefix}/`);
+  let best: { href: string; length: number } | undefined;
+  for (const item of items) {
+    for (const prefix of [item.href as string, ...(item.also ?? [])]) {
+      if (within(prefix) && (!best || prefix.length > best.length))
+        best = { href: item.href as string, length: prefix.length };
+    }
+  }
+  return best?.href;
 }
 
 /** Contador de mensajes sin leer: se consulta cada medio minuto mientras el panel está a la vista. */
@@ -54,13 +74,7 @@ export function Nav({
     unreadMessages,
     items.some((i) => i.unreadBadge),
   );
-  // La opción más específica que coincide: en /panel/region/indicadores se marca "Indicadores", no
-  // también "Tablero de centros".
-  const matches = (href: string) => (href === "/panel" ? pathname === "/panel" : pathname.startsWith(href));
-  const activeHref = items
-    .map((i) => i.href as string)
-    .filter(matches)
-    .sort((a, b) => b.length - a.length)[0];
+  const activeHref = activeHrefFor(items, pathname);
   return (
     <nav
       aria-label={t.main}

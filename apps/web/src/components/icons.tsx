@@ -125,6 +125,7 @@ const BY_HREF: Array<[string, IconName]> = [
   ["/panel/colegios", "building"],
   ["/panel/departamentos", "globe"],
   ["/panel/ayuda", "help"],
+  ["/panel/configuracion", "tools"],
   ["/panel/cuenta", "user"],
 ];
 

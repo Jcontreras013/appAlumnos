@@ -204,6 +204,12 @@ export const refreshTokens = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     replacedById: uuid("replaced_by_id"),
+    /**
+     * Modo soporte: el equipo de la plataforma trabaja dentro de este centro con los permisos de la
+     * dirección hasta `support_until`. Después la sesión sigue como plataforma, sin el centro.
+     */
+    supportSchoolId: uuid("support_school_id").references(() => schools.id, { onDelete: "cascade" }),
+    supportUntil: timestamp("support_until", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

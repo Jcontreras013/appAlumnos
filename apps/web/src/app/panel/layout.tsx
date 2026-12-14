@@ -7,7 +7,6 @@ import {
   type Role,
 } from "@escolar/shared";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { AnotherAccountButton } from "@/components/another-account";
 import { BiometricOffer } from "@/components/biometric-offer";
@@ -25,7 +24,6 @@ import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
 import { SidebarToggle } from "@/components/sidebar-toggle";
 import { NEW_TAB_SCRIPT, TabAccount } from "@/components/tab-account";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Toaster } from "@/components/toaster";
 import { academic } from "@/lib/academic";
 import { APP_MARK, APP_NAME } from "@/lib/brand";
@@ -37,20 +35,34 @@ import { currentLicense } from "@/lib/license";
 import { MODULES } from "@/lib/modules";
 import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { idleMinutes } from "@/lib/session-cookies";
+import { SETTINGS_PATHS, settingsSearchItems } from "@/lib/settings";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { logoutAction, switchMembershipAction } from "./actions";
+import { endSupportAction, logoutAction, switchMembershipAction } from "./actions";
+
+/** Hora en Honduras (el final del modo soporte). */
+const SUPPORT_TIME = new Intl.DateTimeFormat("es-HN", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/Tegucigalpa",
+});
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
-  const [{ user, school, current, memberships, mfa, accessToken }, license, jar, account, open, nonce] =
-    await Promise.all([
-      getSession(),
-      currentLicense(),
-      cookies(),
-      currentAccount(),
-      openAccounts(),
-      scriptNonce(),
-    ]);
+  const [
+    { user, school, current, memberships, mfa, support, accessToken },
+    license,
+    jar,
+    account,
+    open,
+    nonce,
+  ] = await Promise.all([
+    getSession(),
+    currentLicense(),
+    cookies(),
+    currentAccount(),
+    openAccounts(),
+    scriptNonce(),
+  ]);
   // Familias y alumnos ven el panel en el idioma que eligieron; el personal, en español.
   const [locale, t] = await Promise.all([getPanelLocale(), getPanelT()]);
   const roleLabel = (role: Role) => t.shell.roles[role] ?? ROLE_LABELS[role];
@@ -66,7 +78,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const gated = unlicensed || user.mustChangePassword || mfa.setupRequired;
 
   const is = (...roles: Role[]) => roles.includes(user.role);
-  const messaging = !gated && is(...MESSAGING_ROLES);
+  // En modo soporte no hay mensajes: nadie recibe mensajes personales a nombre de la dirección.
+  const messaging = !gated && !support && is(...MESSAGING_ROLES);
   // Si el servicio no responde, el menú sale igual (sin contador).
   const unreadMessages = messaging
     ? ((await identity.unreadMessages(accessToken).catch(() => null))?.conversations ?? 0)
@@ -215,15 +228,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       badge: pendingRequests,
     });
   if (is("secretaria")) add("El centro", "/panel/solicitudes", "Mis solicitudes");
-  if (is("admin", "coordinador", "secretaria")) {
-    add("El centro", "/panel/estructura", "Año, grados y materias");
-    add("El centro", "/panel/exportar", "Exportar datos");
-  }
-  if (is("admin")) {
-    add("El centro", "/panel/cierre", "Cierre del año");
-    add("El centro", "/panel/bitacora", "Bitácora");
-    add("El centro", "/panel/colegio", "Datos del centro");
-  }
+  // Los ajustes de la cuenta y del centro (datos del centro, año y grados, pagos, facturación, bitácora,
+  // cierre del año…) viven en una sola pantalla: el menú queda corto.
+  items.push({ href: "/panel/configuracion", label: nav.settings, also: SETTINGS_PATHS });
   items.push({ href: "/panel/ayuda", label: nav.help });
   // La barra de abajo del celular: lo que cada rol más usa (el resto, en «Más»).
   const BOTTOM: Partial<Record<Role, string[]>> = {
@@ -337,12 +344,6 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                   }
                   footer={
                     <>
-                      <Link
-                        href="/panel/cuenta"
-                        className="text-sm font-medium text-slate-600 hover:text-slate-900"
-                      >
-                        {t.shell.myAccount}
-                      </Link>
                       <LogoutButton action={logoutAction} />
                       <AnotherAccountButton />
                     </>
@@ -375,13 +376,12 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             <div className="flex shrink-0 items-center gap-2">
               {!gated && (
                 <GlobalSearch
-                  items={items}
+                  items={[...items, ...settingsSearchItems(t, user.role)]}
                   people={is("admin", "secretaria", "coordinador", "docente")}
                   staff={is("admin")}
                   studentPage={is("docente") && !teachersEnroll ? "asistencia" : "ficha"}
                 />
               )}
-              <ThemeToggle initial={theme} />
               {others.length > 0 && (
                 // Una maestra en dos escuelas cambia de centro aquí, sin volver a iniciar sesión.
                 <details className="relative">
@@ -404,12 +404,6 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                   </div>
                 </details>
               )}
-              <Link
-                href="/panel/cuenta"
-                className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:block"
-              >
-                {t.shell.myAccount}
-              </Link>
               {/* «Cerrar sesión» vive al fondo de la barra lateral (y del menú ☰ en el celular). Aquí solo en el
                 celular antes de poder usar el panel, cuando todavía no hay menú ☰. */}
               {gated && (
@@ -419,6 +413,27 @@ export default async function PanelLayout({ children }: { children: ReactNode })
               )}
             </div>
           </header>
+          {support && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-8 print:hidden"
+            >
+              <p>
+                <span className="font-semibold">Modo soporte en {current.scopeName}.</span> Todo lo que hagas
+                queda en su bitácora con tu nombre. Termina a las{" "}
+                {/* La hora ya termina en «p. m.»: sin otro punto. */}
+                {SUPPORT_TIME.format(new Date(support.until))}
+              </p>
+              <form action={endSupportAction}>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-amber-400 bg-white px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  Salir del modo soporte
+                </button>
+              </form>
+            </div>
+          )}
           <main
             className={`mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 print:max-w-none print:p-0 ${
               !gated && bottom.length ? "pb-28 md:pb-8" : ""

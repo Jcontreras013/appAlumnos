@@ -131,6 +131,11 @@ export const identity = {
   },
   switchMembership: (token: string, membershipId: string, refreshToken?: string) =>
     call<LoginResponseDto>("/auth/switch", { method: "POST", token, body: { membershipId, refreshToken } }),
+  /** Modo soporte: el equipo de la plataforma entra a un centro como la dirección, con un motivo. */
+  startSupport: (token: string, input: { schoolId: string; reason: string; refreshToken?: string }) =>
+    call<LoginResponseDto>("/support/sessions", { method: "POST", token, body: input }),
+  endSupport: (token: string, refreshToken?: string) =>
+    call<LoginResponseDto>("/support/end", { method: "POST", token, body: { refreshToken } }),
 
   // Jerarquía (Secretaría de Educación)
   listDepartments: (token: string) => call<DepartmentDto[]>("/departments", { token }),

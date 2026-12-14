@@ -1,5 +1,5 @@
 import { MESSAGING_ROLES } from "@escolar/shared";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { Chat } from "@/components/messages/chat";
 import { ConversationList } from "@/components/messages/conversation-list";
@@ -10,7 +10,9 @@ export const metadata = { title: "Mensajes" };
 
 export default async function ConversationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { accessToken } = await requireRole(...MESSAGING_ROLES);
+  const { accessToken, support } = await requireRole(...MESSAGING_ROLES);
+  // En modo soporte no hay mensajes: nadie recibe mensajes personales a nombre de la dirección.
+  if (support) redirect("/panel");
   if (!z.uuid().safeParse(id).success) notFound();
   // Al abrirla quedan leídos los mensajes que llegaron.
   const conversation = await identity.conversation(accessToken, id, { read: true }).catch((err) => {

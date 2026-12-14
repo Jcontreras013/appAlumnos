@@ -17,6 +17,7 @@ import { PushToggle } from "@/components/messages/push-toggle";
 import { MfaSetup } from "@/components/mfa-setup";
 import { NotificationPreferences } from "@/components/notification-preferences";
 import { OidcConnectLink, ProviderLogo } from "@/components/oidc-buttons";
+import { SettingsBack } from "@/components/settings-back";
 import { ThemePicker } from "@/components/theme-toggle";
 import { getSession } from "@/lib/dal";
 import { formatDayIn, TRANSLATED_ROLES } from "@/lib/i18n";
@@ -58,7 +59,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{all.shell.myAccount}</h1>
+        <SettingsBack label={all.settings.back} />
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">{all.shell.myAccount}</h1>
         <p className="mt-1 text-sm text-slate-500">
           {user.name} · {all.shell.roles[user.role] ?? ROLE_LABELS[user.role]} · {current.scopeName}
         </p>
@@ -71,7 +73,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
         )}
       </section>
       {providers.length > 0 && (
-        <section className="card space-y-3 p-5" id="entrar-con">
+        <section className="card scroll-mt-24 space-y-3 p-5" id="entrar-con">
           <div>
             <h2 className="font-semibold text-slate-900">{t.oidcTitle}</h2>
             <p className="mt-1 text-sm text-slate-500">{t.oidcIntro}</p>
@@ -131,7 +133,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
         </section>
       )}
       {TRANSLATED_ROLES.includes(user.role) && (
-        <section className="card space-y-3 p-5" id="idioma">
+        <section className="card scroll-mt-24 space-y-3 p-5" id="idioma">
           <div>
             <h2 className="font-semibold text-slate-900">{t.languageHeading}</h2>
             <p className="mt-1 text-sm text-slate-500">{t.languageIntro}</p>
@@ -139,7 +141,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
           <LanguagePicker label={t.language} />
         </section>
       )}
-      <section className="card space-y-3 p-5">
+      <section className="card scroll-mt-24 space-y-3 p-5" id="apariencia">
         <div>
           <h2 className="font-semibold text-slate-900">{t.appearance}</h2>
           <p className="mt-1 text-sm text-slate-500">{t.appearanceIntro}</p>
@@ -147,7 +149,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
         <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
       </section>
       {prefs && (
-        <section className="card space-y-4 p-5" id="avisos">
+        <section className="card scroll-mt-24 space-y-4 p-5" id="avisos">
           <div>
             <h2 className="font-semibold text-slate-900">{t.notifications}</h2>
             <p className="mt-1 text-sm text-slate-500">{t.notificationsIntro}</p>
@@ -166,7 +168,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
           />
         </section>
       )}
-      <section className="card p-5">
+      <section className="card scroll-mt-24 p-5" id="seguridad">
         <h2 className="mb-3 font-semibold text-slate-900">{t.changePassword}</h2>
         <ChangePasswordForm />
       </section>

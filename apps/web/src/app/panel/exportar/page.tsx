@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SettingsBack } from "@/components/settings-back";
 import { requireRole } from "@/lib/dal";
 
 export const metadata: Metadata = { title: "Exportar datos" };
@@ -27,7 +28,8 @@ export default async function ExportPage() {
   return (
     <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Exportar datos</h1>
+        <SettingsBack />
+        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Exportar datos</h1>
         <p className="mt-1 text-sm text-slate-500">
           Los datos del año vigente de {session.school?.name} en un archivo de Excel. Los datos son de la
           Secretaría de Educación: descárgalos cuando te los pidan o para tu propio archivo.

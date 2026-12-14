@@ -29,6 +29,7 @@ import { hashPassword, verifyPassword } from "../lib/passwords";
 import type { TokenService } from "../lib/tokens";
 import { hashRecoveryCode, newRecoveryCodes, newTotpSecret, otpauthUrl, verifyTotp } from "../lib/totp";
 import { loginWhere, toSchoolDto, toUserDto } from "../lib/users";
+import { auditSupportEnded } from "./support";
 
 /** Intentos fallidos seguidos antes de bloquear la cuenta, y por cuánto tiempo. */
 export const MAX_FAILED_LOGINS = 5;
@@ -338,8 +339,17 @@ export async function authRoutes(app: FastifyInstance, { db, keys, tokens, setti
     if (!user?.active) throw unauthorized();
     const target = (await usableMemberships(db, user.id)).find((o) => o.membership.id === input.membershipId);
     if (!target) throw notFound("No tienes ese acceso o está desactivado");
-    if (input.refreshToken) await tokens.revokeFamilyOf(input.refreshToken);
-    return db.transaction((tx) => openSession(tx, tokens, request, user, target, "auth.switch"));
+    const revoked = input.refreshToken ? await tokens.revokeFamilyOf(input.refreshToken) : null;
+    return db.transaction(async (tx) => {
+      if (revoked?.supportSchoolId) {
+        await auditSupportEnded(tx, request, {
+          userId: user.id,
+          schoolId: revoked.supportSchoolId,
+          how: "switch",
+        });
+      }
+      return openSession(tx, tokens, request, user, target, "auth.switch");
+    });
   });
 
   app.post(
@@ -366,9 +376,23 @@ export async function authRoutes(app: FastifyInstance, { db, keys, tokens, setti
           schoolId: result.schoolId,
           actorUserId: result.userId,
         });
+        if (result.supportSchoolId) {
+          await auditSupportEnded(db, request, {
+            userId: result.userId,
+            schoolId: result.supportSchoolId,
+            how: "idle",
+          });
+        }
         throw unauthorized("La sesión se cerró por inactividad. Vuelve a entrar.");
       }
       if (result.kind === "invalid") throw unauthorized();
+      if (result.supportEnded) {
+        await auditSupportEnded(db, request, {
+          userId: result.user.id,
+          schoolId: result.supportEnded,
+          how: "expired",
+        });
+      }
       return result.pair;
     },
   );
@@ -379,6 +403,13 @@ export async function authRoutes(app: FastifyInstance, { db, keys, tokens, setti
       const revoked = await tokens.revokeFamilyOf(parsed.data.refreshToken);
       if (revoked) {
         await audit(db, request, { action: "auth.logout", actorUserId: revoked.userId });
+        if (revoked.supportSchoolId) {
+          await auditSupportEnded(db, request, {
+            userId: revoked.userId,
+            schoolId: revoked.supportSchoolId,
+            how: "logout",
+          });
+        }
       }
     }
     // Siempre 204: cerrar sesión es idempotente y no revela si el token existía.
@@ -389,8 +420,39 @@ export async function authRoutes(app: FastifyInstance, { db, keys, tokens, setti
     const [user] = await db.select().from(users).where(eq(users.id, request.auth.userId));
     if (!user?.active) throw unauthorized();
     const options = await usableMemberships(db, user.id);
+    const enabled = Boolean(user.totpEnabledAt);
+    const mfa = {
+      enabled,
+      setupRequired:
+        settings.requireMfa !== false && !enabled && requiresMfa(options.map((o) => o.membership.role)),
+      recoveryCodesLeft: user.recoveryCodeHashes.length,
+    };
+    const { role, schoolId, districtId, departmentId, supportUntil } = request.auth;
+
+    // Modo soporte: la persona es de la plataforma y trabaja en el centro como la dirección.
+    if (supportUntil && schoolId) {
+      const platform = options.find((o) => o.membership.role === "superadmin");
+      const [school] = await db.select().from(schools).where(eq(schools.id, schoolId));
+      if (!platform || !school?.active) throw unauthorized("El modo soporte ya no está disponible");
+      const membership = { ...platform.membership, role: "admin" as const, schoolId };
+      return {
+        user: toUserDto(user, membership),
+        school: toSchoolDto(school),
+        current: {
+          ...platform.dto,
+          role: "admin",
+          scopeType: "centro",
+          scopeId: school.id,
+          scopeName: school.name,
+          schoolLogoVersion: school.logoUpdatedAt ? school.logoUpdatedAt.getTime() : null,
+        },
+        memberships: options.map((o) => o.dto),
+        mfa,
+        support: { until: new Date(supportUntil * 1000).toISOString() },
+      };
+    }
+
     // El acceso de esta sesión es el que coincide con el token (rol + ámbito).
-    const { role, schoolId, districtId, departmentId } = request.auth;
     const current = options.find(
       (o) =>
         o.membership.role === role &&
@@ -400,18 +462,13 @@ export async function authRoutes(app: FastifyInstance, { db, keys, tokens, setti
     );
     if (!current) throw unauthorized("Ese acceso ya no está activo");
     const [school] = schoolId ? await db.select().from(schools).where(eq(schools.id, schoolId)) : [];
-    const enabled = Boolean(user.totpEnabledAt);
     return {
       user: toUserDto(user, current.membership),
       school: school ? toSchoolDto(school) : null,
       current: current.dto,
       memberships: options.map((o) => o.dto),
-      mfa: {
-        enabled,
-        setupRequired:
-          settings.requireMfa !== false && !enabled && requiresMfa(options.map((o) => o.membership.role)),
-        recoveryCodesLeft: user.recoveryCodeHashes.length,
-      },
+      mfa,
+      support: null,
     };
   });
 }

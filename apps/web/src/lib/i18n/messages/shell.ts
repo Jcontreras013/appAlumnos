@@ -31,6 +31,7 @@ export const shell = defineMessages(
       myGrades: "Mis notas",
       myPayments: "Mis pagos",
       messages: "Mensajes",
+      settings: "Configuración",
       help: "Ayuda",
     },
     short: { myChildren: "Mis hijos", classes: "Clases", payments: "Pagos", grades: "Notas" },
@@ -39,8 +40,6 @@ export const shell = defineMessages(
     logout: "Cerrar sesión",
     anotherAccount: "Abrir otra cuenta",
     anotherAccountTitle: "Entra con otro usuario en una pestaña nueva; esta sigue abierta con tu cuenta",
-    useLight: "Usar el modo claro",
-    useDark: "Usar el modo oscuro",
     theme: "Tema",
     themes: { sistema: "Como el teléfono o la computadora", claro: "Claro", oscuro: "Oscuro" },
     helpPage: {
@@ -119,6 +118,7 @@ export const shell = defineMessages(
       myGrades: "My grades",
       myPayments: "My payments",
       messages: "Messages",
+      settings: "Settings",
       help: "Help",
     },
     short: { myChildren: "Children", classes: "Classes", payments: "Payments", grades: "Grades" },
@@ -127,8 +127,6 @@ export const shell = defineMessages(
     logout: "Sign out",
     anotherAccount: "Open another account",
     anotherAccountTitle: "Sign in as another user in a new tab; this one stays open with your account",
-    useLight: "Use light mode",
-    useDark: "Use dark mode",
     theme: "Theme",
     themes: { sistema: "Same as my phone or computer", claro: "Light", oscuro: "Dark" },
     helpPage: {
