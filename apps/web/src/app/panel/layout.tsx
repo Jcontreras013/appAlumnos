@@ -39,18 +39,31 @@ import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { idleMinutes } from "@/lib/session-cookies";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
-import { logoutAction, switchMembershipAction } from "./actions";
+import { endSupportAction, logoutAction, switchMembershipAction } from "./actions";
+
+/** Hora en Honduras (el final del modo soporte). */
+const SUPPORT_TIME = new Intl.DateTimeFormat("es-HN", {
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "America/Tegucigalpa",
+});
 
 export default async function PanelLayout({ children }: { children: ReactNode }) {
-  const [{ user, school, current, memberships, mfa, accessToken }, license, jar, account, open, nonce] =
-    await Promise.all([
-      getSession(),
-      currentLicense(),
-      cookies(),
-      currentAccount(),
-      openAccounts(),
-      scriptNonce(),
-    ]);
+  const [
+    { user, school, current, memberships, mfa, support, accessToken },
+    license,
+    jar,
+    account,
+    open,
+    nonce,
+  ] = await Promise.all([
+    getSession(),
+    currentLicense(),
+    cookies(),
+    currentAccount(),
+    openAccounts(),
+    scriptNonce(),
+  ]);
   // Familias y alumnos ven el panel en el idioma que eligieron; el personal, en español.
   const [locale, t] = await Promise.all([getPanelLocale(), getPanelT()]);
   const roleLabel = (role: Role) => t.shell.roles[role] ?? ROLE_LABELS[role];
@@ -66,7 +79,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const gated = unlicensed || user.mustChangePassword || mfa.setupRequired;
 
   const is = (...roles: Role[]) => roles.includes(user.role);
-  const messaging = !gated && is(...MESSAGING_ROLES);
+  // En modo soporte no hay mensajes: nadie recibe mensajes personales a nombre de la dirección.
+  const messaging = !gated && !support && is(...MESSAGING_ROLES);
   // Si el servicio no responde, el menú sale igual (sin contador).
   const unreadMessages = messaging
     ? ((await identity.unreadMessages(accessToken).catch(() => null))?.conversations ?? 0)
@@ -419,6 +433,27 @@ export default async function PanelLayout({ children }: { children: ReactNode })
               )}
             </div>
           </header>
+          {support && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 sm:px-8 print:hidden"
+            >
+              <p>
+                <span className="font-semibold">Modo soporte en {current.scopeName}.</span> Todo lo que hagas
+                queda en su bitácora con tu nombre. Termina a las{" "}
+                {/* La hora ya termina en «p. m.»: sin otro punto. */}
+                {SUPPORT_TIME.format(new Date(support.until))}
+              </p>
+              <form action={endSupportAction}>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-amber-400 bg-white px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  Salir del modo soporte
+                </button>
+              </form>
+            </div>
+          )}
           <main
             className={`mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 print:max-w-none print:p-0 ${
               !gated && bottom.length ? "pb-28 md:pb-8" : ""

@@ -81,6 +81,7 @@ describe("tokens", () => {
       districtId: null,
       departmentId: null,
       role: "superadmin",
+      supportUntil: null,
     });
   });
 

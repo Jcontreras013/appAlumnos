@@ -26,6 +26,11 @@ export interface AccessClaims {
   /** Solo dirección departamental. */
   departmentId: string | null;
   role: Role;
+  /**
+   * Modo soporte: el equipo de la plataforma está trabajando dentro de `schoolId` con los permisos
+   * de la dirección. Momento (segundos desde 1970) en que termina. null en una sesión normal.
+   */
+  supportUntil: number | null;
 }
 
 export type AccessTokenVerifier = (token: string) => Promise<AccessClaims>;
@@ -64,6 +69,7 @@ export async function createAccessTokenVerifier(source: VerifierKeySource): Prom
         districtId: optionalId(payload.district_id),
         departmentId: optionalId(payload.department_id),
         role: payload.role,
+        supportUntil: typeof payload.support_until === "number" ? payload.support_until : null,
       };
     } catch {
       throw unauthorized();
@@ -101,6 +107,18 @@ export function requireRole(...roles: Role[]): preHandlerAsyncHookHandler {
     if (!roles.includes(request.auth.role)) {
       throw forbidden();
     }
+  };
+}
+
+/**
+ * preHandler que cierra una ruta al modo soporte (por ejemplo, los mensajes personales: el equipo de
+ * la plataforma no escribe a las familias ni al personal a nombre de la dirección).
+ */
+export function forbidSupport(
+  message = "Esto no está disponible en modo soporte",
+): preHandlerAsyncHookHandler {
+  return async (request) => {
+    if (request.auth.supportUntil) throw forbidden(message);
   };
 }
 

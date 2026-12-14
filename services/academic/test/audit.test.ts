@@ -32,6 +32,24 @@ describe("bitácora del centro", () => {
     expect(next.some((e) => e.action === "grade.updated")).toBe(false);
   });
 
+  it("lo que hace el equipo de la plataforma en modo soporte queda marcado con su nombre", async () => {
+    const support = await ctx.supportUser(schoolId, "Ana Soporte");
+    const s = await ctx.seedStructure(director);
+    const res = await ctx.call(support, "PUT", `/subjects/${s.subject.id}`, { name: "Ciencias" });
+    expect(res.status).toBe(200);
+    const [last] = (await ctx.call<AuditEventDto[]>(director, "GET", "/audit?limite=1")).body;
+    expect(last).toMatchObject({
+      action: "subject.updated",
+      actorUserId: support.id,
+      data: { name: "Ciencias", support: true, supportBy: "Ana Soporte" },
+    });
+
+    // Lo de la dirección del centro no lleva esa marca.
+    await ctx.call(director, "PUT", `/subjects/${s.subject.id}`, { name: "Ciencias Naturales" });
+    const [own] = (await ctx.call<AuditEventDto[]>(director, "GET", "/audit?limite=1")).body;
+    expect(own?.data?.support).toBeUndefined();
+  });
+
   it("solo la dirección, y solo lo de su centro", async () => {
     expect((await ctx.call(await ctx.user("coordinador", schoolId), "GET", "/audit")).status).toBe(403);
     expect((await ctx.call(director, "GET", "/audit?antes=ayer")).status).toBe(400);

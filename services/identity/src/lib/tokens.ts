@@ -6,24 +6,44 @@ import { and, eq, isNull } from "drizzle-orm";
 import { SignJWT } from "jose";
 import type { TokenSettings } from "../config";
 import type { Db, DbOrTx } from "../db/client";
-import { type Membership, memberships, refreshTokens, type User, users } from "../db/schema";
+import { type Membership, memberships, refreshTokens, schools, type User, users } from "../db/schema";
 import { resolveMemberships } from "./access";
 import type { SigningKeys } from "./keys";
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+/**
+ * Modo soporte: el equipo de la plataforma (superadmin) trabaja dentro de un centro con los permisos
+ * de la dirección, solo hasta `until`. No crea un acceso en el centro: vive únicamente en la sesión.
+ */
+export interface SupportScope {
+  schoolId: string;
+  until: Date;
+}
+
 /** Una sesión siempre trabaja con una persona y uno de sus accesos (rol + centro/distrito/departamento). */
 export interface SessionSubject {
   user: Pick<User, "id" | "name">;
   membership: Pick<Membership, "id" | "role" | "schoolId" | "districtId" | "departmentId">;
+  support?: SupportScope | null;
 }
 
 export type RotateResult =
-  | { kind: "ok"; pair: TokenPairDto; user: User }
+  /** `supportEnded`: el modo soporte en ese centro terminó y la sesión siguió como plataforma. */
+  | { kind: "ok"; pair: TokenPairDto; user: User; supportEnded: string | null }
   | { kind: "invalid" }
   /** El personal estuvo inactivo más de lo permitido: la sesión se cerró. */
-  | { kind: "idle"; userId: string; schoolId: string | null }
+  | { kind: "idle"; userId: string; schoolId: string | null; supportSchoolId: string | null }
   | { kind: "reuse_detected"; userId: string; schoolId: string | null; familyId: string };
+
+/** El modo soporte de una sesión, solo si sigue vigente. */
+export const activeSupport = (row: {
+  supportSchoolId: string | null;
+  supportUntil: Date | null;
+}): SupportScope | null =>
+  row.supportSchoolId && row.supportUntil && row.supportUntil.getTime() > Date.now()
+    ? { schoolId: row.supportSchoolId, until: row.supportUntil }
+    : null;
 
 export class TokenService {
   constructor(
@@ -32,22 +52,41 @@ export class TokenService {
     private readonly settings: TokenSettings,
   ) {}
 
-  async signAccessToken({ user, membership }: SessionSubject): Promise<string> {
+  /** Segundos de vida del access token: en modo soporte nunca pasa del final del soporte. */
+  private accessTtl(support: SupportScope | null | undefined): number {
+    const ttl = this.settings.accessTokenTtlSeconds;
+    if (!support) return ttl;
+    return Math.max(1, Math.min(ttl, Math.floor((support.until.getTime() - Date.now()) / 1000)));
+  }
+
+  async signAccessToken({ user, membership, support }: SessionSubject): Promise<string> {
     const now = Math.floor(Date.now() / 1000);
-    return new SignJWT({
-      name: user.name,
-      role: membership.role,
-      school_id: membership.schoolId,
-      district_id: membership.districtId,
-      department_id: membership.departmentId,
-      mid: membership.id,
-    })
+    // En modo soporte el token dice «dirección de este centro», y lleva cuándo termina.
+    const claims = support
+      ? {
+          name: user.name,
+          role: "admin",
+          school_id: support.schoolId,
+          district_id: null,
+          department_id: null,
+          mid: membership.id,
+          support_until: Math.floor(support.until.getTime() / 1000),
+        }
+      : {
+          name: user.name,
+          role: membership.role,
+          school_id: membership.schoolId,
+          district_id: membership.districtId,
+          department_id: membership.departmentId,
+          mid: membership.id,
+        };
+    return new SignJWT(claims)
       .setProtectedHeader({ alg: JWT_ALGORITHM, kid: this.keys.keyId })
       .setSubject(user.id)
       .setIssuer(ACCESS_TOKEN_ISSUER)
       .setAudience(ACCESS_TOKEN_AUDIENCE)
       .setIssuedAt(now)
-      .setExpirationTime(now + this.settings.accessTokenTtlSeconds)
+      .setExpirationTime(now + this.accessTtl(support))
       .setJti(randomUUID())
       .sign(this.keys.privateKey);
   }
@@ -67,6 +106,8 @@ export class TokenService {
         familyId,
         tokenHash: hashToken(refreshToken),
         expiresAt: new Date(Date.now() + this.settings.refreshTokenTtlSeconds * 1000),
+        supportSchoolId: subject.support?.schoolId ?? null,
+        supportUntil: subject.support?.until ?? null,
       })
       .returning({ id: refreshTokens.id });
     if (!row) throw new Error("No se pudo crear el refresh token");
@@ -74,7 +115,7 @@ export class TokenService {
     return {
       accessToken: await this.signAccessToken(subject),
       refreshToken,
-      expiresIn: this.settings.accessTokenTtlSeconds,
+      expiresIn: this.accessTtl(subject.support),
       refreshExpiresIn: this.settings.refreshTokenTtlSeconds,
       refreshTokenId: row.id,
     };
@@ -144,32 +185,65 @@ export class TokenService {
           .update(refreshTokens)
           .set({ revokedAt: new Date() })
           .where(and(eq(refreshTokens.familyId, row.familyId), isNull(refreshTokens.revokedAt)));
-        return { kind: "idle", userId: user.id, schoolId: membership.schoolId };
+        return {
+          kind: "idle",
+          userId: user.id,
+          schoolId: membership.schoolId,
+          supportSchoolId: activeSupport(row)?.schoolId ?? null,
+        };
       }
 
-      const { refreshTokenId, ...pair } = await this.issuePair(tx, { user, membership }, row.familyId);
+      // El modo soporte sigue solo mientras no venza, la persona siga siendo de la plataforma y el
+      // centro siga activo. Si no, la sesión continúa como plataforma, sin el centro.
+      let support = activeSupport(row);
+      if (support) {
+        const [school] = await tx
+          .select({ active: schools.active })
+          .from(schools)
+          .where(eq(schools.id, support.schoolId));
+        if (membership.role !== "superadmin" || !school?.active) support = null;
+      }
+      const supportEnded = row.supportSchoolId && !support ? row.supportSchoolId : null;
+
+      const { refreshTokenId, ...pair } = await this.issuePair(
+        tx,
+        { user, membership, support },
+        row.familyId,
+      );
       if (!row.revokedAt) {
         await tx
           .update(refreshTokens)
           .set({ revokedAt: new Date(), replacedById: refreshTokenId })
           .where(eq(refreshTokens.id, row.id));
       }
-      return { kind: "ok", pair, user };
+      // Dentro de la ventana de gracia el token anterior ya fue rotado: el fin del soporte ya se anotó.
+      return { kind: "ok", pair, user, supportEnded: row.revokedAt ? null : supportEnded };
     });
   }
 
-  /** Cierra la sesión: revoca todos los tokens de la familia del token indicado. */
-  async revokeFamilyOf(token: string): Promise<{ userId: string } | null> {
+  /**
+   * Cierra la sesión: revoca todos los tokens de la familia del token indicado. Devuelve el centro
+   * del modo soporte si la sesión estaba en él (para anotar en su bitácora que terminó).
+   */
+  async revokeFamilyOf(token: string): Promise<{ userId: string; supportSchoolId: string | null } | null> {
     const [row] = await this.db
-      .select({ familyId: refreshTokens.familyId, userId: refreshTokens.userId })
+      .select({
+        familyId: refreshTokens.familyId,
+        userId: refreshTokens.userId,
+        supportSchoolId: refreshTokens.supportSchoolId,
+        supportUntil: refreshTokens.supportUntil,
+      })
       .from(refreshTokens)
       .where(eq(refreshTokens.tokenHash, hashToken(token)));
     if (!row) return null;
-    await this.db
+    const closed = await this.db
       .update(refreshTokens)
       .set({ revokedAt: new Date() })
-      .where(and(eq(refreshTokens.familyId, row.familyId), isNull(refreshTokens.revokedAt)));
-    return { userId: row.userId };
+      .where(and(eq(refreshTokens.familyId, row.familyId), isNull(refreshTokens.revokedAt)))
+      .returning({ id: refreshTokens.id });
+    // Solo si esta llamada cerró una sesión viva: cerrar dos veces no anota dos veces.
+    const support = closed.length > 0 ? activeSupport(row) : null;
+    return { userId: row.userId, supportSchoolId: support?.schoolId ?? null };
   }
 
   /** Revoca las sesiones abiertas con un acceso concreto (al quitarle el acceso a un centro). */

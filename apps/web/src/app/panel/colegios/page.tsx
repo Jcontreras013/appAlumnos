@@ -1,15 +1,21 @@
 import { formatDate, formatRtn } from "@escolar/shared";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
-import { requireRole } from "@/lib/dal";
+import { HardRedirect } from "@/components/hard-redirect";
+import { getSession, requireRole } from "@/lib/dal";
 import { identity } from "@/lib/identity";
 import { setSchoolActiveAction } from "./actions";
 import { CreateSchoolForm } from "./create-school-form";
+import { SupportForm } from "./support-form";
 
 export const metadata: Metadata = { title: "Colegios" };
 
-export default async function SchoolsPage() {
-  const session = await requireRole("superadmin");
+export default async function SchoolsPage({ searchParams }: { searchParams: Promise<{ soporte?: string }> }) {
+  // Recién entrado en modo soporte (o con la pestaña ya en él): el panel del centro se abre con una
+  // carga completa, desde arriba y con el aviso amarillo a la vista.
+  if ((await getSession()).support) return <HardRedirect to="/panel" />;
+  const [session, { soporte }] = await Promise.all([requireRole("superadmin"), searchParams]);
   const [schools, departments] = await Promise.all([
     identity.listSchools(session.accessToken),
     identity.listDepartments(session.accessToken),
@@ -17,6 +23,8 @@ export default async function SchoolsPage() {
   const districts = departments.flatMap((d) =>
     d.districts.map((x) => ({ value: x.id, label: `${x.name} (${d.name})` })),
   );
+  // Solo se entra en modo soporte a centros activos.
+  const activeSchools = schools.filter((s) => s.active).map((s) => ({ value: s.id, label: s.name }));
 
   return (
     <div className="space-y-6">
@@ -66,16 +74,26 @@ export default async function SchoolsPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <form action={setSchoolActiveAction}>
-                          <input type="hidden" name="id" value={s.id} />
-                          <input type="hidden" name="active" value={String(!s.active)} />
-                          <button
-                            type="submit"
-                            className="text-xs font-semibold text-slate-600 hover:text-slate-900"
-                          >
-                            {s.active ? "Desactivar" : "Reactivar"}
-                          </button>
-                        </form>
+                        <div className="flex items-center justify-end gap-4">
+                          {s.active && (
+                            <Link
+                              href={`/panel/colegios?soporte=${s.id}#modo-soporte`}
+                              className="whitespace-nowrap text-xs font-semibold text-brand-700 hover:text-brand-800"
+                            >
+                              Soporte
+                            </Link>
+                          )}
+                          <form action={setSchoolActiveAction}>
+                            <input type="hidden" name="id" value={s.id} />
+                            <input type="hidden" name="active" value={String(!s.active)} />
+                            <button
+                              type="submit"
+                              className="text-xs font-semibold text-slate-600 hover:text-slate-900"
+                            >
+                              {s.active ? "Desactivar" : "Reactivar"}
+                            </button>
+                          </form>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -85,10 +103,25 @@ export default async function SchoolsPage() {
           )}
         </section>
 
-        <section className="card h-fit p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">Nuevo colegio</h2>
-          <CreateSchoolForm districts={districts} />
-        </section>
+        <div className="space-y-6">
+          {activeSchools.length > 0 && (
+            <section id="modo-soporte" className="card h-fit scroll-mt-24 p-5">
+              <h2 className="font-semibold text-slate-900">Entrar como soporte</h2>
+              <p className="mb-4 mt-1 text-sm text-slate-500">
+                Para ayudar a un centro a arrancar: estructura, carga de alumnos y personal, pagos y
+                facturación.
+              </p>
+              <SupportForm
+                schools={activeSchools}
+                selected={activeSchools.some((s) => s.value === soporte) ? soporte : undefined}
+              />
+            </section>
+          )}
+          <section className="card h-fit p-5">
+            <h2 className="mb-4 font-semibold text-slate-900">Nuevo colegio</h2>
+            <CreateSchoolForm districts={districts} />
+          </section>
+        </div>
       </div>
     </div>
   );

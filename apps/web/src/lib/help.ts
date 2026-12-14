@@ -462,6 +462,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "En la ficha del alumno, «Constancia de matrícula» abre la constancia lista para imprimir, firmar y sellar.",
           "Para el alumno que se gradúa, «Finiquito de graduación» (en la ficha) imprime el paz y salvo: que canceló todo y queda apto para graduarse. Solo sale si no tiene cargos pendientes en ningún año; si los tiene, muestra cuánto debe.",
           "«Bitácora» muestra quién hizo qué y cuándo en el centro. Nadie la puede modificar.",
+          "Si el equipo de CONECTA les ayuda a configurar el centro, lo que hace aparece como «Soporte CONECTA» con el nombre de la persona, desde que entra (con el motivo) hasta que sale.",
         ],
       },
       {
@@ -900,6 +901,16 @@ export const HELP_GUIDES: HelpGuide[] = [
     intro: "Lo que atiende Jc-System para todos los centros, desde «Departamentos».",
     roles: ["superadmin"],
     sections: [
+      {
+        title: "Entrar a un centro en modo soporte",
+        steps: [
+          "Para ayudar a un centro a arrancar (estructura, carga de alumnos y personal, pagos y facturación): en «Centros educativos», toca «Soporte» en la fila del centro, o elígelo en «Entrar como soporte».",
+          "Escribe el motivo y toca «Entrar como soporte». Trabajas con los permisos de la dirección durante 2 horas; arriba ves un aviso amarillo con el centro y la hora en que termina.",
+          "Todo lo que haces queda en la bitácora del centro como «Soporte CONECTA» con tu nombre, junto con el motivo. No apareces en su personal, no recibes sus avisos y los mensajes no están disponibles.",
+          "Cuando termines, toca «Salir del modo soporte» y vuelves a la lista de centros. Si se acaba el tiempo, sales solo; para seguir, vuelve a entrar.",
+        ],
+        tip: "Necesitas la verificación en dos pasos activada. Solo se entra a centros activos.",
+      },
       {
         title: "Restablecer la verificación en dos pasos",
         steps: [

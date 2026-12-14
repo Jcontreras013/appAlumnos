@@ -143,6 +143,11 @@ export interface MeResponseDto {
   memberships: MembershipDto[];
   /** Verificación en dos pasos: si la tiene y si su cargo la exige y todavía no la activó. */
   mfa: { enabled: boolean; setupRequired: boolean; recoveryCodesLeft: number };
+  /**
+   * Modo soporte: el equipo de la plataforma trabaja en este centro con los permisos de la dirección
+   * hasta `until` (ISO). null en una sesión normal.
+   */
+  support: { until: string } | null;
 }
 
 export interface DistrictDto {

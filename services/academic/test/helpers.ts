@@ -249,6 +249,26 @@ export async function setupAcademic(
     return { id, schoolId, role, name, token };
   }
 
+  /**
+   * El equipo de la plataforma en modo soporte: el token dice «dirección de este centro» y lleva
+   * hasta cuándo dura. La persona no es del personal del centro (no está en el directorio).
+   */
+  async function supportUser(schoolId: string, name = "Soporte de prueba"): Promise<TestUser> {
+    const id = randomUUID();
+    const token = await sign(
+      {
+        role: "admin",
+        name,
+        school_id: schoolId,
+        district_id: null,
+        department_id: null,
+        support_until: Math.floor(Date.now() / 1000) + 3600,
+      },
+      id,
+    );
+    return { id, schoolId, role: "admin", name, token };
+  }
+
   const call = async <T = unknown>(
     who: TestUser,
     method: "GET" | "POST" | "PUT" | "DELETE",
@@ -301,6 +321,7 @@ export async function setupAcademic(
     db,
     user,
     regionalUser,
+    supportUser,
     call,
     familyAccounts,
     studentAccounts,

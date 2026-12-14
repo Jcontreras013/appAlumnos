@@ -25,6 +25,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "auth.refresh_reuse_detected": "Sesión cerrada por un uso sospechoso",
   "auth.mfa_enabled": "Activó la verificación en dos pasos",
   "auth.mfa_recovery_used": "Entró con un código de recuperación",
+  "support.started": "Soporte de CONECTA entró al centro",
+  "support.ended": "Soporte de CONECTA salió del centro",
   "account.updated": "Corrigió los datos de una cuenta",
   "account.password_reset": "Dio una contraseña temporal",
   "account.mfa_reset": "Restableció la verificación en dos pasos",

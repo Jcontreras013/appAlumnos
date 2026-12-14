@@ -21,6 +21,7 @@ import { oidcRoutes } from "./routes/oidc";
 import { onboardingRoutes } from "./routes/onboarding";
 import { regionRoutes, transferTargetRoutes } from "./routes/regions";
 import { schoolRoutes } from "./routes/schools";
+import { supportRoutes } from "./routes/support";
 import { userRoutes } from "./routes/users";
 
 export interface BuildAppOptions {
@@ -90,6 +91,7 @@ export async function buildApp({
     await activityRoutes(scope, deps);
     await auditLogRoutes(scope, deps);
     await messageRoutes(scope, deps);
+    await supportRoutes(scope, deps);
   });
 
   return app;

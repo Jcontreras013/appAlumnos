@@ -1,4 +1,5 @@
 import { MESSAGING_ROLES } from "@escolar/shared";
+import { redirect } from "next/navigation";
 import { ConversationList } from "@/components/messages/conversation-list";
 import { NewConversation } from "@/components/messages/new-conversation";
 import { PushToggle } from "@/components/messages/push-toggle";
@@ -8,7 +9,9 @@ import { identity } from "@/lib/identity";
 export const metadata = { title: "Mensajes" };
 
 export default async function MessagesPage() {
-  const { accessToken } = await requireRole(...MESSAGING_ROLES);
+  const { accessToken, support } = await requireRole(...MESSAGING_ROLES);
+  // En modo soporte no hay mensajes: nadie recibe mensajes personales a nombre de la dirección.
+  if (support) redirect("/panel");
   const [conversations, contacts, push] = await Promise.all([
     identity.conversations(accessToken),
     identity.messageContacts(accessToken),

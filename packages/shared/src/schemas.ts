@@ -180,6 +180,26 @@ export const switchMembershipInputSchema = z.object({
   refreshToken: z.string().min(20).max(200).optional(),
 });
 
+/** Cuánto dura el modo soporte en un centro. Para seguir después, se vuelve a entrar. */
+export const SUPPORT_SESSION_MINUTES = 120;
+
+/** El equipo de la plataforma entra a un centro en modo soporte: siempre con el motivo. */
+export const startSupportInputSchema = z.object({
+  schoolId: z.uuid({ error: "Elige el centro" }),
+  reason: z
+    .string()
+    .trim()
+    .min(5, "Escribe el motivo (al menos 5 caracteres)")
+    .max(300, "El motivo puede tener hasta 300 caracteres"),
+  /** La sesión de plataforma que se deja (se cierra al entrar en modo soporte). */
+  refreshToken: z.string().min(20).max(200).optional(),
+});
+export type StartSupportInput = z.infer<typeof startSupportInputSchema>;
+
+export const endSupportInputSchema = z.object({
+  refreshToken: z.string().min(20).max(200).optional(),
+});
+
 /** Cuenta del portal para un padre, madre o encargado: se identifica con correo o identidad. */
 export const familyAccountInputSchema = z
   .object({

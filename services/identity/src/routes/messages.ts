@@ -5,6 +5,7 @@ import {
   badRequest,
   conflict,
   forbidden,
+  forbidSupport,
   notFound,
   parseOrThrow,
   requireInternalKey,
@@ -86,7 +87,14 @@ export async function messageRoutes(
 ) {
   const notifier = { web: push, native: nativePush };
   const canNotify = push !== null || nativePush !== null;
-  const guard = { preHandler: [app.authenticate, requireRole(...MESSAGING_ROLES)] };
+  // En modo soporte no hay mensajes: nadie debe recibir mensajes personales a nombre de la dirección.
+  const guard = {
+    preHandler: [
+      app.authenticate,
+      requireRole(...MESSAGING_ROLES),
+      forbidSupport("Los mensajes no están disponibles en modo soporte"),
+    ],
+  };
   // Los avisos en el teléfono también son para la coordinación y las familias (consultas, avisos).
   const pushGuard = { preHandler: [app.authenticate, requireRole(...PUSH_ROLES)] };
   const other = alias(conversationMembers, "other");

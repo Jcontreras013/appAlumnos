@@ -24,8 +24,17 @@ const DETAIL_KEYS: Record<string, string> = {
   schools: "centros",
 };
 
+/** Texto guardado en el evento, si lo hay. */
+const dataText = (e: AuditEventDto, key: string) => {
+  const v = e.data?.[key];
+  return typeof v === "string" && v ? v : null;
+};
+
 function detail(e: AuditEventDto): string {
   if (!e.data) return "";
+  // Modo soporte: el motivo con que entró la plataforma y cómo terminó.
+  if (e.action === "support.started") return dataText(e, "reason") ? `Motivo: ${dataText(e, "reason")}` : "";
+  if (e.action === "support.ended") return dataText(e, "how") ?? "";
   return Object.entries(DETAIL_KEYS)
     .filter(([key]) => {
       const v = e.data?.[key];
@@ -61,7 +70,13 @@ export default async function AuditPage({ searchParams }: PageProps<"/panel/bita
         ? names.get(e.entityId)
         : undefined;
     const extra = [target, detail(e)].filter(Boolean).join(" · ");
-    const actor = e.actorUserId ? (names.get(e.actorUserId) ?? "Otra cuenta") : "Sistema";
+    // Lo que hizo el equipo de CONECTA en modo soporte se distingue del personal del centro.
+    const actor =
+      e.data?.support === true
+        ? `Soporte CONECTA (${dataText(e, "supportBy") ?? "plataforma"})`
+        : e.actorUserId
+          ? (names.get(e.actorUserId) ?? "Otra cuenta")
+          : "Sistema";
     return { e, actor, extra, text: `${actor} ${auditLabel(e.action)} ${extra}` };
   });
 

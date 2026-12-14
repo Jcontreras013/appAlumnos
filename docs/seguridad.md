@@ -39,6 +39,12 @@ esta revisión y qué queda pendiente o se acepta conscientemente.
   defecto; solo las demos la dejan opcional).
 - Cada descarga de datos a Excel (centro o departamento) queda en la bitácora con quién la hizo.
 - Último inicio de sesión de cada cuenta (para medir qué cuentas se usan en el piloto).
+- Modo soporte: el equipo de la plataforma entra a un centro con los permisos de la dirección solo
+  con un motivo escrito, con la verificación en dos pasos activada y por 2 horas como máximo (el
+  token de acceso nunca pasa de ese límite y la renovación lo termina). No se crea un acceso en el
+  centro: no aparece en su personal ni recibe sus avisos, y los mensajes quedan cerrados. Todo lo que
+  hace queda en la bitácora del centro marcado como «Soporte CONECTA» con su nombre, desde que entra
+  hasta que sale (por su cuenta, por tiempo, por inactividad o al cerrar sesión).
 
 ## Pendiente o aceptado
 

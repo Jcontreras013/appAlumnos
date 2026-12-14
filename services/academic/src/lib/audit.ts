@@ -2,6 +2,19 @@ import type { FastifyRequest } from "fastify";
 import type { DbOrTx } from "../db/client";
 import { auditEvents } from "../db/schema";
 
+/**
+ * Lo que hace el equipo de la plataforma en modo soporte queda marcado como tal en la bitácora del
+ * centro, con su nombre: así la dirección distingue sus cambios de los de su propio personal.
+ */
+export function withSupportMark(
+  request: FastifyRequest | null,
+  data: Record<string, unknown> | null | undefined,
+): Record<string, unknown> | null {
+  const auth = request?.auth;
+  if (!auth?.supportUntil) return data ?? null;
+  return { ...data, support: true, supportBy: auth.name };
+}
+
 /** Se llama dentro de la misma transacción que el cambio: o quedan los dos, o ninguno. */
 export async function audit(
   db: DbOrTx,
@@ -14,7 +27,7 @@ export async function audit(
     action: event.action,
     entityType: event.entityType ?? null,
     entityId: event.entityId ?? null,
-    data: event.data ?? null,
+    data: withSupportMark(request, event.data),
     requestId: request.id,
   });
 }

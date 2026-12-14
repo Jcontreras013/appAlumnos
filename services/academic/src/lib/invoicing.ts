@@ -14,6 +14,7 @@ import {
   type TaxKind,
 } from "@escolar/shared";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
+import type { FastifyRequest } from "fastify";
 import type { DbOrTx } from "../db/client";
 import {
   auditEvents,
@@ -28,6 +29,7 @@ import {
   studentCharges,
   students,
 } from "../db/schema";
+import { withSupportMark } from "./audit";
 
 /** No se puede emitir la factura (sin rango vigente, facturación apagada…): el motivo va a la persona. */
 export class InvoiceUnavailable extends Error {
@@ -244,7 +246,15 @@ export async function issueInvoice(
  */
 export async function autoInvoice(
   tx: DbOrTx,
-  input: { schoolId: string; payment: Payment; today: string; byUserId: string | null; byName: string },
+  input: {
+    schoolId: string;
+    payment: Payment;
+    today: string;
+    byUserId: string | null;
+    byName: string;
+    /** La petición de la persona que registró el pago (null si lo confirmó la pasarela). */
+    request?: FastifyRequest | null;
+  },
 ): Promise<Invoice | null> {
   const settings = await fiscalOf(tx, input.schoolId);
   if (!settings?.enabled || !settings.autoIssue || isTestPayment(input.payment)) return null;
@@ -258,7 +268,7 @@ export async function autoInvoice(
       action: "invoice.not_issued",
       entityType: "payment",
       entityId: input.payment.id,
-      data: { reason: error.message },
+      data: withSupportMark(input.request ?? null, { reason: error.message }),
     });
     return null;
   }
