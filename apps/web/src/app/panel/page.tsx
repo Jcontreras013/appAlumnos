@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { FamilyActions } from "@/components/family-actions";
 import { Icon, type IconName } from "@/components/icons";
+import { SchoolLogo } from "@/components/school-logo";
 import { SetupChecklist, setupSteps } from "@/components/setup-checklist";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
@@ -39,7 +40,7 @@ const todayLabel = () => {
  * el maestro, sus clases de hoy, la planificación de la semana y lo que tiene por calificar.
  */
 export default async function PanelHome() {
-  const { user, accessToken, mfa, school } = await getSession();
+  const { user, accessToken, mfa, school, current } = await getSession();
   // Las direcciones departamental y distrital empiezan en su tablero de centros.
   // Mientras falte activar la verificación en dos pasos, el panel (el layout) la pide aquí.
   if (isRegionalRole(user.role) && !mfa.setupRequired) redirect("/panel/region");
@@ -50,30 +51,43 @@ export default async function PanelHome() {
   // Enfermería y psicología, a su trabajo del día.
   if (user.role === "enfermeria" && !user.mustChangePassword) redirect("/panel/enfermeria");
   if (user.role === "psicologia" && !user.mustChangePassword) redirect("/panel/psicologia");
-  const firstName = user.name.split(" ")[0];
-  const greeting = (
-    <div>
-      <p className="text-sm font-medium text-brand-700">{todayLabel()}</p>
-      <h1 className="mt-0.5 text-2xl font-semibold text-slate-900">Hola, {firstName}</h1>
-      <p className="mt-1 text-sm text-slate-500">{ROLE_LABELS[user.role]}</p>
-    </div>
+  const banner = (summary: SummaryChip[]) => (
+    <Banner
+      firstName={user.name.split(" ")[0] ?? ""}
+      role={ROLE_LABELS[user.role]}
+      place={school?.name ?? current.scopeName}
+      school={school}
+      summary={summary}
+      actions={quickActions(user.role)}
+    />
   );
 
   if (user.role === "superadmin") {
     const schools = await identity.listSchools(accessToken);
     const active = schools.filter((s) => s.active).length;
     return (
-      <div className="space-y-6">
-        {greeting}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Tile icon="building" title="Colegios activos" value={String(active)} href="/panel/colegios" />
-          <Tile
-            icon="building"
-            title="Colegios desactivados"
-            value={String(schools.length - active)}
-            href="/panel/colegios"
-          />
-        </div>
+      <div className="space-y-8">
+        {banner([{ text: `${active} ${active === 1 ? "centro activo" : "centros activos"}`, tone: "ok" }])}
+        <TileGrid
+          tiles={[
+            {
+              icon: "building",
+              title: "Centros activos",
+              value: String(active),
+              tone: "ok",
+              href: "/panel/colegios",
+              action: "Ver los centros",
+            },
+            {
+              icon: "building",
+              title: "Centros desactivados",
+              value: String(schools.length - active),
+              tone: "none",
+              href: "/panel/colegios",
+              action: "Ver los centros",
+            },
+          ]}
+        />
       </div>
     );
   }
@@ -94,140 +108,292 @@ export default async function PanelHome() {
     showSetup ? setupSteps(accessToken, school) : null,
   ]);
   const setupPending = setup?.some((s) => !s.done && !s.optional) ?? false;
+  const tiles =
+    office && follow
+      ? officeTiles({
+          follow,
+          board,
+          requests: requests?.count ?? 0,
+          overdue: balances ? balances.reduce((sum, b) => sum + b.overdueCents, 0) : null,
+          overdueStudents: balances ? balances.filter((b) => b.overdueCents > 0).length : 0,
+          canPay: user.role !== "coordinador",
+        })
+      : [];
+  // El resumen del banner: lo que pide atención (lo más urgente primero) o, si no hay nada, «al día».
+  const summary: SummaryChip[] = tiles
+    .filter((t) => t.chip && (t.tone === "bad" || t.tone === "warn"))
+    .map((t) => ({ text: t.chip ?? "", tone: t.tone }));
+  if (today && !office) {
+    if (today.classes.length)
+      summary.push({
+        text: `${today.classes.length} ${today.classes.length === 1 ? "clase hoy" : "clases hoy"}`,
+        tone: "ok",
+      });
+    if (today.toGrade.length) summary.push({ text: `${today.toGrade.length} por calificar`, tone: "warn" });
+  }
+  if (office && follow && summary.length === 0) summary.push({ text: "Todo al día", tone: "ok" });
 
   return (
     <div className="space-y-8">
-      {greeting}
+      {banner(summary.slice(0, 4))}
       {setup && setupPending && <SetupChecklist steps={setup} />}
-      {office && follow && (
-        <OfficeToday
-          follow={follow}
-          board={board}
-          requests={requests?.count ?? 0}
-          overdue={balances ? balances.reduce((sum, b) => sum + b.overdueCents, 0) : null}
-          overdueStudents={balances ? balances.filter((b) => b.overdueCents > 0).length : 0}
-          canPay={user.role !== "coordinador"}
-        />
-      )}
+      {office && follow && <OfficeToday follow={follow} tiles={tiles} />}
       {today && (today.classes.length > 0 || user.role === "docente") && <TeacherToday today={today} />}
       {myPlans && <WeekPlans board={myPlans} />}
       {today && today.toGrade.length > 0 && <ToGrade today={today} />}
-      <QuickActions role={user.role} />
     </div>
+  );
+}
+
+// ───────────────────────────── Banner del centro ─────────────────────────────
+
+type Tone = "ok" | "warn" | "bad" | "none";
+interface SummaryChip {
+  text: string;
+  tone: Tone;
+}
+
+/** «Buenos días», «Buenas tardes» o «Buenas noches», según la hora en Honduras. */
+function greetingNow() {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      hourCycle: "h23",
+      timeZone: "America/Tegucigalpa",
+    }).format(new Date()),
+  );
+  if (hour < 12) return "Buenos días";
+  if (hour < 18) return "Buenas tardes";
+  return "Buenas noches";
+}
+
+// En el banner el blanco es fijo (#fff): en modo oscuro «white» pasa a ser la superficie oscura.
+const DOTS: Record<Tone, string> = {
+  ok: "bg-emerald-400",
+  warn: "bg-amber-400",
+  bad: "bg-red-400",
+  none: "bg-[#fff]",
+};
+
+/**
+ * Arriba de Inicio: el color y el logo del centro, el saludo según la hora, lo que pide atención hoy
+ * en una línea y los accesos directos de cada cargo.
+ */
+function Banner({
+  firstName,
+  role,
+  place,
+  school,
+  summary,
+  actions,
+}: {
+  firstName: string;
+  role: string;
+  place: string;
+  school: Parameters<typeof SchoolLogo>[0]["school"] | null;
+  summary: SummaryChip[];
+  actions: QuickAction[];
+}) {
+  return (
+    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-500 to-brand-600 p-5 text-[#fff] shadow-sm sm:p-7 print:hidden">
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#fff]/10"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-28 right-32 size-56 rounded-full bg-[#fff]/[0.07]"
+      />
+      <div className="relative flex items-center gap-4">
+        {school && (
+          <span className="shrink-0 rounded-2xl bg-[#fff] p-1.5 shadow-sm">
+            <SchoolLogo school={school} className="size-12 sm:size-14" />
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-[#fff]/80">{todayLabel()}</p>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            {greetingNow()}, {firstName}
+          </h1>
+          <p className="truncate text-sm text-[#fff]/85">
+            {role} · {place}
+          </p>
+        </div>
+      </div>
+      {summary.length > 0 && (
+        <ul className="relative mt-5 flex flex-wrap gap-2" aria-label="Hoy">
+          {summary.map((chip) => (
+            <li
+              key={chip.text}
+              className="inline-flex items-center gap-2 rounded-full bg-[#fff]/15 px-3 py-1 text-xs font-medium ring-1 ring-[#fff]/20 sm:text-sm"
+            >
+              <span aria-hidden="true" className={`size-2 rounded-full ${DOTS[chip.tone]}`} />
+              {chip.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {actions.length > 0 && (
+        // En el celular los botones van en una sola fila que se desliza de lado, para que el saludo no ocupe toda la pantalla.
+        <div className="relative -mx-5 mt-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+          {actions.map((a, i) => (
+            <Link
+              key={a.href}
+              href={a.href}
+              className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
+                i === 0
+                  ? "bg-[#fff] text-brand-600 shadow-sm hover:bg-[#fff]/90"
+                  : "bg-[#fff]/15 text-[#fff] ring-1 ring-[#fff]/25 hover:bg-[#fff]/25"
+              }`}
+            >
+              <Icon name={a.icon} className="size-4" />
+              {a.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
 // ───────────────────────────── Dirección, coordinación y secretaría ─────────────────────────────
 
-function OfficeToday({
-  follow,
-  board,
-  requests,
-  overdue,
-  overdueStudents,
-  canPay,
-}: {
+interface OfficeData {
   follow: SchoolFollowUpDto;
   board: PlanBoardDto | null;
   requests: number;
   overdue: number | null;
   overdueStudents: number;
   canPay: boolean;
-}) {
+}
+
+/** Las tarjetas de «Hoy en el centro», con su estado; lo urgente (rojo) primero, luego lo pendiente. */
+function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay }: OfficeData): TileData[] {
   const { attendance, plans } = follow;
   const missing = attendance.sections - attendance.sectionsRecordedToday;
   const toReview = board?.totals.enviada ?? 0;
   const atRisk = follow.studentsAtRisk.length;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const tiles: TileData[] = [];
+  if (attendance.dayOff)
+    tiles.push({
+      icon: "calendar",
+      title: "Hoy no hay clases",
+      value: attendance.dayOff.name,
+      tone: "none",
+      href: "/panel/calendario",
+      action: "Ver el calendario",
+    });
+  else
+    tiles.push({
+      icon: "clipboard",
+      title: "Asistencia de hoy",
+      value: `${attendance.sectionsRecordedToday} de ${attendance.sections}`,
+      progress: attendance.sections ? attendance.sectionsRecordedToday / attendance.sections : undefined,
+      detail:
+        missing > 0
+          ? `${plural(missing, "sección", "secciones")} sin pasar asistencia`
+          : "Todas las secciones al día",
+      tone: missing > 0 ? "warn" : "ok",
+      href: "/panel/seguimiento",
+      action: missing > 0 ? "Ver cuáles faltan" : "Ver el seguimiento",
+      chip: missing > 0 ? `${plural(missing, "sección", "secciones")} sin asistencia` : undefined,
+    });
+  // El número grande es lo que pide acción: primero las que hay que revisar, luego las atrasadas.
+  const delivered = `${plans.delivered} de ${plans.total} entregadas esta semana`;
+  tiles.push({
+    icon: "planner",
+    title:
+      toReview > 0
+        ? "Planificaciones por revisar"
+        : plans.overdue > 0
+          ? "Planificaciones atrasadas"
+          : "Planificaciones de la semana",
+    value:
+      toReview > 0
+        ? String(toReview)
+        : plans.overdue > 0
+          ? String(plans.overdue)
+          : `${plans.delivered} de ${plans.total}`,
+    progress: plans.total ? plans.delivered / plans.total : undefined,
+    detail:
+      toReview > 0 && plans.overdue > 0
+        ? `${plans.overdue} más sin entregar con el plazo vencido`
+        : delivered,
+    tone: toReview > 0 || plans.overdue > 0 ? "warn" : "ok",
+    href: "/panel/planificacion",
+    action: toReview > 0 ? "Revisarlas" : "Ver la planificación",
+    chip:
+      toReview > 0
+        ? plural(toReview, "planificación por revisar", "planificaciones por revisar")
+        : plans.overdue > 0
+          ? plural(plans.overdue, "planificación atrasada", "planificaciones atrasadas")
+          : undefined,
+  });
+  tiles.push({
+    icon: "alert",
+    title: "Alumnos en riesgo",
+    value: String(atRisk),
+    detail: atRisk ? "Por notas o por asistencia" : "Ninguno por ahora",
+    tone: atRisk ? "bad" : "ok",
+    href: "/panel/seguimiento",
+    action: atRisk ? "Ver quiénes son" : "Ver el seguimiento",
+    chip: atRisk ? plural(atRisk, "alumno en riesgo", "alumnos en riesgo") : undefined,
+  });
+  if (requests > 0)
+    tiles.push({
+      icon: "inbox",
+      title: "Solicitudes de secretaría",
+      value: String(requests),
+      detail: "Esperan tu confirmación",
+      tone: "warn",
+      href: "/panel/solicitudes",
+      action: "Confirmarlas",
+      chip: plural(requests, "solicitud por confirmar", "solicitudes por confirmar"),
+    });
+  if (canPay && overdue !== null)
+    tiles.push({
+      icon: "wallet",
+      title: "Cobros vencidos",
+      value: formatLempiras(overdue),
+      detail: overdueStudents
+        ? `${plural(overdueStudents, "alumno", "alumnos")} con saldo vencido`
+        : "Nadie con saldo vencido",
+      tone: overdue > 0 ? "bad" : "ok",
+      href: "/panel/pagos",
+      action: overdue > 0 ? "Ver quiénes deben" : "Ver pagos",
+      chip: overdueStudents ? `${plural(overdueStudents, "alumno", "alumnos")} con saldo vencido` : undefined,
+    });
+  if (follow.period && follow.daysToClose !== null && follow.daysToClose >= 0) {
+    const { complete, total } = follow.gradeProgress;
+    const soon = follow.daysToClose <= 7 && complete < total;
+    tiles.push({
+      icon: "grades",
+      title: `Cierre de notas · ${follow.period.name}`,
+      value: follow.daysToClose === 0 ? "Hoy" : plural(follow.daysToClose, "día", "días"),
+      progress: total ? complete / total : undefined,
+      detail: `${complete} de ${total} clases con las notas completas`,
+      tone: soon ? "warn" : "none",
+      href: "/panel/seguimiento",
+      action: "Ver el avance",
+      chip: soon
+        ? follow.daysToClose === 0
+          ? "El cierre de notas es hoy"
+          : `Cierre de notas en ${plural(follow.daysToClose, "día", "días")}`
+        : undefined,
+    });
+  }
+  const order: Record<Tone, number> = { bad: 0, warn: 1, none: 2, ok: 3 };
+  return tiles.sort((a, b) => order[a.tone] - order[b.tone]);
+}
+
+function OfficeToday({ follow, tiles }: { follow: SchoolFollowUpDto; tiles: TileData[] }) {
   // Los primeros cinco en riesgo sin ninguna acción registrada (llamada, reunión…), para actuar ya.
   const attention = follow.studentsAtRisk.filter((s) => !s.lastFollowUp).slice(0, 5);
   return (
     <section className="space-y-3">
       <SectionTitle>Hoy en el centro</SectionTitle>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {attendance.dayOff ? (
-          <Tile
-            icon="calendar"
-            title="Hoy no hay clases"
-            value={attendance.dayOff.name}
-            href="/panel/calendario"
-          />
-        ) : (
-          <Tile
-            icon="clipboard"
-            title="Asistencia de hoy"
-            value={`${attendance.sectionsRecordedToday} de ${attendance.sections}`}
-            detail={
-              missing > 0
-                ? `${missing} ${missing === 1 ? "sección sin pasar" : "secciones sin pasar"}`
-                : "Todas las secciones al día"
-            }
-            tone={missing > 0 ? "warn" : "ok"}
-            href="/panel/seguimiento"
-          />
-        )}
-        <Tile
-          icon="planner"
-          title="Planificaciones por revisar"
-          value={String(toReview)}
-          detail={
-            plans.overdue > 0
-              ? `${plans.overdue} sin entregar y con el plazo vencido`
-              : `${plans.delivered} de ${plans.total} entregadas esta semana`
-          }
-          tone={toReview > 0 || plans.overdue > 0 ? "warn" : "ok"}
-          href="/panel/planificacion"
-        />
-        <Tile
-          icon="alert"
-          title="Alumnos en riesgo"
-          value={String(atRisk)}
-          detail={atRisk ? "Por notas o por asistencia" : "Ninguno por ahora"}
-          tone={atRisk ? "bad" : "ok"}
-          href="/panel/seguimiento"
-        />
-        {requests > 0 && (
-          <Tile
-            icon="inbox"
-            title="Solicitudes de secretaría"
-            value={String(requests)}
-            detail="Esperan tu confirmación"
-            tone="warn"
-            href="/panel/solicitudes"
-          />
-        )}
-        {canPay && overdue !== null && (
-          <Tile
-            icon="wallet"
-            title="Cobros vencidos"
-            value={formatLempiras(overdue)}
-            detail={
-              overdueStudents
-                ? `${overdueStudents} ${overdueStudents === 1 ? "alumno" : "alumnos"} con saldo vencido`
-                : "Nadie con saldo vencido"
-            }
-            tone={overdue > 0 ? "bad" : "ok"}
-            href="/panel/pagos"
-          />
-        )}
-        {follow.period && follow.daysToClose !== null && follow.daysToClose >= 0 && (
-          <Tile
-            icon="grades"
-            title={`Cierre de notas · ${follow.period.name}`}
-            value={
-              follow.daysToClose === 0
-                ? "Hoy"
-                : `${follow.daysToClose} ${follow.daysToClose === 1 ? "día" : "días"}`
-            }
-            detail={`${follow.gradeProgress.complete} de ${follow.gradeProgress.total} clases con las notas completas`}
-            tone={
-              follow.daysToClose <= 3 && follow.gradeProgress.complete < follow.gradeProgress.total
-                ? "warn"
-                : undefined
-            }
-            href="/panel/seguimiento"
-          />
-        )}
-      </div>
+      <TileGrid tiles={tiles} />
       {attention.length > 0 && (
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
@@ -405,8 +571,24 @@ function ToGrade({ today }: { today: TeacherTodayDto }) {
 
 // ───────────────────────────── Accesos directos ─────────────────────────────
 
-function QuickActions({ role }: { role: string }) {
-  const actions: Array<{ href: Route; label: string; icon: IconName }> = [];
+interface QuickAction {
+  href: Route;
+  label: string;
+  icon: IconName;
+}
+
+/** Los accesos directos de cada cargo (en el banner; el primero, resaltado). */
+function quickActions(role: string): QuickAction[] {
+  const actions: QuickAction[] = [];
+  if (role === "superadmin") {
+    actions.push({ href: "/panel/colegios", label: "Centros educativos", icon: "building" });
+    actions.push({
+      href: "/panel/colegios#modo-soporte" as Route,
+      label: "Entrar como soporte",
+      icon: "tools",
+    });
+    return actions;
+  }
   if (role === "admin" || role === "secretaria") {
     actions.push({ href: "/panel/alumnos/nuevo" as Route, label: "Nuevo alumno", icon: "users" });
     actions.push({ href: "/panel/pagos", label: "Registrar pago", icon: "wallet" });
@@ -420,25 +602,7 @@ function QuickActions({ role }: { role: string }) {
   if (role !== "coordinador") actions.push({ href: "/panel/mensajes", label: "Mensajes", icon: "message" });
   actions.push({ href: "/panel/avisos", label: "Publicar aviso", icon: "megaphone" });
   actions.push({ href: "/panel/horario", label: "Horario", icon: "clock" });
-  return (
-    <section className="space-y-3">
-      <SectionTitle>Accesos directos</SectionTitle>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {actions.map((a) => (
-          <Link
-            key={a.href}
-            href={a.href}
-            className="card flex flex-col items-center gap-2 p-4 text-center text-sm font-medium text-slate-700 transition hover:border-brand-500 hover:text-brand-700"
-          >
-            <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700">
-              <Icon name={a.icon} className="size-5" />
-            </span>
-            {a.label}
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
+  return actions;
 }
 
 // ───────────────────────────── Piezas ─────────────────────────────
@@ -447,41 +611,92 @@ function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{children}</h2>;
 }
 
-const TONES = {
-  ok: "bg-brand-50 text-brand-700",
-  warn: "bg-amber-50 text-amber-700",
-  bad: "bg-red-50 text-red-700",
-  none: "bg-slate-100 text-slate-600",
-} as const;
-
-function Tile({
-  icon,
-  title,
-  value,
-  detail,
-  tone,
-  href,
-}: {
+interface TileData {
   icon: IconName;
   title: string;
   value: string;
   detail?: string;
-  tone?: keyof typeof TONES;
+  tone: Tone;
   href: Route;
-}) {
+  /** Qué se hace al tocarla («Ver quiénes deben →»). */
+  action?: string;
+  /** Avance de 0 a 1 (asistencia pasada, notas completas…). */
+  progress?: number;
+  /** Cómo se resume en el banner cuando pide atención. */
+  chip?: string;
+}
+
+// Rojo urgente, ámbar pendiente, verde al día; sin estado, el color del colegio.
+const TONES: Record<Tone, string> = {
+  ok: "bg-emerald-50 text-emerald-700",
+  warn: "bg-amber-50 text-amber-700",
+  bad: "bg-red-50 text-red-700",
+  none: "bg-brand-50 text-brand-700",
+};
+const STRIPES: Record<Tone, string> = {
+  ok: "bg-emerald-500",
+  warn: "bg-amber-500",
+  bad: "bg-red-500",
+  none: "bg-brand-500",
+};
+
+// Sin huecos: en la computadora (12 columnas) 5 tarjetas quedan 2 anchas arriba y 3 abajo; en la
+// tableta (2 columnas), si son impares, la primera (la más urgente) ocupa la fila entera.
+const SPANS: Record<number, string[]> = {
+  1: ["lg:col-span-12"],
+  2: ["lg:col-span-6", "lg:col-span-6"],
+  3: ["lg:col-span-4", "lg:col-span-4", "lg:col-span-4"],
+  4: ["lg:col-span-3", "lg:col-span-3", "lg:col-span-3", "lg:col-span-3"],
+  5: ["lg:col-span-6", "lg:col-span-6", "lg:col-span-4", "lg:col-span-4", "lg:col-span-4"],
+};
+
+function TileGrid({ tiles }: { tiles: TileData[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
+      {tiles.map((tile, i) => (
+        <Tile
+          key={tile.title}
+          tile={tile}
+          span={`${SPANS[tiles.length]?.[i] ?? "lg:col-span-4"} ${
+            tiles.length % 2 === 1 && i === 0 ? "sm:col-span-2" : ""
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Tile({ tile, span }: { tile: TileData; span: string }) {
+  const { icon, title, value, detail, tone, href, action, progress } = tile;
   return (
     <Link
       href={href}
-      className="card flex items-start gap-3 p-4 transition hover:border-brand-500 hover:shadow-md"
+      className={`card group relative flex flex-col overflow-hidden p-5 pl-6 transition hover:-translate-y-0.5 hover:shadow-md ${span}`}
     >
-      <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${TONES[tone ?? "none"]}`}>
-        <Icon name={icon} className="size-6" />
+      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${STRIPES[tone]}`} />
+      <span className="flex items-start justify-between gap-3">
+        <span className="text-sm font-medium text-slate-600">{title}</span>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${TONES[tone]}`}>
+          <Icon name={icon} className="size-5" />
+        </span>
       </span>
-      <span className="min-w-0">
-        <span className="block text-sm text-slate-500">{title}</span>
-        <span className="block truncate text-xl font-semibold tabular-nums text-slate-900">{value}</span>
-        {detail && <span className="block text-xs text-slate-500">{detail}</span>}
+      <span className="mt-1 block truncate text-3xl font-bold tracking-tight tabular-nums text-slate-900">
+        {value}
       </span>
+      {progress !== undefined && (
+        <span aria-hidden="true" className="mt-3 block h-2 overflow-hidden rounded-full bg-slate-100">
+          <span
+            className={`block h-full rounded-full ${STRIPES[tone]}`}
+            style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }}
+          />
+        </span>
+      )}
+      {detail && <span className="mt-2 block text-sm text-slate-500">{detail}</span>}
+      {action && (
+        <span className="mt-auto pt-3 text-sm font-semibold text-brand-700 group-hover:underline">
+          {action} →
+        </span>
+      )}
     </Link>
   );
 }
