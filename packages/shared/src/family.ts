@@ -104,6 +104,8 @@ export interface FamilyChildDto {
     id: string;
     name: string;
     nationalId: string | null;
+    /** Versión de la foto (ms); null = sin foto. */
+    photoVersion: number | null;
     sectionId: string | null;
     sectionLabel: string | null;
     schoolYearName: string | null;
@@ -162,6 +164,8 @@ export interface FamilyWeekDto {
 export interface FamilyChildSummaryDto {
   studentId: string;
   name: string;
+  /** Versión de la foto (ms); null = sin foto. */
+  photoVersion: number | null;
   sectionLabel: string | null;
   periodName: string | null;
   /** Promedio (proyectado) del parcial vigente. */

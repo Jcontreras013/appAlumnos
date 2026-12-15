@@ -11,6 +11,7 @@ import type {
   QuizQuestionDto,
   StudentAccessDto,
   StudentDetailDto,
+  TeacherTodayDto,
 } from "@escolar/shared";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -197,6 +198,12 @@ describe("exámenes en línea", () => {
     const row = detail.body.attempts?.find((a) => a.studentId === luis.id);
     expect(row).toMatchObject({ status: "entregado", pendingReview: true });
     expect(detail.body.questions.find((q) => q.id === multiple.id)?.correct).toBe(1);
+    // En su inicio, el examen sale en «Por calificar» hasta que lo revise.
+    const day = await ctx.call<TeacherTodayDto>(ana, "GET", "/teacher/today");
+    expect(day.body.toGrade).toContainEqual(
+      expect.objectContaining({ kind: "examen", id: quiz.id, assignmentId: math1A.id, pending: 1 }),
+    );
+    expect(day.body.toGradeTotal).toBe(1);
 
     const tooMuch = await ctx.call(ana, "PUT", `/class-quizzes/${quiz.id}/attempts/${luis.id}/review`, {
       points: { [open.id]: 7 },
@@ -219,6 +226,8 @@ describe("exámenes en línea", () => {
     const activityId = book.body.activities.find((a) => a.name === "Prueba corta de fracciones")
       ?.id as string;
     expect(book.body.students.find((s) => s.studentId === luis.id)?.scores[activityId]).toBe(14);
+    const after = await ctx.call<TeacherTodayDto>(ana, "GET", "/teacher/today");
+    expect(after.body.toGradeTotal).toBe(0);
   });
 
   it("el alumno y su familia ven la nota; las respuestas correctas, hasta que cierre", async () => {

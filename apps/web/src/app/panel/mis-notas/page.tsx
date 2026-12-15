@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ChildOverview } from "@/components/child-overview";
+import { StudentPhoto } from "@/components/student-photo";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
@@ -26,12 +27,15 @@ export default async function MyGradesPage() {
   const { student, period } = child;
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Mis notas</h1>
-        <p className="text-sm text-slate-500">
-          {student.sectionLabel ?? "Sin matrícula vigente"} · Año {student.schoolYearName ?? "—"}
-          {period && ` · ${period.name}`}
-        </p>
+      <div className="flex items-center gap-4">
+        <StudentPhoto id={student.id} name={student.name} photoVersion={student.photoVersion} size="lg" />
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Mis notas</h1>
+          <p className="text-sm text-slate-500">
+            {student.sectionLabel ?? "Sin matrícula vigente"} · Año {student.schoolYearName ?? "—"}
+            {period && ` · ${period.name}`}
+          </p>
+        </div>
       </div>
       <ChildOverview child={child} schedule={schedule} viewer="alumno" />
     </div>

@@ -2,6 +2,7 @@ import type { ClassSummaryDto } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
+import { StudentPhoto } from "@/components/student-photo";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -32,8 +33,11 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
         {children.length === 0 && <Empty>No hay hijos ligados a esta cuenta.</Empty>}
         {children.map((c, i) => (
           <section key={c.studentId} className="space-y-3">
-            <h2 className="text-lg font-semibold text-slate-900">
-              {c.name} <span className="text-sm font-normal text-slate-500">{c.sectionLabel ?? ""}</span>
+            <h2 className="flex items-center gap-3 text-lg font-semibold text-slate-900">
+              <StudentPhoto id={c.studentId} name={c.name} photoVersion={c.photoVersion} size="md" />
+              <span>
+                {c.name} <span className="text-sm font-normal text-slate-500">{c.sectionLabel ?? ""}</span>
+              </span>
             </h2>
             <ClassGrid classes={lists[i] ?? []} />
           </section>
@@ -42,7 +46,10 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
     );
   }
 
-  const classes = await academic.classes(token, { todas: all });
+  const [classes, me] = await Promise.all([
+    academic.classes(token, { todas: all }),
+    role === "estudiante" ? academic.studentCard(token).catch(() => null) : Promise.resolve(null),
+  ]);
   const office = ["admin", "coordinador", "secretaria"].includes(role);
   const bySection = new Map<string, ClassSummaryDto[]>();
   for (const c of classes) bySection.set(c.sectionLabel, [...(bySection.get(c.sectionLabel) ?? []), c]);
@@ -51,6 +58,9 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Title
+          photo={
+            me && <StudentPhoto id={me.studentId} name={me.name} photoVersion={me.photoVersion} size="lg" />
+          }
           title={role === "estudiante" ? "Mis clases" : "Aula virtual"}
           subtitle={
             role === "estudiante"
@@ -127,11 +137,14 @@ function ClassGrid({ classes, showSection = false }: { classes: ClassSummaryDto[
   );
 }
 
-function Title({ title, subtitle }: { title: string; subtitle: string }) {
+function Title({ title, subtitle, photo }: { title: string; subtitle: string; photo?: React.ReactNode }) {
   return (
-    <div>
-      <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-      <p className="mt-1 max-w-2xl text-sm text-slate-500">{subtitle}</p>
+    <div className="flex items-center gap-4">
+      {photo}
+      <div>
+        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
+        <p className="mt-1 max-w-2xl text-sm text-slate-500">{subtitle}</p>
+      </div>
     </div>
   );
 }

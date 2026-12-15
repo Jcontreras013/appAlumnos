@@ -63,3 +63,17 @@ export async function readyToUpload(file: File): Promise<File> {
     lastModified: file.lastModified,
   });
 }
+
+/** La foto de un alumno se manda a 800 px por lado: sobra para el círculo y sube rápido con datos móviles. */
+const STUDENT_PHOTO_UPLOAD_SIDE = 800;
+
+/**
+ * Deja lista la foto de un alumno para subirla: achicada y en JPEG. Si el navegador no la puede leer
+ * (una foto HEIC en una computadora, por ejemplo), va la original y el servicio dirá si no la acepta.
+ * Devuelve null si el archivo no es una foto.
+ */
+export async function studentPhotoFile(file: File): Promise<File | null> {
+  if (!isPhoto(file)) return null;
+  const photo = await shrinkPhoto(file, STUDENT_PHOTO_UPLOAD_SIDE, 0.88);
+  return photo ? new File([photo], withExtension(file.name, "jpg"), { type: "image/jpeg" }) : file;
+}

@@ -41,6 +41,7 @@ export const ACADEMIC_FILE_FOLDERS = [
   "pagos", // comprobantes de pago
   "jornadas", // logos de las jornadas
   "admisiones", // documentos de las solicitudes de admisión
+  "fotos-alumnos", // fotos de los alumnos (lista, ficha, asistencia, familia)
 ] as const;
 
 export type Stage = "dev" | "prod";

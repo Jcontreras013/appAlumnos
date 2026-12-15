@@ -19,6 +19,7 @@ import {
   type SectionDto,
   type StudentRiskDto,
   type TeacherClassDto,
+  type TeacherTodayDto,
 } from "@escolar/shared";
 import { and, asc, desc, eq, gt, gte, inArray, isNull, lte } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
@@ -41,6 +42,7 @@ import {
 import { dayOffFor } from "./calendar";
 import { weekBoard } from "./plans";
 import { findCurrentYear, listAssignments, listSections } from "./queries";
+import { photoVersionOf } from "./student-photos";
 
 export const toPeriodDto = (p: typeof gradingPeriods.$inferSelect): GradingPeriodDto => ({
   id: p.id,
@@ -95,6 +97,8 @@ export async function rosterOf(db: DbOrTx, schoolId: string, sectionIds: string[
       lastNames: students.lastNames,
       nationalId: students.nationalId,
       userId: students.userId,
+      photoKey: students.photoKey,
+      photoUpdatedAt: students.photoUpdatedAt,
     })
     .from(enrollments)
     .innerJoin(students, eq(students.id, enrollments.studentId))
@@ -305,11 +309,99 @@ export async function attendanceSheet(
     return {
       studentId: r.studentId,
       name: `${r.lastNames}, ${r.firstNames}`,
+      photoVersion: photoVersionOf(r),
       status,
       suspendedUntil: suspendedUntil.get(r.studentId) ?? null,
     };
   });
   return { section, date, students: rows, totals, canEdit, dayOff };
+}
+
+/** Días de `from` a `to` (fechas AAAA-MM-DD); negativo si `to` ya pasó. */
+const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * Avance de notas del parcial en estas clases: una clase está completa cuando reparte los 100 puntos
+ * y todos sus alumnos tienen nota en cada actividad. Devuelve también las actividades y las notas
+ * (indexadas) para quien las necesite (los alumnos en riesgo).
+ */
+async function gradeProgress(
+  db: DbOrTx,
+  schoolId: string,
+  period: GradingPeriodDto | null,
+  assignments: AssignmentDto[],
+  roster: Awaited<ReturnType<typeof rosterOf>>,
+) {
+  const acts =
+    period && assignments.length
+      ? await db
+          .select()
+          .from(activities)
+          .where(
+            and(
+              eq(activities.schoolId, schoolId),
+              eq(activities.periodId, period.id),
+              inArray(
+                activities.assignmentId,
+                assignments.map((a) => a.id),
+              ),
+            ),
+          )
+      : [];
+  const marks = acts.length
+    ? await db
+        .select()
+        .from(scores)
+        .where(
+          inArray(
+            scores.activityId,
+            acts.map((a) => a.id),
+          ),
+        )
+    : [];
+  // Con cientos de alumnos y actividades, buscar en listas se vuelve cuadrático: se indexa una vez.
+  const pointsByKey = new Map(marks.map((m) => [`${m.activityId}:${m.studentId}`, m.points]));
+  const scoreOf = (activityId: string, studentId: string) =>
+    pointsByKey.get(`${activityId}:${studentId}`) ?? null;
+
+  const items: GradeProgressDto[] = assignments.map((assignment) => {
+    const own = acts.filter((a) => a.assignmentId === assignment.id);
+    const kids = roster.filter((r) => r.sectionId === assignment.sectionId);
+    const studentsComplete = kids.filter((k) => own.every((a) => scoreOf(a.id, k.studentId) !== null)).length;
+    const possible = own.reduce((acc, a) => acc + a.maxPoints, 0);
+    return {
+      assignment,
+      activities: own.length,
+      possible,
+      studentsComplete: own.length ? studentsComplete : 0,
+      students: kids.length,
+      complete: possible >= 100 && kids.length > 0 && studentsComplete === kids.length,
+    };
+  });
+  return { acts, scoreOf, items };
+}
+
+/**
+ * El cierre de notas del parcial vigente para las clases de un maestro: cuántos días faltan y
+ * cuántas ya tienen las notas completas. Null si no hay parcial vigente o ya cerró.
+ */
+export async function teacherGradeClose(
+  db: DbOrTx,
+  schoolId: string,
+  assignments: AssignmentDto[],
+  date: string,
+): Promise<TeacherTodayDto["close"]> {
+  if (!assignments.length) return null;
+  const year = await findCurrentYear(db, schoolId);
+  if (!year) return null;
+  const period = currentPeriod(await listPeriods(db, schoolId, year.id), date);
+  if (!period) return null;
+  const daysToClose = daysBetween(date, period.closesOn);
+  if (daysToClose < 0) return null;
+  const roster = await rosterOf(db, schoolId, [...new Set(assignments.map((a) => a.sectionId))]);
+  const { items } = await gradeProgress(db, schoolId, period, assignments, roster);
+  return { period, daysToClose, complete: items.filter((i) => i.complete).length, total: items.length };
 }
 
 /**
@@ -351,42 +443,7 @@ export async function followUp(db: DbOrTx, schoolId: string, date: string): Prom
   );
 
   // ── Notas del parcial ──
-  const acts = period
-    ? await db
-        .select()
-        .from(activities)
-        .where(and(eq(activities.schoolId, schoolId), eq(activities.periodId, period.id)))
-    : [];
-  const marks = acts.length
-    ? await db
-        .select()
-        .from(scores)
-        .where(
-          inArray(
-            scores.activityId,
-            acts.map((a) => a.id),
-          ),
-        )
-    : [];
-  // Con cientos de alumnos y actividades, buscar en listas se vuelve cuadrático: se indexa una vez.
-  const pointsByKey = new Map(marks.map((m) => [`${m.activityId}:${m.studentId}`, m.points]));
-  const scoreOf = (activityId: string, studentId: string) =>
-    pointsByKey.get(`${activityId}:${studentId}`) ?? null;
-
-  const items: GradeProgressDto[] = assignments.map((assignment) => {
-    const own = acts.filter((a) => a.assignmentId === assignment.id);
-    const kids = roster.filter((r) => r.sectionId === assignment.sectionId);
-    const studentsComplete = kids.filter((k) => own.every((a) => scoreOf(a.id, k.studentId) !== null)).length;
-    const possible = own.reduce((acc, a) => acc + a.maxPoints, 0);
-    return {
-      assignment,
-      activities: own.length,
-      possible,
-      studentsComplete: own.length ? studentsComplete : 0,
-      students: kids.length,
-      complete: possible >= 100 && kids.length > 0 && studentsComplete === kids.length,
-    };
-  });
+  const { acts, scoreOf, items } = await gradeProgress(db, schoolId, period, assignments, roster);
 
   // ── Asistencia ──
   const since = addDays(date, -(RISK_RULES.attendanceWindowDays - 1));
@@ -483,11 +540,7 @@ export async function followUp(db: DbOrTx, schoolId: string, date: string): Prom
     date,
     period,
     passingGrade,
-    daysToClose: period
-      ? Math.round(
-          (Date.parse(`${period.closesOn}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000,
-        )
-      : null,
+    daysToClose: period ? daysBetween(date, period.closesOn) : null,
     gradeProgress: { complete: items.filter((i) => i.complete).length, total: items.length, items },
     attendance: {
       rate7d,

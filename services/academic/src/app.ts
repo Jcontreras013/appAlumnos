@@ -46,6 +46,7 @@ import { shiftRoutes } from "./routes/shifts";
 import { staffRoutes } from "./routes/staff";
 import { structureRoutes } from "./routes/structure";
 import { studentAccessRoutes } from "./routes/student-access";
+import { studentPhotoRoutes } from "./routes/student-photos";
 import { studentRoutes } from "./routes/students";
 import { taskRoutes } from "./routes/tasks";
 import { teacherTodayRoutes } from "./routes/teacher-today";
@@ -96,6 +97,7 @@ export async function buildApp(options: BuildAppOptions) {
   await app.register(async (scope) => {
     await structureRoutes(scope, deps);
     await studentRoutes(scope, deps);
+    await studentPhotoRoutes(scope, deps);
     await importRoutes(scope, deps);
     await staffRoutes(scope, deps);
     await regionalRoutes(scope, deps);

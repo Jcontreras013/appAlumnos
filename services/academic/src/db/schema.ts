@@ -267,6 +267,10 @@ export const students = pgTable(
     /** A nombre de quién salen sus facturas (si no hay, «Consumidor final») y su RTN. */
     billingName: text("billing_name"),
     billingRtn: text("billing_rtn"),
+    /** Foto del alumno (JPEG cuadrado y chico, en el almacenamiento de archivos). Null = sin foto. */
+    photoKey: text("photo_key"),
+    /** Cuándo se cambió la foto: va en la dirección de la imagen para que el navegador no muestre la vieja. */
+    photoUpdatedAt: timestamp("photo_updated_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AnnouncementAnswer } from "@/components/announcement-answer";
 import { AnnouncementList } from "@/components/announcement-list";
 import { FamilyWeek } from "@/components/family-week";
+import { StudentPhoto } from "@/components/student-photo";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { getPanelT } from "@/lib/i18n/server";
@@ -52,9 +53,12 @@ export default async function FamilyHomePage() {
               className="card block space-y-4 p-5 transition hover:border-brand-500 hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-900">{c.name}</h2>
-                  <p className="text-sm text-slate-500">{c.sectionLabel ?? t.noEnrollment}</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <StudentPhoto id={c.studentId} name={c.name} photoVersion={c.photoVersion} size="lg" />
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-semibold text-slate-900">{c.name}</h2>
+                    <p className="text-sm text-slate-500">{c.sectionLabel ?? t.noEnrollment}</p>
+                  </div>
                 </div>
                 {c.subjectsAtRisk.length > 0 || c.absences30d >= 5 ? (
                   <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">

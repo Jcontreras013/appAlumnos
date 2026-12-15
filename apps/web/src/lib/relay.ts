@@ -66,7 +66,11 @@ export async function relayFile(request: Request, serviceUrl: string): Promise<R
  * /panel a propósito: el proxy del panel guarda el cuerpo de cada petición y corta a los 10 MB. Si la
  * sesión venció, responde 401: la página la renueva con una consulta al panel y reintenta.
  */
-export async function relayUpload(request: Request, serviceUrl: string): Promise<Response> {
+export async function relayUpload(
+  request: Request,
+  serviceUrl: string,
+  method: "POST" | "PUT" = "POST",
+): Promise<Response> {
   const site = request.headers.get("sec-fetch-site");
   if (site && site !== "same-origin")
     return Response.json({ error: { message: "Origen no permitido" } }, { status: 403 });
@@ -77,7 +81,7 @@ export async function relayUpload(request: Request, serviceUrl: string): Promise
     return Response.json({ error: { message: "Falta el archivo" } }, { status: 411 });
   }
   const res = await fetch(serviceUrl, {
-    method: "POST",
+    method,
     headers: {
       authorization: `Bearer ${token}`,
       "content-type": request.headers.get("content-type") ?? "application/octet-stream",

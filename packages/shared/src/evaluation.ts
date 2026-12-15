@@ -255,6 +255,8 @@ export interface AttendanceSheetDto {
   students: Array<{
     studentId: string;
     name: string;
+    /** Versión de la foto (ms); null = sin foto. */
+    photoVersion: number | null;
     status: AttendanceStatus | null;
     /** Último día de una suspensión vigente en esta fecha, o null. */
     suspendedUntil: string | null;
@@ -288,8 +290,22 @@ export interface TeacherTodayDto {
     substituting: boolean;
     attendanceTaken: boolean;
   }>;
-  /** Tareas con nota que tienen entregas sin calificar. */
-  toGrade: Array<{ taskId: string; assignmentId: string; title: string; label: string; pending: number }>;
+  /**
+   * Lo que espera su nota: tareas con nota con entregas sin calificar y exámenes con respuestas
+   * abiertas sin revisar (los que tienen más pendientes primero; hasta 8).
+   */
+  toGrade: Array<{
+    kind: "tarea" | "examen";
+    id: string;
+    assignmentId: string;
+    title: string;
+    label: string;
+    pending: number;
+  }>;
+  /** Cuántas entregas esperan nota en total (también las que no caben en `toGrade`). */
+  toGradeTotal: number;
+  /** Cierre de notas del parcial vigente: cuántas de sus clases ya tienen las notas completas. */
+  close: { period: GradingPeriodDto; daysToClose: number; complete: number; total: number } | null;
 }
 
 export interface StudentRiskDto {

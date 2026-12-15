@@ -558,6 +558,16 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Fotos de los alumnos",
+        steps: [
+          "Una foto: en la ficha del alumno, toca la cámara junto a su nombre. En el teléfono puedes tomarla en ese momento o elegirla de la galería. «Quitar foto» la borra.",
+          "Muchas a la vez: en «Alumnos y familias», «Subir fotos». Cada archivo debe llamarse con la identidad del alumno (0801201105555.jpg, con o sin guiones). Antes de subir ves a quién corresponde cada foto y cuáles no se encontraron.",
+          "Si el alumno ya tiene foto, puedes elegir si se cambia o se deja la que tiene.",
+          "Cuando la familia manda la foto en la solicitud de admisión, queda como foto del alumno al matricularlo.",
+        ],
+        tip: "La foto se guarda cuadrada y liviana. La ven solo el personal del centro (en la lista, la ficha y la asistencia), la familia del alumno y el propio alumno con su cuenta: nunca hay un enlace público.",
+      },
+      {
         title: "Cobros y pagos",
         steps: [
           "En «Pagos», «Nuevo cobro»: concepto, monto, vencimiento y a quiénes (todo el centro, un grado o una sección). Se crea un cobro para cada alumno.",

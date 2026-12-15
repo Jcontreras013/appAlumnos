@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AssignmentDto, StudentDetailDto, TeacherTodayDto } from "@escolar/shared";
+import type { AssignmentDto, GradingPeriodDto, StudentDetailDto, TeacherTodayDto } from "@escolar/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type AcademicTestContext, guardian, setupAcademic, type TestUser } from "./helpers";
 
@@ -7,6 +7,7 @@ let ctx: AcademicTestContext;
 let director: TestUser;
 let ana: TestUser;
 let math: AssignmentDto;
+let luis: StudentDetailDto;
 let structure: Awaited<ReturnType<AcademicTestContext["seedStructure"]>>;
 const schoolId = randomUUID();
 
@@ -22,12 +23,14 @@ beforeAll(async () => {
       teacherUserId: ana.id,
     })
   ).body;
-  await ctx.call<StudentDetailDto>(director, "POST", "/students", {
-    firstNames: "Luis",
-    lastNames: "López",
-    guardians: [guardian()],
-    sectionId: structure.sectionA.id,
-  });
+  luis = (
+    await ctx.call<StudentDetailDto>(director, "POST", "/students", {
+      firstNames: "Luis",
+      lastNames: "López",
+      guardians: [guardian()],
+      sectionId: structure.sectionA.id,
+    })
+  ).body;
 });
 afterAll(() => ctx.close());
 
@@ -63,5 +66,32 @@ describe("el día del maestro", () => {
     ctx.setToday("2026-11-11");
     res = await ctx.call<TeacherTodayDto>(ana, "GET", "/teacher/today");
     expect(res.body.classes).toEqual([]);
+  });
+
+  it("cierre de notas: días que faltan y cuántas de sus clases tienen las notas completas", async () => {
+    ctx.setToday("2026-11-10");
+    const periods = (await ctx.call<{ periods: GradingPeriodDto[] }>(director, "GET", "/periods")).body
+      .periods;
+    const current = periods.find((p) => p.startsOn <= "2026-11-10" && p.endsOn >= "2026-11-10");
+    let res = await ctx.call<TeacherTodayDto>(ana, "GET", "/teacher/today");
+    expect(res.body.close).toMatchObject({ period: { id: current?.id }, complete: 0, total: 1 });
+    expect(res.body.close?.daysToClose).toBeGreaterThanOrEqual(0);
+    expect(res.body.toGrade).toEqual([]);
+    expect(res.body.toGradeTotal).toBe(0);
+
+    // Con los 100 puntos repartidos y Luis calificado, la clase queda completa.
+    const id = randomUUID();
+    const saved = await ctx.call(ana, "PUT", `/activities/${id}`, {
+      id,
+      assignmentId: math.id,
+      periodId: current?.id,
+      name: "Examen del parcial",
+      maxPoints: 100,
+      date: "2026-11-10",
+    });
+    expect(saved.status).toBeLessThan(300);
+    await ctx.call(ana, "PUT", "/scores", { activityId: id, entries: [{ studentId: luis.id, points: 80 }] });
+    res = await ctx.call<TeacherTodayDto>(ana, "GET", "/teacher/today");
+    expect(res.body.close).toMatchObject({ complete: 1, total: 1 });
   });
 });
