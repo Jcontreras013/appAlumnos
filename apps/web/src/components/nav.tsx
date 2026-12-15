@@ -4,8 +4,8 @@ import type { UnreadMessagesDto } from "@escolar/shared";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Fragment, useState } from "react";
-import { Icon, iconForHref } from "@/components/icons";
+import { useId, useState } from "react";
+import { Icon, type IconName, iconForHref } from "@/components/icons";
 import { fetchPanelJson, usePoll } from "@/components/messages/use-poll";
 import { useT } from "@/lib/i18n/client";
 
@@ -14,7 +14,7 @@ export interface NavItem {
   label: string;
   /** Muestra el contador de conversaciones sin leer (se actualiza solo). */
   unreadBadge?: boolean;
-  /** Título de la sección del menú (Mis clases, Alumnos, Personal, El centro). */
+  /** El grupo del menú que se abre y se cierra (Mis clases, Alumnos, Personal, El centro). */
   group?: string;
   /** Un número fijo al lado (por ejemplo, solicitudes por confirmar). */
   badge?: number;
@@ -56,78 +56,160 @@ export interface UpcomingItem {
   phase: number;
 }
 
+/** El ícono de cada grupo del menú. */
+const GROUP_ICONS: Record<string, IconName> = {
+  "Mis clases": "book",
+  Alumnos: "users",
+  Personal: "staff",
+  "El centro": "building",
+};
+
+type Section = { item: NavItem } | { group: string; items: NavItem[] };
+
+/**
+ * Las opciones sueltas (Inicio, Mensajes, Configuración, Ayuda) y los grupos, en el orden en que
+ * aparecen. Todo lo de un mismo grupo queda junto aunque se haya agregado en otro momento.
+ */
+function sectionsOf(items: NavItem[]): Section[] {
+  const sections: Section[] = [];
+  const groups = new Map<string, NavItem[]>();
+  for (const item of items) {
+    if (!item.group) {
+      sections.push({ item });
+      continue;
+    }
+    let list = groups.get(item.group);
+    if (!list) {
+      list = [];
+      groups.set(item.group, list);
+      sections.push({ group: item.group, items: list });
+    }
+    list.push(item);
+  }
+  return sections;
+}
+
+/**
+ * El menú del panel (barra lateral y menú del celular). Los grupos se abren y se cierran: uno a la
+ * vez, para que el menú quede corto. Al entrar a una pantalla se abre el grupo donde está; cerrado,
+ * el grupo muestra cuántas cosas esperan adentro.
+ */
 export function Nav({
   items,
   upcoming,
   unreadMessages = 0,
-  vertical = false,
 }: {
   items: NavItem[];
   upcoming: UpcomingItem[];
   unreadMessages?: number;
-  /** Siempre en columna con sus secciones (el menú lateral del celular). */
-  vertical?: boolean;
 }) {
   const pathname = usePathname();
   const t = useT().shell.nav;
+  const id = useId();
   const unread = useUnreadMessages(
     unreadMessages,
     items.some((i) => i.unreadBadge),
   );
   const activeHref = activeHrefFor(items, pathname);
+  const sections = sectionsOf(items);
+  const activeGroup =
+    sections.find((s) => "group" in s && s.items.some((i) => i.href === activeHref)) ?? null;
+  const activeName = activeGroup && "group" in activeGroup ? activeGroup.group : null;
+  const [open, setOpen] = useState<string | null>(activeName);
+  // Al pasar a una pantalla de otro grupo, se abre ese grupo (y se cierra el que estaba abierto).
+  const [shownFor, setShownFor] = useState(activeName);
+  if (activeName !== shownFor) {
+    setShownFor(activeName);
+    if (activeName) setOpen(activeName);
+  }
+
+  const link = (item: NavItem) => {
+    const active = item.href === activeHref;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        title={item.label}
+        aria-current={active ? "page" : undefined}
+        className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+          active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Icon
+            name={iconForHref(item.href as string)}
+            className={`size-[18px] ${active ? "text-brand-600" : "text-slate-400"}`}
+          />
+          <span className="truncate">{item.label}</span>
+        </span>
+        {Boolean(item.badge) && (
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
+            {item.badge}
+            <span className="sr-only">{t.pending}</span>
+          </span>
+        )}
+        {item.unreadBadge && unread > 0 && (
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">
+            {unread > 99 ? "99+" : unread}
+            <span className="sr-only">{t.unread}</span>
+          </span>
+        )}
+      </Link>
+    );
+  };
+
   return (
-    <nav
-      aria-label={t.main}
-      className={
-        vertical ? "flex flex-col gap-1" : "flex gap-1 overflow-x-auto md:flex-col md:overflow-visible"
-      }
-    >
-      {items.map((item, i) => {
-        const active = item.href === activeHref;
-        const heading = item.group && item.group !== items[i - 1]?.group ? item.group : null;
+    <nav aria-label={t.main} className="flex flex-col gap-1">
+      {sections.map((section, index) => {
+        if ("item" in section) return link(section.item);
+        const name = section.group;
+        const isOpen = open === name;
+        const here = activeName === name;
+        const waiting = section.items.reduce((sum, i) => sum + (i.badge ?? 0), 0);
+        const panel = `${id}-grupo-${index}`;
         return (
-          <Fragment key={item.href}>
-            {heading && (
-              <p
-                className={`px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400 ${vertical ? "block" : "hidden md:block"}`}
-              >
-                {heading}
-              </p>
-            )}
-            <Link
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-                active
-                  ? "bg-brand-50 text-brand-700"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          <div key={name} className="flex flex-col gap-1">
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-controls={panel}
+              onClick={() => setOpen(isOpen ? null : name)}
+              className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition hover:bg-slate-100 ${
+                here && !isOpen ? "text-brand-700" : "text-slate-700 hover:text-slate-900"
               }`}
             >
               <span className="flex min-w-0 items-center gap-2.5">
                 <Icon
-                  name={iconForHref(item.href as string)}
-                  className={`size-[18px] ${active ? "text-brand-600" : "text-slate-400"}`}
+                  name={GROUP_ICONS[name] ?? "list"}
+                  className={`size-[18px] ${here ? "text-brand-600" : "text-slate-400"}`}
                 />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate">{name}</span>
               </span>
-              {Boolean(item.badge) && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
-                  {item.badge}
-                  <span className="sr-only">{t.pending}</span>
-                </span>
-              )}
-              {item.unreadBadge && unread > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">
-                  {unread > 99 ? "99+" : unread}
-                  <span className="sr-only">{t.unread}</span>
-                </span>
-              )}
-            </Link>
-          </Fragment>
+              <span className="flex shrink-0 items-center gap-1.5">
+                {!isOpen && waiting > 0 && (
+                  <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
+                    {waiting}
+                    <span className="sr-only">{t.pendingShort}</span>
+                  </span>
+                )}
+                <Icon
+                  name="chevron"
+                  className={`size-4 text-slate-400 transition-transform ${isOpen ? "rotate-90" : ""}`}
+                />
+              </span>
+            </button>
+            <div
+              id={panel}
+              hidden={!isOpen}
+              className="ml-[1.3rem] flex-col gap-1 border-l border-slate-200 pl-1.5 [&:not([hidden])]:flex"
+            >
+              {section.items.map(link)}
+            </div>
+          </div>
         );
       })}
       {upcoming.length > 0 && (
-        <div className={vertical ? "mt-6" : "hidden md:mt-6 md:block"}>
+        <div className="mt-6">
           <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
             {t.upcoming}
           </p>

@@ -119,6 +119,7 @@ const PANEL_TOOLS: HelpSection = {
   title: "Buscar, configuración y avisos al teléfono",
   steps: [
     "«Buscar…» (arriba, o Ctrl+K en la computadora) te lleva a cualquier pantalla del menú y a cualquier ajuste (por ejemplo, escribe «contraseña» o «bitácora»); el personal también encuentra alumnos por nombre o identidad, y la dirección, al personal.",
+    "El menú agrupa las opciones en «Mis clases», «Alumnos», «Personal» y «El centro»: toca el nombre del grupo para abrirlo o cerrarlo. Se abre uno a la vez, y al entrar a una pantalla se abre solo el grupo donde está. Un grupo cerrado muestra en naranja cuántas cosas esperan adentro (consultas, justificaciones, admisiones…).",
     "«Configuración» (en el menú, arriba de «Ayuda») reúne todos los ajustes en una pantalla: tu contraseña y la verificación en dos pasos, la apariencia y los avisos al teléfono. En la oficina también están los del centro: datos del centro, año, grados y materias, pagos, facturación, exportar datos, bitácora y cierre del año (cada cargo ve los que puede cambiar). «Ver todo en Mi cuenta» abre tu cuenta completa.",
     "En «Configuración» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro». El modo oscuro cansa menos la vista de noche.",
     "En «Configuración» → «Avisos al teléfono» activas los avisos y marcas de qué temas quieres enterarte (mensajes, avisos del centro, consultas, justificaciones…) y desde qué hora hasta qué hora. Lo que llegue fuera de ese horario te lo avisamos al empezar el siguiente.",

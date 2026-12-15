@@ -40,6 +40,7 @@ const PATHS = {
   check: "M5 12.5 10 17l9-10",
   alert: "M12 4 2 20h20L12 4zM12 10v4M12 17h.01",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  chevron: "M9 6l6 6-6 6",
   plus: "M12 5v14M5 12h14",
   user: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",

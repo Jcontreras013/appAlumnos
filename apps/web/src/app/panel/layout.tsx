@@ -165,8 +165,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     items.push({ href: "/panel/colegios", label: "Centros educativos" });
     items.push({ href: "/panel/departamentos", label: "Departamentos" });
   }
-  // Agrupado por tema para que cada cosa se encuentre sin adivinar. En escuelas pequeñas la
-  // directora también da clases: también tiene su cuaderno de asistencia y notas.
+  // Agrupado por tema para que cada cosa se encuentre sin adivinar; cada grupo se abre y se cierra en
+  // el menú (Inicio y Mensajes quedan siempre a la vista). En escuelas pequeñas la directora también da
+  // clases: también tiene su cuaderno de asistencia y notas.
   const add = (group: string, href: NavItem["href"], label: string) => items.push({ href, label, group });
   if (is("docente", "admin", "coordinador")) add("Mis clases", "/panel/cuaderno", "Asistencia y notas");
   if (is("docente", "admin", "coordinador", "secretaria")) {
@@ -265,7 +266,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         id="panel-raiz"
         data-barra={sidebarHidden && !gated ? "oculta" : "visible"}
         data-tema={theme}
-        className="group/panel min-h-dvh md:grid md:grid-cols-[15rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
+        className="group/panel min-h-dvh md:grid md:grid-cols-[16rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
       >
         {/* El color del colegio: valores de una lista cerrada (BRAND_COLORS), nunca texto libre. */}
         {school?.brandColor && <style>{`:root{${brandCssVariables(school.brandColor)}}`}</style>}
