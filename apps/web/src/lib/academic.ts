@@ -157,9 +157,11 @@ import type {
   ShiftInput,
   StudentAccessDto,
   StudentAccountDto,
+  StudentCardDto,
   StudentDetailDto,
   StudentFields,
   StudentListItemDto,
+  StudentPhotoMatchDto,
   SubjectDto,
   SubjectInput,
   SubstitutionInput,
@@ -252,6 +254,10 @@ export const academic = {
     return call<{ items: StudentListItemDto[]; total: number }>(`/students?${params}`, { token });
   },
   getStudent: (token: string, id: string) => call<StudentDetailDto>(`/students/${id}`, { token }),
+  removeStudentPhoto: (token: string, id: string) =>
+    call<void>(`/students/${id}/photo`, { method: "DELETE", token }),
+  matchStudentPhotos: (token: string, nationalIds: string[]) =>
+    call<StudentPhotoMatchDto[]>("/students/photo-matches", { method: "POST", token, body: { nationalIds } }),
   createStudent: (token: string, input: CreateStudentInput) =>
     call<StudentDetailDto>("/students", { method: "POST", token, body: input }),
   updateStudent: (token: string, id: string, input: StudentFields) =>
@@ -753,6 +759,7 @@ export const academic = {
       body: { allGuardians },
     }),
   studentMe: (token: string) => call<FamilyChildDto>("/student/me", { token }),
+  studentCard: (token: string) => call<StudentCardDto>("/student/me/card", { token }),
   studentSchedule: (token: string) => call<ScheduleDto>("/student/me/schedule", { token }),
   reportObservations: (token: string, sectionId: string, periodId?: string) =>
     call<ReportObservationsDto>(

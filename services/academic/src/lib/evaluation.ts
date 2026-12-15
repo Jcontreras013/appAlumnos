@@ -42,6 +42,7 @@ import {
 import { dayOffFor } from "./calendar";
 import { weekBoard } from "./plans";
 import { findCurrentYear, listAssignments, listSections } from "./queries";
+import { photoVersionOf } from "./student-photos";
 
 export const toPeriodDto = (p: typeof gradingPeriods.$inferSelect): GradingPeriodDto => ({
   id: p.id,
@@ -96,6 +97,8 @@ export async function rosterOf(db: DbOrTx, schoolId: string, sectionIds: string[
       lastNames: students.lastNames,
       nationalId: students.nationalId,
       userId: students.userId,
+      photoKey: students.photoKey,
+      photoUpdatedAt: students.photoUpdatedAt,
     })
     .from(enrollments)
     .innerJoin(students, eq(students.id, enrollments.studentId))
@@ -306,6 +309,7 @@ export async function attendanceSheet(
     return {
       studentId: r.studentId,
       name: `${r.lastNames}, ${r.firstNames}`,
+      photoVersion: photoVersionOf(r),
       status,
       suspendedUntil: suspendedUntil.get(r.studentId) ?? null,
     };

@@ -35,6 +35,7 @@ import { daysOffBetween } from "./calendar";
 import { conductRecordsFor } from "./conduct";
 import { ensureDefaultPeriods, passingGradeOf } from "./evaluation";
 import { findCurrentYear, getSection, listAssignments } from "./queries";
+import { photoVersionOf } from "./student-photos";
 
 const oneDecimal = (n: number) => Math.round(n * 10) / 10;
 const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
@@ -261,6 +262,7 @@ export async function familyChild(
       id: student.id,
       name: `${student.firstNames} ${student.lastNames}`,
       nationalId: student.nationalId,
+      photoVersion: photoVersionOf(student),
       sectionId: section?.id ?? null,
       sectionLabel: section?.label ?? null,
       schoolYearName: year?.name ?? null,
@@ -332,6 +334,7 @@ export function summarize(child: FamilyChildDto, today: string): FamilyChildSumm
   return {
     studentId: child.student.id,
     name: child.student.name,
+    photoVersion: child.student.photoVersion,
     sectionLabel: child.student.sectionLabel,
     periodName: child.period?.name ?? null,
     periodAverage: average === null ? null : roundGrade(average),

@@ -294,11 +294,36 @@ export interface EnrollmentDto {
   withdrawKind: WithdrawKind;
 }
 
+/**
+ * Fotos de los alumnos: se guardan cuadradas de 400 px (unos 20-40 KB). La foto original puede pesar
+ * hasta 10 MB (el servidor la achica); en el teléfono ya se achica antes de subir.
+ */
+export const STUDENT_PHOTO_SIDE = 400;
+export const STUDENT_PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Para la carga de muchas fotos: a qué alumno corresponde cada número de identidad. */
+/** Lo mínimo para el encabezado del alumno en su aula: su nombre y su foto. */
+export interface StudentCardDto {
+  studentId: string;
+  name: string;
+  photoVersion: number | null;
+}
+
+export interface StudentPhotoMatchDto {
+  nationalId: string;
+  studentId: string;
+  name: string;
+  sectionLabel: string | null;
+  hasPhoto: boolean;
+}
+
 export interface StudentListItemDto {
   id: string;
   firstNames: string;
   lastNames: string;
   nationalId: string | null;
+  /** Versión de la foto (ms) para la dirección de la imagen; null = sin foto. */
+  photoVersion: number | null;
   /** Matrícula del año vigente, si tiene. */
   enrollment: Pick<EnrollmentDto, "id" | "sectionId" | "sectionLabel" | "status"> | null;
   primaryGuardian: Pick<GuardianDto, "fullName" | "phone"> | null;
@@ -316,6 +341,8 @@ export interface StudentDetailDto {
   firstNames: string;
   lastNames: string;
   nationalId: string | null;
+  /** Versión de la foto (ms); null = sin foto. */
+  photoVersion: number | null;
   birthDate: string | null;
   sex: "F" | "M" | null;
   medicalNotes: string | null;

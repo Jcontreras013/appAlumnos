@@ -35,6 +35,7 @@ import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { enrollStudent } from "../lib/enroll";
 import { countActive, findCurrentYear, getSection, lockSection, sectionLabel } from "../lib/queries";
+import { photoVersionOf } from "../lib/student-photos";
 import { findOrCreateGuardian, getStudentDetail, insertStudent, studentValues } from "../lib/students";
 import {
   assertTeacherSection,
@@ -155,6 +156,7 @@ export async function studentRoutes(app: FastifyInstance, { db, today }: Academi
         firstNames: r.student.firstNames,
         lastNames: r.student.lastNames,
         nationalId: r.student.nationalId,
+        photoVersion: photoVersionOf(r.student),
         enrollment:
           r.enrollment && r.gradeName && r.sectionName
             ? {

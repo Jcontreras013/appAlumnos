@@ -60,6 +60,8 @@ export const AUDIT_LABELS: Record<string, string> = {
   "assignment.deleted": "Quitó una clase",
   "student.created": "Registró un alumno",
   "student.updated": "Corrigió los datos de un alumno",
+  "student.photo_updated": "Cambió la foto de un alumno",
+  "student.photo_removed": "Quitó la foto de un alumno",
   "students.imported": "Importó alumnos desde Excel",
   "student.guardian_added": "Agregó un responsable",
   "student.guardian_removed": "Quitó un responsable",

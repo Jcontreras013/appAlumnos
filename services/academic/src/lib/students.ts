@@ -20,6 +20,7 @@ import {
   students,
 } from "../db/schema";
 import { sectionLabel } from "./queries";
+import { photoVersionOf } from "./student-photos";
 
 export const studentValues = (input: StudentFields) => ({
   firstNames: input.firstNames,
@@ -139,6 +140,7 @@ export async function getStudentDetail(
     firstNames: student.firstNames,
     lastNames: student.lastNames,
     nationalId: student.nationalId,
+    photoVersion: photoVersionOf(student),
     birthDate: student.birthDate,
     sex: student.sex,
     medicalNotes: student.medicalNotes,

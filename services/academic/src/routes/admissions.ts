@@ -33,7 +33,7 @@ import {
   classFileTypeOf,
   type PublicAdmissionDto,
 } from "@escolar/shared";
-import { and, asc, count, desc, eq, gte, inArray, ne, type SQL, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, like, ne, type SQL, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -50,6 +50,7 @@ import {
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { enrollStudent } from "../lib/enroll";
+import { photoFromStoredFile, putPhotoFile, setStudentPhoto } from "../lib/student-photos";
 import { findOrCreateGuardian, insertStudent } from "../lib/students";
 import { storeUpload } from "../lib/uploads";
 
@@ -659,51 +660,72 @@ export async function admissionRoutes(app: FastifyInstance, { db, files, today }
     if (section.schoolYearId !== row.schoolYearId) {
       throw badRequest("Elige una sección del año escolar de la solicitud");
     }
-    await db.transaction(async (tx) => {
-      const student = await insertStudent(tx, row.schoolId, {
-        firstNames: row.firstNames,
-        lastNames: row.lastNames,
-        nationalId: row.nationalId ?? undefined,
-        birthDate: row.birthDate,
-        sex: row.sex,
-        medicalNotes: row.medicalNotes ?? undefined,
-        notes: row.notes ?? undefined,
-        previousSchool: row.previousSchool ?? undefined,
-        selfResponsible: false,
+    // La foto que mandó la familia (la última, si es una imagen) pasa a ser la foto del alumno.
+    const [photoDoc] = await db
+      .select({ storageKey: admissionDocuments.storageKey })
+      .from(admissionDocuments)
+      .where(
+        and(
+          eq(admissionDocuments.applicationId, row.id),
+          eq(admissionDocuments.kind, "foto"),
+          like(admissionDocuments.contentType, "image/%"),
+        ),
+      )
+      .orderBy(desc(admissionDocuments.createdAt))
+      .limit(1);
+    const photo = photoDoc ? await photoFromStoredFile(files, photoDoc.storageKey) : null;
+    const photoKey = photo ? await putPhotoFile(files, row.schoolId, photo) : null;
+    await db
+      .transaction(async (tx) => {
+        const student = await insertStudent(tx, row.schoolId, {
+          firstNames: row.firstNames,
+          lastNames: row.lastNames,
+          nationalId: row.nationalId ?? undefined,
+          birthDate: row.birthDate,
+          sex: row.sex,
+          medicalNotes: row.medicalNotes ?? undefined,
+          notes: row.notes ?? undefined,
+          previousSchool: row.previousSchool ?? undefined,
+          selfResponsible: false,
+        });
+        const { guardian, reused } = await findOrCreateGuardian(tx, row.schoolId, {
+          fullName: row.guardianName,
+          nationalId: row.guardianNationalId ?? undefined,
+          phone: row.guardianPhone,
+          email: row.guardianEmail ?? undefined,
+        });
+        await tx.insert(studentGuardians).values({
+          schoolId: row.schoolId,
+          studentId: student.id,
+          guardianId: guardian.id,
+          relationship: row.guardianRelationship,
+          isPrimary: true,
+        });
+        await enrollStudent(tx, { schoolId: row.schoolId, studentId: student.id, sectionId, today: today() });
+        if (photoKey) await setStudentPhoto(tx, row.schoolId, student.id, photoKey);
+        const [updated] = await tx
+          .update(admissionApplications)
+          .set({ status: "matriculada", studentId: student.id, updatedAt: new Date() })
+          .where(and(eq(admissionApplications.id, row.id), eq(admissionApplications.status, "aceptada")))
+          .returning({ id: admissionApplications.id });
+        if (!updated) throw conflict("La solicitud cambió mientras tanto: recarga la página");
+        await audit(tx, request, {
+          action: "student.created",
+          entityType: "student",
+          entityId: student.id,
+          data: { enrolled: true, fromAdmission: row.id, guardiansReused: reused ? [guardian.fullName] : [] },
+        });
+        await audit(tx, request, {
+          action: "admission.enrolled",
+          entityType: "admission",
+          entityId: row.id,
+          data: { studentId: student.id, sectionId },
+        });
+      })
+      .catch(async (err) => {
+        if (photoKey) await files.delete(photoKey).catch(() => {});
+        throw err;
       });
-      const { guardian, reused } = await findOrCreateGuardian(tx, row.schoolId, {
-        fullName: row.guardianName,
-        nationalId: row.guardianNationalId ?? undefined,
-        phone: row.guardianPhone,
-        email: row.guardianEmail ?? undefined,
-      });
-      await tx.insert(studentGuardians).values({
-        schoolId: row.schoolId,
-        studentId: student.id,
-        guardianId: guardian.id,
-        relationship: row.guardianRelationship,
-        isPrimary: true,
-      });
-      await enrollStudent(tx, { schoolId: row.schoolId, studentId: student.id, sectionId, today: today() });
-      const [updated] = await tx
-        .update(admissionApplications)
-        .set({ status: "matriculada", studentId: student.id, updatedAt: new Date() })
-        .where(and(eq(admissionApplications.id, row.id), eq(admissionApplications.status, "aceptada")))
-        .returning({ id: admissionApplications.id });
-      if (!updated) throw conflict("La solicitud cambió mientras tanto: recarga la página");
-      await audit(tx, request, {
-        action: "student.created",
-        entityType: "student",
-        entityId: student.id,
-        data: { enrolled: true, fromAdmission: row.id, guardiansReused: reused ? [guardian.fullName] : [] },
-      });
-      await audit(tx, request, {
-        action: "admission.enrolled",
-        entityType: "admission",
-        entityId: row.id,
-        data: { studentId: student.id, sectionId },
-      });
-    });
     return getDetail(row.schoolId, row.id);
   });
 }

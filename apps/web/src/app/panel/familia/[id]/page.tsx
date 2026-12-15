@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ChildOverview } from "@/components/child-overview";
 import { ExcusePanel } from "@/components/excuse-panel";
 import { FamilyHealth } from "@/components/family-health";
+import { StudentPhoto } from "@/components/student-photo";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
 import { requireRole } from "@/lib/dal";
@@ -41,13 +42,16 @@ export default async function ChildPage({ params }: PageProps<"/panel/familia/[i
           {t.family.child.back}
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900">{student.name}</h1>
-            <p className="text-sm text-slate-500">
-              {student.sectionLabel ?? t.family.home.noEnrollment} ·{" "}
-              {t.family.child.year(student.schoolYearName ?? "—")}
-              {period && ` · ${period.name}`}
-            </p>
+          <div className="flex min-w-0 items-center gap-4">
+            <StudentPhoto id={student.id} name={student.name} photoVersion={student.photoVersion} size="lg" />
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold text-slate-900">{student.name}</h1>
+              <p className="text-sm text-slate-500">
+                {student.sectionLabel ?? t.family.home.noEnrollment} ·{" "}
+                {t.family.child.year(student.schoolYearName ?? "—")}
+                {period && ` · ${period.name}`}
+              </p>
+            </div>
           </div>
           <Link href={`/panel/familia/${student.id}/boleta`} className="btn-secondary">
             {t.family.child.reportCard}

@@ -7,6 +7,7 @@ import type {
   PublicAdmissionDto,
   StudentDetailDto,
 } from "@escolar/shared";
+import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type AcademicTestContext, setupAcademic, type TestUser } from "./helpers";
 
@@ -234,6 +235,19 @@ describe("admisiones en línea", () => {
     expect(family.body).toMatchObject({ status: "aceptada", message: "Traiga los originales el lunes" });
     uploadToken = family.body.uploadToken;
     expect(JSON.stringify(family.body)).not.toContain("Entrevista");
+    // La familia manda la foto del alumno: al matricular pasa a ser su foto
+    const photo = await sharp({
+      create: { width: 600, height: 800, channels: 3, background: { r: 200, g: 90, b: 40 } },
+    })
+      .jpeg()
+      .toBuffer();
+    const sent = await ctx.app.inject({
+      method: "POST",
+      url: `/public/admissions/${schoolId}/applications/${code}/documents?kind=foto`,
+      headers: { "content-type": "image/jpeg", "x-file-name": "foto.jpg", "x-admission-token": uploadToken },
+      payload: photo,
+    });
+    expect(sent.statusCode).toBe(201);
 
     const enrolled = await ctx.call<AdmissionDetailDto>(secretary, "POST", `/admissions/${id}/enroll`, {
       sectionId: s.sectionA.id,
@@ -248,6 +262,7 @@ describe("admisiones en línea", () => {
     expect(student.body).toMatchObject({ firstNames: "Camila Andrea", birthDate: "2019-04-12" });
     expect(student.body.guardians[0]).toMatchObject({ fullName: "Rosa Paz Martínez", isPrimary: true });
     expect(student.body.enrollments[0]).toMatchObject({ sectionId: s.sectionA.id, status: "activa" });
+    expect(student.body.photoVersion).toBeGreaterThan(0);
 
     // Ya matriculada: no cambia de estado ni recibe más documentos
     expect(

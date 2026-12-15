@@ -255,6 +255,8 @@ export interface AttendanceSheetDto {
   students: Array<{
     studentId: string;
     name: string;
+    /** Versión de la foto (ms); null = sin foto. */
+    photoVersion: number | null;
     status: AttendanceStatus | null;
     /** Último día de una suspensión vigente en esta fecha, o null. */
     suspendedUntil: string | null;

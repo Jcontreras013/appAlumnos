@@ -17,6 +17,7 @@ import { SendTransferForm } from "@/app/panel/traslados/forms";
 import { ReportIncidentForm } from "@/components/conduct-forms";
 import { IncidentCard } from "@/components/conduct-incident";
 import { FollowUpEditor } from "@/components/follow-up-editor";
+import { StudentPhoto } from "@/components/student-photo";
 import { TransferHistory } from "@/components/transfer-history";
 import { academic } from "@/lib/academic";
 import { ServiceError } from "@/lib/api";
@@ -24,6 +25,7 @@ import { requireRole } from "@/lib/dal";
 import { identity } from "@/lib/identity";
 import { removeGuardianAction, setPrimaryGuardianAction } from "../actions";
 import { GuardianEditor } from "./guardian-editor";
+import { StudentPhotoEditor } from "./photo-editor";
 import { PortalAccess } from "./portal-access";
 import { StudentAccess } from "./student-access";
 import { AddGuardianForm, EnrollForm, StudentDataForm, TransferForm, WithdrawForm } from "./student-forms";
@@ -97,56 +99,74 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
         <Link href="/panel/alumnos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Alumnos
         </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">
-            {student.firstNames} {student.lastNames}
-          </h1>
-          {current?.status === "activa" ? (
-            <>
-              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-medium text-brand-700">
-                {current.sectionLabel}
-              </span>
-              {!teacher && (
-                <Link
-                  href={`/panel/alumnos/${student.id}/boleta`}
-                  className="btn-secondary px-3 py-1 text-xs"
-                >
-                  Boleta
-                </Link>
-              )}
-              {canEdit && (
-                <Link
-                  href={`/panel/alumnos/${student.id}/constancia`}
-                  className="btn-secondary px-3 py-1 text-xs"
-                >
-                  Constancia de matrícula
-                </Link>
-              )}
-              {canEdit && (
-                <Link
-                  href={`/panel/alumnos/${student.id}/finiquito`}
-                  className="btn-secondary px-3 py-1 text-xs"
-                >
-                  Finiquito de graduación
-                </Link>
-              )}
-            </>
+        <div className="mt-3 flex items-start gap-4 sm:gap-5">
+          {canEdit ? (
+            <StudentPhotoEditor
+              id={student.id}
+              name={`${student.firstNames} ${student.lastNames}`}
+              photoVersion={student.photoVersion}
+            />
           ) : (
-            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-800">
-              {current ? "Retirado este año" : "Sin matrícula este año"}
-            </span>
+            <StudentPhoto
+              id={student.id}
+              name={`${student.firstNames} ${student.lastNames}`}
+              photoVersion={student.photoVersion}
+              size="xl"
+            />
           )}
+          <div className="min-w-0 flex-1 pt-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-semibold text-slate-900">
+                {student.firstNames} {student.lastNames}
+              </h1>
+              {current?.status === "activa" ? (
+                <>
+                  <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-sm font-medium text-brand-700">
+                    {current.sectionLabel}
+                  </span>
+                  {!teacher && (
+                    <Link
+                      href={`/panel/alumnos/${student.id}/boleta`}
+                      className="btn-secondary px-3 py-1 text-xs"
+                    >
+                      Boleta
+                    </Link>
+                  )}
+                  {canEdit && (
+                    <Link
+                      href={`/panel/alumnos/${student.id}/constancia`}
+                      className="btn-secondary px-3 py-1 text-xs"
+                    >
+                      Constancia de matrícula
+                    </Link>
+                  )}
+                  {canEdit && (
+                    <Link
+                      href={`/panel/alumnos/${student.id}/finiquito`}
+                      className="btn-secondary px-3 py-1 text-xs"
+                    >
+                      Finiquito de graduación
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-medium text-amber-800">
+                  {current ? "Retirado este año" : "Sin matrícula este año"}
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-slate-500">
+              {[
+                student.nationalId && `Identidad ${formatNationalId(student.nationalId)}`,
+                age,
+                student.sex && SEX_LABELS[student.sex],
+                student.previousSchool && `Viene de ${student.previousSchool}`,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Sin datos de identidad"}
+            </p>
+          </div>
         </div>
-        <p className="mt-1 text-sm text-slate-500">
-          {[
-            student.nationalId && `Identidad ${formatNationalId(student.nationalId)}`,
-            age,
-            student.sex && SEX_LABELS[student.sex],
-            student.previousSchool && `Viene de ${student.previousSchool}`,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "Sin datos de identidad"}
-        </p>
       </div>
 
       {nuevo && (

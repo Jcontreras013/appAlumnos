@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { Fold, FoldTag } from "@/components/fold";
+import { StudentPhoto } from "@/components/student-photo";
 import { academic, type StudentFilters } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { SectionAccess } from "./section-access";
@@ -96,6 +97,11 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
             {canEdit && (
               <Link href="/panel/alumnos/importar" className="btn-secondary">
                 Importar desde Excel
+              </Link>
+            )}
+            {canEdit && (
+              <Link href="/panel/alumnos/fotos" className="btn-secondary">
+                Subir fotos
               </Link>
             )}
             <Link href="/panel/alumnos/nuevo" className="btn-primary">
@@ -223,15 +229,25 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
                     {list.map((s) => (
                       <tr key={s.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3">
-                          <Link
-                            href={`/panel/alumnos/${s.id}`}
-                            className="font-medium text-slate-900 hover:underline"
-                          >
-                            {s.lastNames}, {s.firstNames}
-                          </Link>
-                          <p className="text-xs tabular-nums text-slate-500">
-                            {formatNationalId(s.nationalId)}
-                          </p>
+                          <div className="flex items-center gap-3">
+                            <StudentPhoto
+                              id={s.id}
+                              name={`${s.lastNames}, ${s.firstNames}`}
+                              photoVersion={s.photoVersion}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <Link
+                                href={`/panel/alumnos/${s.id}`}
+                                className="font-medium text-slate-900 hover:underline"
+                              >
+                                {s.lastNames}, {s.firstNames}
+                              </Link>
+                              <p className="text-xs tabular-nums text-slate-500">
+                                {formatNationalId(s.nationalId)}
+                              </p>
+                            </div>
+                          </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           {s.enrollment ? (

@@ -11,6 +11,7 @@ import {
   type SectionFamilyAccessDto,
   type SectionStudentAccessDto,
   type StudentAccessDto,
+  type StudentPhotoMatchDto,
   studentFieldsSchema,
   withdrawInputSchema,
 } from "@escolar/shared";
@@ -373,4 +374,32 @@ export async function setTeachersEnrollAction(formData: FormData) {
   const { accessToken } = await requireRole("admin");
   await academic.setTeachersEnroll(accessToken, formData.get("teachersEnroll") === "si");
   revalidatePath("/panel", "layout");
+}
+
+const studentIdOf = (formData: FormData) => z.uuid().parse(formData.get("studentId"));
+
+/** Quitar la foto de un alumno (vuelve a verse con sus iniciales). */
+export async function removeStudentPhotoAction(formData: FormData) {
+  const { accessToken } = await writer();
+  const id = studentIdOf(formData);
+  await academic.removeStudentPhoto(accessToken, id);
+  revalidatePath(`/panel/alumnos/${id}`);
+}
+
+/**
+ * Carga de muchas fotos: la página manda las identidades sacadas del nombre de cada archivo y recibe a
+ * qué alumno corresponde cada una (el resto se informa como «no encontrado»).
+ */
+export async function matchStudentPhotosAction(
+  nationalIds: string[],
+): Promise<{ matches: StudentPhotoMatchDto[] } | { error: string }> {
+  const { accessToken } = await writer();
+  const ids = z.array(z.string().max(40)).min(1).max(3000).safeParse(nationalIds);
+  if (!ids.success) return { error: "Elige entre 1 y 3000 fotos." };
+  try {
+    return { matches: await academic.matchStudentPhotos(accessToken, ids.data) };
+  } catch (err) {
+    if (err instanceof ServiceError) return { error: err.message };
+    throw err;
+  }
 }
