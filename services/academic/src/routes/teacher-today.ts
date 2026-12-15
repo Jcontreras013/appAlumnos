@@ -4,7 +4,9 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
   attendanceRecords,
+  classQuizzes,
   classTasks,
+  quizAttempts,
   scheduleBlocks,
   scheduleSlots,
   sections,
@@ -12,14 +14,15 @@ import {
 } from "../db/schema";
 import type { AcademicDeps } from "../deps";
 import { dayOffFor } from "../lib/calendar";
-import { teacherClasses } from "../lib/evaluation";
+import { teacherClasses, teacherGradeClose } from "../lib/evaluation";
 
 /** 1 = lunes … 7 = domingo. */
 const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
 
 /**
  * El inicio del maestro: qué clases tiene hoy (según el horario y los días de su jornada), en qué
- * secciones falta pasar asistencia y qué tareas tienen entregas sin calificar.
+ * secciones falta pasar asistencia, qué tareas y exámenes esperan su nota y cómo van sus notas para el
+ * cierre del parcial.
  */
 export async function teacherTodayRoutes(app: FastifyInstance, { db, today }: AcademicDeps) {
   const staff = {
@@ -32,7 +35,7 @@ export async function teacherTodayRoutes(app: FastifyInstance, { db, today }: Ac
     const weekday = weekdayOf(date);
     const mine = await teacherClasses(db, schoolId, request.auth.userId, date);
     const ids = mine.map((c) => c.assignment.id);
-    const [dayOff, slots, taken, grading] = await Promise.all([
+    const [dayOff, slots, taken, grading, reviewing, close] = await Promise.all([
       dayOffFor(db, schoolId, date),
       ids.length
         ? db
@@ -89,6 +92,33 @@ export async function teacherTodayRoutes(app: FastifyInstance, { db, today }: Ac
             )
             .groupBy(classTasks.id, classTasks.assignmentId, classTasks.title)
         : [],
+      // Exámenes entregados con respuestas abiertas que el maestro todavía no revisa.
+      ids.length
+        ? db
+            .select({
+              quizId: classQuizzes.id,
+              assignmentId: classQuizzes.assignmentId,
+              title: classQuizzes.title,
+              pending: sql<number>`count(*)::int`,
+            })
+            .from(quizAttempts)
+            .innerJoin(classQuizzes, eq(classQuizzes.id, quizAttempts.quizId))
+            .where(
+              and(
+                inArray(classQuizzes.assignmentId, ids),
+                isNotNull(quizAttempts.submittedAt),
+                isNull(quizAttempts.gradedAt),
+              ),
+            )
+            .groupBy(classQuizzes.id, classQuizzes.assignmentId, classQuizzes.title)
+        : [],
+      // El cierre, solo de las clases que da como titular: las que cubre de paso las cierra el titular.
+      teacherGradeClose(
+        db,
+        schoolId,
+        mine.filter((c) => !c.substituting).map((c) => c.assignment),
+        date,
+      ),
     ]);
     const takenSet = new Set(taken.map((t) => t.sectionId));
     const classes: TeacherTodayDto["classes"] = [];
@@ -119,14 +149,26 @@ export async function teacherTodayRoutes(app: FastifyInstance, { db, today }: Ac
     const labelOf = new Map(
       mine.map((c) => [c.assignment.id, `${c.assignment.subjectName} · ${c.assignment.sectionLabel}`]),
     );
+    const toGrade: TeacherTodayDto["toGrade"] = [
+      ...grading.map((g) => ({ kind: "tarea" as const, id: g.taskId, ...g })),
+      ...reviewing.map((q) => ({ kind: "examen" as const, id: q.quizId, ...q })),
+    ]
+      .map(({ kind, id, assignmentId, title, pending }) => ({
+        kind,
+        id,
+        assignmentId,
+        title,
+        pending,
+        label: labelOf.get(assignmentId) ?? "",
+      }))
+      .sort((x, y) => y.pending - x.pending);
     return {
       date,
       dayOff,
       classes,
-      toGrade: grading
-        .map((g) => ({ ...g, label: labelOf.get(g.assignmentId) ?? "" }))
-        .sort((x, y) => y.pending - x.pending)
-        .slice(0, 8),
+      toGrade: toGrade.slice(0, 8),
+      toGradeTotal: toGrade.reduce((sum, t) => sum + t.pending, 0),
+      close,
     };
   });
 }

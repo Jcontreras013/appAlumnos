@@ -118,28 +118,33 @@ export default async function PanelHome() {
           overdueStudents: balances ? balances.filter((b) => b.overdueCents > 0).length : 0,
           canPay: user.role !== "coordinador",
         })
-      : [];
+      : user.role === "docente" && today
+        ? teacherTiles(today, myPlans)
+        : [];
   // El resumen del banner: lo que pide atención (lo más urgente primero) o, si no hay nada, «al día».
   const summary: SummaryChip[] = tiles
     .filter((t) => t.chip && (t.tone === "bad" || t.tone === "warn"))
     .map((t) => ({ text: t.chip ?? "", tone: t.tone }));
-  if (today && !office) {
-    if (today.classes.length)
-      summary.push({
-        text: `${today.classes.length} ${today.classes.length === 1 ? "clase hoy" : "clases hoy"}`,
-        tone: "ok",
-      });
-    if (today.toGrade.length) summary.push({ text: `${today.toGrade.length} por calificar`, tone: "warn" });
-  }
-  if (office && follow && summary.length === 0) summary.push({ text: "Todo al día", tone: "ok" });
+  if (today && !office && today.classes.length)
+    summary.unshift({
+      text: `${today.classes.length} ${today.classes.length === 1 ? "clase hoy" : "clases hoy"}`,
+      tone: "none",
+    });
+  if (tiles.length && !summary.some((c) => c.tone === "bad" || c.tone === "warn"))
+    summary.push({ text: "Todo al día", tone: "ok" });
 
   return (
     <div className="space-y-8">
       {banner(summary.slice(0, 4))}
       {setup && setupPending && <SetupChecklist steps={setup} />}
       {office && follow && <OfficeToday follow={follow} tiles={tiles} />}
+      {!office && tiles.length > 0 && (
+        <section className="space-y-3">
+          <SectionTitle>Tu día</SectionTitle>
+          <TileGrid tiles={tiles} />
+        </section>
+      )}
       {today && (today.classes.length > 0 || user.role === "docente") && <TeacherToday today={today} />}
-      {myPlans && <WeekPlans board={myPlans} />}
       {today && today.toGrade.length > 0 && <ToGrade today={today} />}
     </div>
   );
@@ -168,8 +173,9 @@ function greetingNow() {
 }
 
 // En el banner el blanco es fijo (#fff): en modo oscuro «white» pasa a ser la superficie oscura.
+// Solo las alertas llevan color; lo demás va en blanco, que se ve sobre cualquier color del centro.
 const DOTS: Record<Tone, string> = {
-  ok: "bg-emerald-400",
+  ok: "bg-[#fff]",
   warn: "bg-amber-400",
   bad: "bg-red-400",
   none: "bg-[#fff]",
@@ -273,7 +279,6 @@ function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay
   const missing = attendance.sections - attendance.sectionsRecordedToday;
   const toReview = board?.totals.enviada ?? 0;
   const atRisk = follow.studentsAtRisk.length;
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const tiles: TileData[] = [];
   if (attendance.dayOff)
     tiles.push({
@@ -383,8 +388,7 @@ function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay
         : undefined,
     });
   }
-  const order: Record<Tone, number> = { bad: 0, warn: 1, none: 2, ok: 3 };
-  return tiles.sort((a, b) => order[a.tone] - order[b.tone]);
+  return tiles.sort(byUrgency);
 }
 
 function OfficeToday({ follow, tiles }: { follow: SchoolFollowUpDto; tiles: TileData[] }) {
@@ -444,7 +448,7 @@ function riskReason(s: SchoolFollowUpDto["studentsAtRisk"][number]) {
 
 function TeacherToday({ today }: { today: TeacherTodayDto }) {
   return (
-    <section className="space-y-3">
+    <section id="clases-de-hoy" className="scroll-mt-24 space-y-3">
       <SectionTitle>Tus clases de hoy</SectionTitle>
       {today.dayOff ? (
         <p className="card flex items-center gap-3 p-4 text-sm text-slate-600">
@@ -505,60 +509,149 @@ function TeacherToday({ today }: { today: TeacherTodayDto }) {
   );
 }
 
-function WeekPlans({ board }: { board: PlanBoardDto }) {
-  if (!board.rows.length) return null;
-  const { totals } = board;
-  const toDo = totals.sin_iniciar + totals.borrador + totals.devuelta;
-  return (
-    <section className="space-y-3">
-      <SectionTitle>Planificación de la semana</SectionTitle>
-      <Link
-        href="/panel/planificacion"
-        className="card flex flex-wrap items-center gap-4 p-4 transition hover:border-brand-500"
-      >
-        <span
-          className={`grid size-11 place-items-center rounded-xl ${toDo ? "bg-amber-50 text-amber-700" : "bg-brand-50 text-brand-700"}`}
-        >
-          <Icon name="planner" className="size-6" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-medium text-slate-900">
-            {board.dayOff
-              ? "Semana sin clases: no se pide planificación"
-              : toDo
-                ? `${toDo} ${toDo === 1 ? "clase por planificar" : "clases por planificar"}`
-                : "Todo entregado"}
-          </p>
-          <p className="text-sm text-slate-500">
-            {totals.devuelta > 0 &&
-              `${totals.devuelta} devuelta${totals.devuelta === 1 ? "" : "s"} con observaciones · `}
-            {totals.enviada} en revisión · {totals.aprobada} aprobada{totals.aprobada === 1 ? "" : "s"}
-            {totals.atrasadas > 0 && ` · ${totals.atrasadas} atrasada${totals.atrasadas === 1 ? "" : "s"}`}
-          </p>
-        </div>
-        <Icon name="arrow" className="size-5 text-slate-400" />
-      </Link>
-    </section>
-  );
+/** Las tarjetas del maestro: su asistencia de hoy, lo que espera nota, su planificación y el cierre. */
+function teacherTiles(today: TeacherTodayDto, plans: PlanBoardDto | null): TileData[] {
+  const tiles: TileData[] = [];
+  // La asistencia se pasa por sección (no por clase): tres materias en el mismo grado son una sola lista.
+  const sections = [...new Map(today.classes.map((c) => [c.sectionId, c])).values()];
+  const missing = sections.filter((c) => !c.attendanceTaken);
+  if (today.dayOff)
+    tiles.push({
+      icon: "calendar",
+      title: "Hoy no hay clases",
+      value: today.dayOff.name,
+      tone: "none",
+      href: "/panel/horario",
+      action: "Ver tu horario",
+    });
+  else if (sections.length)
+    tiles.push({
+      icon: "clipboard",
+      title: "Asistencia de hoy",
+      value: `${sections.length - missing.length} de ${sections.length}`,
+      progress: (sections.length - missing.length) / sections.length,
+      detail: !missing.length
+        ? "Ya pasaste la asistencia de todas tus secciones"
+        : missing.length <= 2
+          ? `Falta ${missing.map((c) => c.sectionLabel).join(" y ")}`
+          : `${plural(missing.length, "sección", "secciones")} sin pasar asistencia`,
+      tone: missing.length ? "warn" : "ok",
+      href:
+        missing.length === 1 && missing[0]
+          ? (`/panel/cuaderno/asistencia/${missing[0].sectionId}` as Route)
+          : ("/panel#clases-de-hoy" as Route),
+      action: missing.length === 1 ? "Pasarla ahora" : "Ver tus clases",
+      chip: missing.length ? `${plural(missing.length, "sección", "secciones")} sin asistencia` : undefined,
+    });
+
+  const total = today.toGradeTotal;
+  const only = today.toGrade.length === 1 ? today.toGrade[0] : undefined;
+  const tasks = today.toGrade.filter((t) => t.kind === "tarea").length;
+  const exams = today.toGrade.length - tasks;
+  const listed = today.toGrade.reduce((sum, t) => sum + t.pending, 0);
+  tiles.push({
+    icon: "check",
+    title: "Por calificar",
+    value: String(total),
+    detail: !total
+      ? "No tienes entregas pendientes"
+      : only
+        ? `${only.title} · ${only.label}`
+        : listed < total
+          ? "Entregas de varias tareas y exámenes"
+          : `Entregas en ${[
+              tasks && plural(tasks, "tarea", "tareas"),
+              exams && plural(exams, "examen", "exámenes"),
+            ]
+              .filter(Boolean)
+              .join(" y ")}`,
+    tone: total ? "warn" : "ok",
+    href: only ? toGradeHref(only) : total ? ("/panel#por-calificar" as Route) : "/panel/aula",
+    action: !total ? "Ir al aula virtual" : only ? "Calificar" : "Ver la lista",
+    chip: total ? `${total} por calificar` : undefined,
+  });
+
+  if (plans?.rows.length) {
+    const { totals } = plans;
+    const toDo = totals.sin_iniciar + totals.borrador + totals.devuelta;
+    const delivered = totals.enviada + totals.aprobada;
+    const notes = [
+      totals.devuelta > 0 && `${plural(totals.devuelta, "devuelta", "devueltas")} con observaciones`,
+      totals.atrasadas > 0 && `${plural(totals.atrasadas, "atrasada", "atrasadas")}`,
+    ].filter(Boolean);
+    tiles.push(
+      plans.dayOff
+        ? {
+            icon: "planner",
+            title: "Planificación de la semana",
+            value: "Sin clases",
+            detail: "Esta semana no se pide planificación",
+            tone: "none",
+            href: "/panel/planificacion",
+            action: "Ver la planificación",
+          }
+        : {
+            icon: "planner",
+            title: toDo ? "Planificaciones por hacer" : "Planificación de la semana",
+            value: toDo ? String(toDo) : "Al día",
+            progress: toDo + delivered ? delivered / (toDo + delivered) : undefined,
+            detail: notes.length
+              ? notes.join(" · ")
+              : `${delivered} de ${toDo + delivered} entregadas · ${totals.enviada} en revisión`,
+            tone: totals.atrasadas > 0 ? "bad" : toDo ? "warn" : "ok",
+            href: "/panel/planificacion",
+            action: toDo ? "Planificar" : "Ver la planificación",
+            chip:
+              totals.atrasadas > 0
+                ? plural(totals.atrasadas, "planificación atrasada", "planificaciones atrasadas")
+                : toDo
+                  ? plural(toDo, "planificación por hacer", "planificaciones por hacer")
+                  : undefined,
+          },
+    );
+  }
+
+  const close = today.close;
+  if (close) {
+    const soon = close.daysToClose <= 7 && close.complete < close.total;
+    tiles.push({
+      icon: "grades",
+      title: `Cierre de notas · ${close.period.name}`,
+      value: close.daysToClose === 0 ? "Hoy" : plural(close.daysToClose, "día", "días"),
+      progress: close.total ? close.complete / close.total : undefined,
+      detail: `${close.complete} de ${plural(close.total, "clase", "clases")} con las notas completas`,
+      tone: close.total && close.complete === close.total ? "ok" : soon ? "warn" : "none",
+      href: "/panel/cuaderno",
+      action: "Ir a tus notas",
+      chip: soon
+        ? close.daysToClose === 0
+          ? "El cierre de notas es hoy"
+          : `Cierre de notas en ${plural(close.daysToClose, "día", "días")}`
+        : undefined,
+    });
+  }
+  return tiles.sort(byUrgency);
 }
+
+const toGradeHref = (t: TeacherTodayDto["toGrade"][number]) =>
+  `/panel/aula/${t.assignmentId}/${t.kind === "examen" ? "examenes" : "tareas"}/${t.id}` as Route;
 
 function ToGrade({ today }: { today: TeacherTodayDto }) {
   return (
-    <section className="space-y-3">
+    <section id="por-calificar" className="scroll-mt-24 space-y-3">
       <SectionTitle>Por calificar</SectionTitle>
       <ul className="card divide-y divide-slate-100">
         {today.toGrade.map((t) => (
-          <li key={t.taskId}>
-            <Link
-              href={`/panel/aula/${t.assignmentId}/tareas/${t.taskId}` as Route}
-              className="flex items-center gap-3 p-4 hover:bg-slate-50"
-            >
+          <li key={`${t.kind}-${t.id}`}>
+            <Link href={toGradeHref(t)} className="flex items-center gap-3 p-4 hover:bg-slate-50">
               <span className="grid h-7 min-w-7 place-items-center rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-800">
                 {t.pending}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-slate-900">{t.title}</span>
-                <span className="block truncate text-sm text-slate-500">{t.label}</span>
+                <span className="block truncate text-sm text-slate-500">
+                  {t.kind === "examen" ? "Examen" : "Tarea"} · {t.label}
+                </span>
               </span>
               <Icon name="arrow" className="size-5 text-slate-400" />
             </Link>
@@ -607,6 +700,12 @@ function quickActions(role: string): QuickAction[] {
 
 // ───────────────────────────── Piezas ─────────────────────────────
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+// Lo urgente (rojo) primero, luego lo pendiente, lo informativo y al final lo que está al día.
+const URGENCY: Record<Tone, number> = { bad: 0, warn: 1, none: 2, ok: 3 };
+const byUrgency = (a: TileData, b: TileData) => URGENCY[a.tone] - URGENCY[b.tone];
+
 function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{children}</h2>;
 }
@@ -640,13 +739,14 @@ const STRIPES: Record<Tone, string> = {
   none: "bg-brand-500",
 };
 
-// Sin huecos: en la computadora (12 columnas) 5 tarjetas quedan 2 anchas arriba y 3 abajo; en la
+// Sin huecos: en la computadora (12 columnas) 5 tarjetas quedan 2 anchas arriba y 3 abajo, y 4 en dos filas; en la
 // tableta (2 columnas), si son impares, la primera (la más urgente) ocupa la fila entera.
 const SPANS: Record<number, string[]> = {
   1: ["lg:col-span-12"],
   2: ["lg:col-span-6", "lg:col-span-6"],
   3: ["lg:col-span-4", "lg:col-span-4", "lg:col-span-4"],
-  4: ["lg:col-span-3", "lg:col-span-3", "lg:col-span-3", "lg:col-span-3"],
+  // Cuatro en una fila quedan angostas y los títulos se parten: mejor dos y dos.
+  4: ["lg:col-span-6", "lg:col-span-6", "lg:col-span-6", "lg:col-span-6"],
   5: ["lg:col-span-6", "lg:col-span-6", "lg:col-span-4", "lg:col-span-4", "lg:col-span-4"],
 };
 
