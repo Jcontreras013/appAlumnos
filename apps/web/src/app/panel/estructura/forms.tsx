@@ -1,11 +1,10 @@
 "use client";
 
 import { defaultPeriods, type GradingPeriodDto, PERIOD_NAMES } from "@escolar/shared";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Field, FormAlert, SelectField, SubmitButton } from "@/components/form-controls";
 import { initialFormState } from "@/lib/form-state";
 import {
-  createAssignmentAction,
   createGradeAction,
   createSectionAction,
   createShiftAction,
@@ -33,39 +32,139 @@ export function YearForm() {
   );
 }
 
-export function GradeForm() {
+/** Botón «+ Agregar grado» que se abre en una tarjeta con el formulario (orden ya sugerido). */
+export function NewGradeInline({ nextOrder }: { nextOrder: number }) {
+  const [open, setOpen] = useState(0);
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen((n) => n + 1)}
+        className="flex min-h-32 w-full items-center justify-center rounded-xl border-2 border-dashed border-slate-300 p-5 text-sm font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
+      >
+        + Agregar grado
+      </button>
+    );
+  }
+  return <GradeFormCard key={open} nextOrder={nextOrder} onClose={() => setOpen(0)} />;
+}
+
+function GradeFormCard({ nextOrder, onClose }: { nextOrder: number; onClose: () => void }) {
   const [state, action] = useActionState(createGradeAction, initialFormState);
+  useEffect(() => {
+    if (state.ok) onClose();
+  }, [state, onClose]);
   return (
-    <form action={action} className="space-y-3" noValidate>
+    <form action={action} className="card space-y-3 border-brand-300 p-4" noValidate>
+      <h3 className="font-semibold text-slate-900">Nuevo grado</h3>
       <FormAlert state={state} />
-      <div className="grid grid-cols-[1fr_6rem] gap-3">
-        <Field name="name" label="Grado" placeholder="Primer grado" required state={state} />
-        <Field name="sortOrder" label="Orden" type="number" min={0} placeholder="1" state={state} />
+      <div className="grid grid-cols-[1fr_5rem] gap-3">
+        <Field
+          idPrefix="nuevo-grado"
+          name="name"
+          label="Grado"
+          placeholder="Primer grado"
+          required
+          autoFocus
+          state={state}
+        />
+        <Field
+          idPrefix="nuevo-grado"
+          name="sortOrder"
+          label="Orden"
+          type="number"
+          min={0}
+          defaultValue={state.values?.sortOrder ?? String(nextOrder)}
+          state={state}
+        />
       </div>
-      <SubmitButton pendingText="Guardando…">Agregar grado</SubmitButton>
+      <p className="text-xs text-slate-500">El orden dice en qué lugar sale el grado en las listas.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton pendingText="Guardando…">Agregar grado</SubmitButton>
+        <button type="button" className="text-sm text-slate-600 hover:underline" onClick={onClose}>
+          Cancelar
+        </button>
+      </div>
     </form>
   );
 }
 
-export function SectionForm({
+/** «+ Sección» dentro de la tarjeta del grado: el grado ya va elegido y la letra sugerida. */
+export function NewSectionInline({
+  gradeId,
+  gradeName,
   schoolYearId,
-  grades,
   years,
   shifts = [],
+  suggested,
 }: {
+  gradeId: string;
+  gradeName: string;
   schoolYearId: string;
-  grades: Option[];
-  /** Si hay más de un año, se puede preparar las secciones del año siguiente. */
+  /** Si hay años siguientes ya creados, se pueden preparar sus secciones. */
   years: Option[];
   /** Jornadas del centro (vacío = todas de lunes a viernes). */
   shifts?: Option[];
+  /** La letra que sigue (A, B, C…). */
+  suggested: string;
+}) {
+  const [open, setOpen] = useState(0);
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen((n) => n + 1)}
+        aria-label={`Agregar sección a ${gradeName}`}
+        className="rounded-lg border border-dashed border-slate-300 px-2.5 py-1 text-sm font-semibold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
+      >
+        + Sección
+      </button>
+    );
+  }
+  return (
+    <SectionFormInline
+      key={open}
+      gradeId={gradeId}
+      gradeName={gradeName}
+      schoolYearId={schoolYearId}
+      years={years}
+      shifts={shifts}
+      suggested={suggested}
+      onClose={() => setOpen(0)}
+    />
+  );
+}
+
+function SectionFormInline({
+  gradeId,
+  gradeName,
+  schoolYearId,
+  years,
+  shifts,
+  suggested,
+  onClose,
+}: {
+  gradeId: string;
+  gradeName: string;
+  schoolYearId: string;
+  years: Option[];
+  shifts: Option[];
+  suggested: string;
+  onClose: () => void;
 }) {
   const [state, action] = useActionState(createSectionAction, initialFormState);
+  useEffect(() => {
+    if (state.ok) onClose();
+  }, [state, onClose]);
+  const prefix = `seccion-${gradeId}`;
   return (
-    <form action={action} className="space-y-3" noValidate>
+    <form action={action} className="w-full space-y-3 rounded-lg bg-slate-50 p-3" noValidate>
+      <p className="text-sm font-semibold text-slate-900">Nueva sección de {gradeName}</p>
       <FormAlert state={state} />
+      <input type="hidden" name="gradeId" value={gradeId} />
       {years.length > 1 ? (
         <SelectField
+          idPrefix={prefix}
           name="schoolYearId"
           label="Año lectivo"
           options={years}
@@ -75,13 +174,29 @@ export function SectionForm({
       ) : (
         <input type="hidden" name="schoolYearId" value={schoolYearId} />
       )}
-      <SelectField name="gradeId" label="Grado" options={grades} placeholder="Elige…" state={state} />
       <div className="grid grid-cols-2 gap-3">
-        <Field name="name" label="Sección" placeholder="A" required state={state} />
-        <Field name="capacity" label="Cupo" type="number" min={1} placeholder="Sin límite" state={state} />
+        <Field
+          idPrefix={prefix}
+          name="name"
+          label="Sección"
+          defaultValue={state.values?.name ?? suggested}
+          required
+          autoFocus
+          state={state}
+        />
+        <Field
+          idPrefix={prefix}
+          name="capacity"
+          label="Cupo"
+          type="number"
+          min={1}
+          placeholder="Sin límite"
+          state={state}
+        />
       </div>
       {shifts.length > 0 && (
         <SelectField
+          idPrefix={prefix}
           name="shiftId"
           label="Jornada"
           options={shifts}
@@ -89,52 +204,41 @@ export function SectionForm({
           state={state}
         />
       )}
-      <SubmitButton pendingText="Guardando…">Agregar sección</SubmitButton>
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton pendingText="Guardando…">Agregar sección</SubmitButton>
+        <button type="button" className="text-sm text-slate-600 hover:underline" onClick={onClose}>
+          Cancelar
+        </button>
+      </div>
     </form>
   );
 }
 
-export function SubjectForm() {
+/** Una materia nueva en una sola línea: nombre, idioma y listo. */
+export function SubjectRowForm() {
   const [state, action] = useActionState(createSubjectAction, initialFormState);
   return (
     <form action={action} className="space-y-3" noValidate>
       <FormAlert state={state} />
-      <Field name="name" label="Materia" placeholder="Matemáticas" required state={state} />
-      <SelectField
-        name="language"
-        label="Se imparte en"
-        options={LANGUAGE_OPTIONS}
-        defaultValue="es"
-        state={state}
-      />
-      <SubmitButton pendingText="Guardando…">Agregar materia</SubmitButton>
-    </form>
-  );
-}
-
-export function AssignmentForm({
-  sections,
-  subjects,
-  teachers,
-}: {
-  sections: Option[];
-  subjects: Option[];
-  teachers: Option[];
-}) {
-  const [state, action] = useActionState(createAssignmentAction, initialFormState);
-  return (
-    <form action={action} className="space-y-3" noValidate>
-      <FormAlert state={state} />
-      <SelectField name="sectionId" label="Sección" options={sections} placeholder="Elige…" state={state} />
-      <SelectField name="subjectId" label="Materia" options={subjects} placeholder="Elige…" state={state} />
-      <SelectField
-        name="teacherUserId"
-        label="Docente"
-        options={teachers}
-        placeholder={teachers.length ? "Elige…" : "Primero crea usuarios con rol Docente"}
-        state={state}
-      />
-      <SubmitButton pendingText="Asignando…">Asignar docente</SubmitButton>
+      <div className="grid items-end gap-3 sm:grid-cols-[1fr_11rem_auto]">
+        <Field
+          idPrefix="nueva-materia"
+          name="name"
+          label="Nueva materia"
+          placeholder="Matemáticas"
+          required
+          state={state}
+        />
+        <SelectField
+          idPrefix="nueva-materia"
+          name="language"
+          label="Se imparte en"
+          options={LANGUAGE_OPTIONS}
+          defaultValue="es"
+          state={state}
+        />
+        <SubmitButton pendingText="Guardando…">Agregar materia</SubmitButton>
+      </div>
     </form>
   );
 }

@@ -28,8 +28,8 @@ export function RoleEditor({ user }: { user: { id: string; name: string; role: R
             state={state}
           />
           <p className="text-xs text-slate-500">
-            Vale desde su próximo ingreso. Si deja de dar clases, reasigna sus materias en Estructura
-            académica con «Cambiar docente».
+            Vale desde su próximo ingreso. Si deja de dar clases, reasigna sus materias en «Año, grados y
+            materias» → «Maestros por clase».
           </p>
         </>
       )}

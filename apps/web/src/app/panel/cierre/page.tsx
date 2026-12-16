@@ -34,7 +34,7 @@ export default async function YearClosePage({ searchParams }: PageProps<"/panel/
         </div>
         <p className="card p-6 text-sm text-slate-700">
           Para pasar a los alumnos al año siguiente, primero crea el año lectivo siguiente y sus secciones en{" "}
-          <Link href="/panel/estructura" className="font-semibold text-brand-700 hover:underline">
+          <Link href="/panel/estructura?paso=anio" className="font-semibold text-brand-700 hover:underline">
             Año, grados y materias
           </Link>
           . Mientras tanto, los docentes ya pueden registrar las recuperaciones desde «Notas finales y
