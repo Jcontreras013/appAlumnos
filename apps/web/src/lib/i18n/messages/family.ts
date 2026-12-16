@@ -17,8 +17,6 @@ export const family = defineMessages(
   {
     home: {
       title: "Mis hijos",
-      hello: (name: string) => `Hola, ${name}`,
-      intro: (school: string) => `Notas, asistencia y tareas de tus hijos en ${school}.`,
       notices: "Avisos del centro",
       empty: "Tu cuenta todavía no tiene alumnos asociados en este centro. Comunícate con la secretaría.",
       noEnrollment: "Sin matrícula vigente",
@@ -31,6 +29,27 @@ export const family = defineMessages(
       homework: "Tareas",
       thisWeek: "esta semana",
       lowIn: (subjects: string) => `Va bajo en: ${subjects}`,
+    },
+    /** La bienvenida de arriba (el banner con el color del centro) de la familia y del alumno. */
+    banner: {
+      family: "Familia",
+      overdue: "Pago vencido",
+      needsSupport: (name: string) => `${name} necesita apoyo`,
+      toConfirm: (n: number) => plural(n, "aviso por confirmar", "avisos por confirmar"),
+      newAnswers: (n: number) => plural(n, "respuesta nueva", "respuestas nuevas"),
+      allGood: "Todo al día",
+      ask: "Escribir a un maestro",
+      payments: "Pagos",
+      classes: "Clases de mis hijos",
+      library: "Biblioteca",
+      classesToday: (n: number) => plural(n, "clase hoy", "clases hoy"),
+      lowSubjects: (n: number) => `Vas bajo en ${plural(n, "materia", "materias")}`,
+      missed: (n: number) => `${plural(n, "falta", "faltas")} en 30 días`,
+      onTrack: "Vas al día",
+      myClasses: "Mis clases",
+      myGrades: "Mis notas",
+      chats: "Chats",
+      myPayments: "Mis pagos",
     },
     child: {
       title: "Mi hijo",
@@ -178,8 +197,6 @@ export const family = defineMessages(
   {
     home: {
       title: "My children",
-      hello: (name) => `Hi, ${name}`,
-      intro: (school) => `Grades, attendance and homework for your children at ${school}.`,
       notices: "School notices",
       empty:
         "Your account doesn't have any students linked at this school yet. Please contact the school office.",
@@ -193,6 +210,26 @@ export const family = defineMessages(
       homework: "Homework",
       thisWeek: "this week",
       lowIn: (subjects) => `Struggling in: ${subjects}`,
+    },
+    banner: {
+      family: "Family",
+      overdue: "Payment overdue",
+      needsSupport: (name) => `${name} needs support`,
+      toConfirm: (n) => plural(n, "notice to confirm", "notices to confirm"),
+      newAnswers: (n) => plural(n, "new reply", "new replies"),
+      allGood: "All caught up",
+      ask: "Message a teacher",
+      payments: "Payments",
+      classes: "My children's classes",
+      library: "Library",
+      classesToday: (n) => plural(n, "class today", "classes today"),
+      lowSubjects: (n) => `Struggling in ${plural(n, "subject", "subjects")}`,
+      missed: (n) => `${plural(n, "absence", "absences")} in 30 days`,
+      onTrack: "On track",
+      myClasses: "My classes",
+      myGrades: "My grades",
+      chats: "Chats",
+      myPayments: "My payments",
     },
     child: {
       title: "My child",

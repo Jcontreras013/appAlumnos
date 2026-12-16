@@ -3,10 +3,11 @@ import Link from "next/link";
 import { AnnouncementAnswer } from "@/components/announcement-answer";
 import { AnnouncementList } from "@/components/announcement-list";
 import { FamilyWeek } from "@/components/family-week";
+import { type BannerAction, type BannerChip, HomeBanner } from "@/components/home-banner";
 import { StudentPhoto } from "@/components/student-photo";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
-import { getPanelT } from "@/lib/i18n/server";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getPanelT()).family.home.title };
@@ -14,22 +15,60 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const pct = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)}%`);
 
+const firstNameOf = (name: string) => name.split(" ")[0] ?? name;
+
 export default async function FamilyHomePage() {
   const session = await requireRole("padre");
-  const t = (await getPanelT()).family.home;
-  const [children, announcements, weeks] = await Promise.all([
-    academic.familyChildren(session.accessToken),
-    academic.familyAnnouncements(session.accessToken).catch(() => []),
-    academic.familyWeek(session.accessToken).catch(() => []),
+  const token = session.accessToken;
+  const [messages, locale] = await Promise.all([getPanelT(), getPanelLocale()]);
+  const t = messages.family.home;
+  const b = messages.family.banner;
+  const count = (load: () => Promise<{ count: number }>) =>
+    load().then(
+      (r) => r.count,
+      () => 0,
+    );
+  const [children, announcements, weeks, toConfirm, newAnswers] = await Promise.all([
+    academic.familyChildren(token),
+    academic.familyAnnouncements(token).catch(() => []),
+    academic.familyWeek(token).catch(() => []),
+    count(() => academic.pendingAcks(token)),
+    count(() => academic.unseenInquiryAnswers(token)),
   ]);
-  const firstName = session.user.name.split(" ")[0];
+  const needsSupport = (c: (typeof children)[number]) => c.subjectsAtRisk.length > 0 || c.absences30d >= 5;
+
+  // Lo que pide atención hoy: pagos vencidos, hijos que necesitan apoyo, avisos por confirmar y
+  // respuestas nuevas de los maestros. Si no hay nada, «Todo al día».
+  const overdue = weeks.some((w) => w.overdueCharges > 0);
+  const summary: BannerChip[] = [];
+  if (overdue) summary.push({ text: b.overdue, tone: "bad" });
+  for (const c of children.filter(needsSupport))
+    summary.push({ text: b.needsSupport(firstNameOf(c.name)), tone: "warn" });
+  if (toConfirm) summary.push({ text: b.toConfirm(toConfirm), tone: "warn" });
+  if (newAnswers) summary.push({ text: b.newAnswers(newAnswers), tone: "none" });
+  if (children.length && !summary.some((c) => c.tone === "bad" || c.tone === "warn"))
+    summary.push({ text: b.allGood, tone: "ok" });
+
+  // Con un pago vencido, «Pagos» va primero (resaltado).
+  const pay: BannerAction = { href: "/panel/pagos/familia", label: b.payments, icon: "wallet" };
+  const actions: BannerAction[] = [
+    ...(overdue ? [pay] : []),
+    { href: "/panel/consultas", label: b.ask, icon: "message" },
+    ...(overdue ? [] : [pay]),
+    { href: "/panel/aula", label: b.classes, icon: "book" },
+    { href: "/panel/biblioteca", label: b.library, icon: "library" },
+  ];
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{t.hello(firstName ?? "")}</h1>
-        <p className="mt-1 text-sm text-slate-500">{t.intro(session.school?.name ?? "")}</p>
-      </div>
+      <HomeBanner
+        firstName={firstNameOf(session.user.name)}
+        subtitle={`${b.family} · ${session.school?.name ?? ""}`}
+        school={session.school}
+        summary={summary.slice(0, 4)}
+        actions={actions}
+        locale={locale}
+      />
 
       <FamilyWeek weeks={weeks} />
 
@@ -60,7 +99,7 @@ export default async function FamilyHomePage() {
                     <p className="text-sm text-slate-500">{c.sectionLabel ?? t.noEnrollment}</p>
                   </div>
                 </div>
-                {c.subjectsAtRisk.length > 0 || c.absences30d >= 5 ? (
+                {needsSupport(c) ? (
                   <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
                     {t.needsSupport}
                   </span>
