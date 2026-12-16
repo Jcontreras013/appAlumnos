@@ -43,7 +43,8 @@ export default async function FollowUpPage({ searchParams }: PageProps<"/panel/s
       <div className="space-y-4">
         <Title subtitle="Sin año lectivo vigente" />
         <div className="card p-8 text-center text-sm text-slate-500">
-          Configura el año lectivo en «Año, grados y materias» para ver el avance de notas y la asistencia.
+          Crea el año lectivo en «Configuración» → «Año lectivo y jornadas» para ver el avance de notas y la
+          asistencia.
         </div>
       </div>
     );

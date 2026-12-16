@@ -36,7 +36,7 @@ import { MODULES } from "@/lib/modules";
 import { currentAccount, openAccounts, scriptNonce } from "@/lib/session";
 import { idleMinutes } from "@/lib/session-cookies";
 import { SETTINGS_PATHS, settingsSearchItems } from "@/lib/settings";
-import { SIDEBAR_COOKIE } from "@/lib/sidebar";
+import { MENU_COOKIE, parseOpenGroups, SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { endSupportAction, logoutAction, switchMembershipAction } from "./actions";
 
@@ -69,6 +69,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const nav = t.shell.items;
   // En la computadora la barra lateral se puede esconder (se recuerda en el navegador).
   const sidebarHidden = jar.get(SIDEBAR_COOKIE)?.value === "oculta";
+  // Los grupos del menú que cada quien dejó abiertos.
+  const openGroups = parseOpenGroups(jar.get(MENU_COOKIE)?.value);
   // Claro, oscuro o como el teléfono (globals.css pinta según data-tema).
   const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   // Una copia vendida sin licencia válida no muestra el panel.
@@ -80,62 +82,77 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const is = (...roles: Role[]) => roles.includes(user.role);
   // En modo soporte no hay mensajes: nadie recibe mensajes personales a nombre de la dirección.
   const messaging = !gated && !support && is(...MESSAGING_ROLES);
-  // Si el servicio no responde, el menú sale igual (sin contador).
-  const unreadMessages = messaging
-    ? ((await identity.unreadMessages(accessToken).catch(() => null))?.conversations ?? 0)
-    : 0;
-  // Si la dirección activó la matrícula por maestros, el maestro ve «Matrícula» en el menú.
-  const teachersEnroll =
+  // Los números del menú se piden a la vez (no uno tras otro). Si un servicio no responde, el menú sale
+  // igual, sin ese número.
+  const count = (wanted: boolean, load: () => Promise<{ count: number }>) =>
+    wanted && !gated
+      ? load().then(
+          (r) => r.count,
+          () => 0,
+        )
+      : Promise.resolve(0);
+  const [
+    unreadMessages,
+    teachersEnroll,
+    pendingRequests,
+    pendingTransfers,
+    pendingAdmissions,
+    pendingReferrals,
+    ownPayments,
+    pendingInquiries,
+    pendingExcuses,
+    unseenAnswers,
+    pendingAcks,
+    teachesToo,
+  ] = await Promise.all([
+    messaging
+      ? identity.unreadMessages(accessToken).then(
+          (r) => r.conversations,
+          () => 0,
+        )
+      : 0,
+    // Si la dirección activó la matrícula por maestros, el maestro ve «Matrícula» en el menú.
     !gated && is("docente")
-      ? ((await academic.enrollmentSettings(accessToken).catch(() => null))?.teachersEnroll ?? false)
-      : false;
-  // Solicitudes de la secretaría que esperan a la dirección (número en el menú).
-  const pendingRequests =
-    !gated && is("admin")
-      ? ((await academic.pendingChangeRequests(accessToken).catch(() => null))?.count ?? 0)
-      : 0;
-  // Alumnos que otros centros trasladaron aquí y esperan que la oficina los reciba (número en el menú).
-  const pendingTransfers =
-    !gated && is("admin", "secretaria")
-      ? ((await academic.pendingTransfers(accessToken).catch(() => null))?.count ?? 0)
-      : 0;
-  // Solicitudes de admisión nuevas que nadie ha abierto (número en el menú).
-  const pendingAdmissions =
-    !gated && is("admin", "secretaria")
-      ? ((await academic.pendingAdmissions(accessToken).catch(() => null))?.count ?? 0)
-      : 0;
-  // Derivaciones que esperan a psicología (número en el menú).
-  const pendingReferrals =
+      ? academic.enrollmentSettings(accessToken).then(
+          (r) => r.teachersEnroll,
+          () => false,
+        )
+      : false,
+    // Solicitudes de la secretaría de antes del cambio que esperan a la dirección.
+    count(is("admin"), () => academic.pendingChangeRequests(accessToken)),
+    // Alumnos que otros centros trasladaron aquí y esperan que la oficina los reciba.
+    count(is("admin", "secretaria"), () => academic.pendingTransfers(accessToken)),
+    // Solicitudes de admisión nuevas que nadie ha abierto.
+    count(is("admin", "secretaria"), () => academic.pendingAdmissions(accessToken)),
+    // Derivaciones que esperan a psicología.
     !gated && is("psicologia")
-      ? ((await academic.counselingSummary(accessToken).catch(() => null))?.pendingReferrals ?? 0)
-      : 0;
-  // El alumno que responde por sí mismo ve «Mis pagos» (a los demás, los pagos los ve su familia).
-  const ownPayments =
-    !gated && is("estudiante") ? Boolean(await academic.myAccount(accessToken).catch(() => null)) : false;
-  // Consultas de familias: al personal, las que esperan su respuesta; a la familia, las respuestas que
-  // no ha visto y los avisos que piden «Enterado».
-  const pendingInquiries =
-    !gated && is("docente", "admin", "coordinador")
-      ? ((await academic.pendingInquiries(accessToken).catch(() => null))?.count ?? 0)
-      : 0;
-  // Justificaciones de faltas que esperan revisión (al maestro, las de sus secciones).
-  const pendingExcuses =
-    !gated && is("docente", "admin", "coordinador", "secretaria")
-      ? ((await academic.pendingExcuses(accessToken).catch(() => null))?.count ?? 0)
-      : 0;
-  const [unseenAnswers, pendingAcks] =
-    !gated && is("padre")
-      ? await Promise.all([
-          academic.unseenInquiryAnswers(accessToken).then(
-            (r) => r.count,
-            () => 0,
-          ),
-          academic.pendingAcks(accessToken).then(
-            (r) => r.count,
-            () => 0,
-          ),
-        ])
-      : [0, 0];
+      ? academic.counselingSummary(accessToken).then(
+          (r) => r.pendingReferrals,
+          () => 0,
+        )
+      : 0,
+    // El alumno que responde por sí mismo ve «Mis pagos» (a los demás, los pagos los ve su familia).
+    !gated && is("estudiante")
+      ? academic.myAccount(accessToken).then(
+          (r) => Boolean(r),
+          () => false,
+        )
+      : false,
+    // Consultas de familias que esperan la respuesta del personal.
+    count(is("docente", "admin", "coordinador"), () => academic.pendingInquiries(accessToken)),
+    // Justificaciones de faltas que esperan revisión (al maestro, las de sus secciones).
+    count(is("docente", "admin", "coordinador", "secretaria"), () => academic.pendingExcuses(accessToken)),
+    // A la familia: respuestas que no ha visto y avisos que piden «Enterado».
+    count(is("padre"), () => academic.unseenInquiryAnswers(accessToken)),
+    count(is("padre"), () => academic.pendingAcks(accessToken)),
+    // En escuelas pequeñas la directora (o la coordinación) también da clases: solo entonces ve «Mis clases».
+    !gated && is("admin", "coordinador")
+      ? academic.myAssignments(accessToken).then(
+          (r) => r.length > 0,
+          () => false,
+        )
+      : false,
+  ]);
   const items: NavItem[] = [];
   if (isRegionalRole(user.role)) {
     items.push({ href: "/panel/region", label: "Tablero de centros" });
@@ -154,6 +171,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     items.push({ href: "/panel/biblioteca", label: nav.library });
   } else if (is("enfermeria")) {
     items.push({ href: "/panel/enfermeria", label: "Enfermería" });
+    items.push({ href: "/panel/derivaciones", label: "Derivar a psicología" });
   } else if (is("psicologia")) {
     items.push({ href: "/panel/psicologia", label: "Psicología", badge: pendingReferrals });
     items.push({ href: "/panel/enfermeria", label: "Fichas de salud" });
@@ -165,72 +183,62 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     items.push({ href: "/panel/colegios", label: "Centros educativos" });
     items.push({ href: "/panel/departamentos", label: "Departamentos" });
   }
-  // Agrupado por tema para que cada cosa se encuentre sin adivinar; cada grupo se abre y se cierra en
-  // el menú (Inicio y Mensajes quedan siempre a la vista). En escuelas pequeñas la directora también da
-  // clases: también tiene su cuaderno de asistencia y notas.
-  const add = (group: string, href: NavItem["href"], label: string) => items.push({ href, label, group });
-  if (is("docente", "admin", "coordinador")) add("Mis clases", "/panel/cuaderno", "Asistencia y notas");
-  if (is("docente", "admin", "coordinador", "secretaria")) {
+  // El menú se arma por tareas, con el nombre de lo que cada quien hace (no por módulos). Cada grupo se
+  // abre y se cierra; los que tienen algo pendiente salen abiertos. El número va en la opción exacta.
+  const add = (group: string, href: NavItem["href"], label: string, badge?: number) =>
+    items.push({ href, label, group, badge });
+  const office = is("admin", "coordinador", "secretaria");
+  if (is("docente")) {
+    // El maestro: lo de dar clase y lo de sus alumnos.
+    add("Mis clases", "/panel/cuaderno", "Asistencia y notas");
     add("Mis clases", "/panel/aula", "Aula virtual");
-    if (!is("secretaria")) add("Mis clases", "/panel/chats", "Chats");
-    if (!is("secretaria"))
-      items.push({
-        href: "/panel/consultas",
-        label: "Consultas de familias",
-        group: "Mis clases",
-        badge: pendingInquiries,
-      });
     add("Mis clases", "/panel/planificacion", "Planificación");
-  }
-  if (is("docente", "admin", "coordinador", "secretaria"))
-    items.push({
-      href: "/panel/justificaciones",
-      label: "Justificaciones",
-      group: "Mis clases",
-      badge: pendingExcuses,
-    });
-  if (is("admin", "coordinador", "secretaria", "docente"))
-    add("Mis clases", "/panel/observaciones", "Observaciones");
-  if (is("admin", "coordinador", "secretaria", "docente")) {
     add("Mis clases", "/panel/horario", "Horario");
-    add("Mis clases", "/panel/conducta", "Conducta");
+    add("Mis clases", "/panel/chats", "Chats");
+    if (teachersEnroll) add("Mis alumnos", "/panel/alumnos", "Matrícula");
+    add("Mis alumnos", "/panel/justificaciones", "Justificaciones", pendingExcuses);
+    add("Mis alumnos", "/panel/consultas", "Consultas de familias", pendingInquiries);
+    add("Mis alumnos", "/panel/conducta", "Conducta");
+    add("Mis alumnos", "/panel/observaciones", "Observaciones de boleta");
+    add("Mis alumnos", "/panel/derivaciones", "Derivar a psicología");
   }
-  if (is("admin", "secretaria", "coordinador")) add("Alumnos", "/panel/alumnos", "Alumnos y familias");
-  if (teachersEnroll) add("Alumnos", "/panel/alumnos", "Matrícula");
-  if (is("admin", "secretaria"))
-    items.push({
-      href: "/panel/admisiones",
-      label: "Admisiones",
-      group: "Alumnos",
-      badge: pendingAdmissions,
-    });
-  if (is("admin", "secretaria")) add("Alumnos", "/panel/pagos", "Pagos");
-  if (is("admin", "secretaria"))
-    items.push({ href: "/panel/traslados", label: "Traslados", group: "Alumnos", badge: pendingTransfers });
-  if (is("admin", "coordinador", "secretaria"))
-    add("Alumnos", "/panel/seguimiento", "Seguimiento del centro");
-  if (is("admin", "coordinador", "secretaria")) add("Alumnos", "/panel/enfermeria", "Enfermería");
-  if (is("admin", "coordinador")) add("Alumnos", "/panel/psicologia", "Psicología");
-  if (is("docente")) add("Mis clases", "/panel/derivaciones", "Derivar a psicología");
-  if (is("secretaria", "enfermeria")) add("Alumnos", "/panel/derivaciones", "Derivar a psicología");
-  if (is("admin", "coordinador", "secretaria")) add("Personal", "/panel/licencias", "Licencias y sustitutos");
-  if (is("admin", "secretaria")) add("Personal", "/panel/usuarios", "Personal y usuarios");
-  if (is("admin", "coordinador", "secretaria", "docente")) {
-    add("El centro", "/panel/avisos", "Avisos");
-    add("El centro", "/panel/calendario", "Calendario escolar");
-    add("El centro", "/panel/documentos", "Documentos");
-    add("El centro", "/panel/biblioteca", "Biblioteca");
+  // Pagos es lo que más usa la oficina: queda suelto, siempre a la vista.
+  if (is("admin", "secretaria")) items.push({ href: "/panel/pagos", label: "Pagos" });
+  if (office) {
+    add("Alumnos", "/panel/alumnos", "Alumnos y familias");
+    if (is("admin", "secretaria")) {
+      add("Alumnos", "/panel/admisiones", "Admisiones", pendingAdmissions);
+      add("Alumnos", "/panel/traslados", "Traslados", pendingTransfers);
+    }
+    add("Asistencia y conducta", "/panel/seguimiento", "Seguimiento del centro");
+    add("Asistencia y conducta", "/panel/justificaciones", "Justificaciones", pendingExcuses);
+    add("Asistencia y conducta", "/panel/conducta", "Conducta");
+    add("Asistencia y conducta", "/panel/enfermeria", "Enfermería");
+    if (is("secretaria")) add("Asistencia y conducta", "/panel/derivaciones", "Derivar a psicología");
+    else add("Asistencia y conducta", "/panel/psicologia", "Psicología");
+    add("Clases y horario", "/panel/horario", "Horario");
+    add("Clases y horario", "/panel/estructura", "Grados, materias y maestros");
+    add("Clases y horario", "/panel/planificacion", "Planificación");
+    add("Clases y horario", "/panel/observaciones", "Observaciones de boleta");
+    add("Clases y horario", "/panel/aula", "Aula virtual");
+    // La dirección y la coordinación leen y moderan los chats de todas las clases.
+    if (is("admin", "coordinador")) add("Clases y horario", "/panel/chats", "Chats de clase");
+    if (is("admin", "secretaria")) add("Personal", "/panel/usuarios", "Personal y usuarios");
+    add("Personal", "/panel/licencias", "Licencias y sustitutos");
+    if (teachesToo) add("Mis clases", "/panel/cuaderno", "Asistencia y notas");
   }
-  // La secretaría ya crea grados, materias, clases y licencias directamente. «Solicitudes» queda solo
-  // mientras la dirección tenga alguna pendiente de antes de ese cambio.
-  if (is("admin") && pendingRequests > 0)
-    items.push({
-      href: "/panel/solicitudes",
-      label: "Solicitudes",
-      group: "El centro",
-      badge: pendingRequests,
-    });
-  // Los ajustes de la cuenta y del centro (datos del centro, año y grados, pagos, facturación, bitácora,
+  if (office || is("docente")) {
+    const docs = "Avisos y documentos";
+    add(docs, "/panel/avisos", "Avisos");
+    if (is("admin", "coordinador")) add(docs, "/panel/consultas", "Consultas de familias", pendingInquiries);
+    add(docs, "/panel/calendario", "Calendario escolar");
+    add(docs, "/panel/documentos", "Documentos");
+    add(docs, "/panel/biblioteca", "Biblioteca");
+    // La secretaría ya crea grados, materias, clases y licencias directamente. «Solicitudes» queda solo
+    // mientras la dirección tenga alguna pendiente de antes de ese cambio.
+    if (is("admin") && pendingRequests > 0) add(docs, "/panel/solicitudes", "Solicitudes", pendingRequests);
+  }
+  // Los ajustes de la cuenta y del centro (datos del centro, año lectivo, pagos, facturación, bitácora,
   // cierre del año…) viven en una sola pantalla: el menú queda corto.
   items.push({ href: "/panel/configuracion", label: nav.settings, also: SETTINGS_PATHS });
   items.push({ href: "/panel/ayuda", label: nav.help });
@@ -267,7 +275,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         id="panel-raiz"
         data-barra={sidebarHidden && !gated ? "oculta" : "visible"}
         data-tema={theme}
-        className="group/panel min-h-dvh md:grid md:grid-cols-[16rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
+        className="group/panel min-h-dvh md:grid md:grid-cols-[17rem_1fr] md:data-[barra=oculta]:grid-cols-1 print:block"
       >
         {/* El color del colegio: valores de una lista cerrada (BRAND_COLORS), nunca texto libre. */}
         {school?.brandColor && <style>{`:root{${brandCssVariables(school.brandColor)}}`}</style>}
@@ -306,6 +314,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
               items={gated ? [] : items}
               upcoming={gated ? [] : upcoming}
               unreadMessages={unreadMessages}
+              openGroups={openGroups}
             />
           </div>
           {/* Al fondo de la barra, siempre a la vista aunque el menú sea largo. */}
@@ -328,6 +337,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                   items={items}
                   upcoming={upcoming}
                   unreadMessages={unreadMessages}
+                  openGroups={openGroups}
                   brand={
                     <div className="flex items-center gap-2 font-semibold">
                       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm text-white">

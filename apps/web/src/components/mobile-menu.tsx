@@ -15,6 +15,7 @@ export function MobileMenu({
   items,
   upcoming,
   unreadMessages,
+  openGroups = null,
   brand,
   who,
   footer,
@@ -22,6 +23,8 @@ export function MobileMenu({
   items: NavItem[];
   upcoming: UpcomingItem[];
   unreadMessages: number;
+  /** Los grupos del menú que la persona dejó abiertos. */
+  openGroups?: string[] | null;
   /** Logo y nombre de la plataforma, arriba del menú. */
   brand: ReactNode;
   /** Quién entró (nombre y cargo). */
@@ -134,7 +137,12 @@ export function MobileMenu({
               </div>
               <div className="border-b border-slate-100 px-5 py-3 text-sm">{who}</div>
               <div className="flex-1 overflow-y-auto px-3 py-2">
-                <Nav items={items} upcoming={upcoming} unreadMessages={unreadMessages} />
+                <Nav
+                  items={items}
+                  upcoming={upcoming}
+                  unreadMessages={unreadMessages}
+                  openGroups={openGroups}
+                />
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 {footer}

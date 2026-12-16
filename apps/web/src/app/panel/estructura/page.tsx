@@ -2,7 +2,6 @@ import { type AssignmentDto, describeClassDays, formatDay, type SectionDto } fro
 import type { Metadata, Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { SettingsBack } from "@/components/settings-back";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
@@ -21,7 +20,7 @@ import {
 } from "./forms";
 import { ShiftIdentity } from "./shift-identity";
 
-export const metadata: Metadata = { title: "Año, grados y materias" };
+export const metadata: Metadata = { title: "Grados, materias y maestros" };
 
 const STEPS = ["grados", "materias", "maestros", "anio"] as const;
 type Step = (typeof STEPS)[number];
@@ -173,8 +172,7 @@ export default async function StructurePage({ searchParams }: PageProps<"/panel/
   return (
     <div className="space-y-6">
       <div>
-        <SettingsBack />
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Año, grados y materias</h1>
+        <h1 className="text-2xl font-semibold text-slate-900">Grados, materias y maestros</h1>
         <p className="mt-1 text-sm text-slate-500">
           {current
             ? `Año lectivo vigente: ${current.name}. Sigue los pasos en orden: grados, materias y quién da cada clase.`

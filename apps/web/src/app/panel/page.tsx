@@ -1,4 +1,5 @@
 import {
+  type CoverageDto,
   formatLempiras,
   isRegionalRole,
   type PlanBoardDto,
@@ -35,9 +36,10 @@ const todayLabel = () => {
 };
 
 /**
- * Inicio: lo que cada quien tiene que hacer hoy. La dirección, la coordinación y la secretaría ven los
- * pendientes del centro (asistencia, planificaciones, solicitudes, alumnos en riesgo, cobros vencidos);
- * el maestro, sus clases de hoy, la planificación de la semana y lo que tiene por calificar.
+ * Inicio: lo que cada quien tiene que hacer hoy, según su cargo. La secretaría, una lista de lo que
+ * tiene que resolver (admisiones, justificaciones, traslados, maestros ausentes, cobros vencidos,
+ * asistencia). La dirección y la coordinación, los indicadores del centro y lo que espera su respuesta.
+ * El maestro, sus clases de hoy, la planificación de la semana y lo que tiene por calificar.
  */
 export default async function PanelHome() {
   const { user, accessToken, mfa, school, current } = await getSession();
@@ -92,39 +94,97 @@ export default async function PanelHome() {
     );
   }
 
-  const office = user.role === "admin" || user.role === "coordinador" || user.role === "secretaria";
-  const teaches = user.role === "docente" || user.role === "admin" || user.role === "coordinador";
+  const role = user.role;
+  const office = role === "admin" || role === "coordinador" || role === "secretaria";
+  const secretary = role === "secretaria";
+  const teaches = role === "docente" || role === "admin" || role === "coordinador";
+  // Admisiones, traslados y cobros los lleva la oficina de la dirección y la secretaría.
+  const admits = role === "admin" || role === "secretaria";
   // La lista «Para empezar» (solo la dirección), hasta que esté completa o la oculte.
-  const showSetup = user.role === "admin" && !(await cookies()).get(SETUP_COOKIE);
-  const [follow, board, requests, balances, today, myPlans, setup] = await Promise.all([
+  const showSetup = role === "admin" && !(await cookies()).get(SETUP_COOKIE);
+  // Lo que espera a alguien: si un servicio no responde, esa fila no sale (cuenta 0).
+  const count = (wanted: boolean, load: () => Promise<{ count: number }>) =>
+    wanted
+      ? load().then(
+          (r) => r.count,
+          () => 0,
+        )
+      : Promise.resolve(0);
+  const [
+    follow,
+    board,
+    requests,
+    balances,
+    today,
+    myPlans,
+    setup,
+    coverage,
+    admissions,
+    transfers,
+    excuses,
+    inquiries,
+  ] = await Promise.all([
     office ? academic.followUp(accessToken).catch(() => null) : null,
-    office ? academic.planBoard(accessToken).catch(() => null) : null,
-    user.role === "admin" ? academic.pendingChangeRequests(accessToken).catch(() => null) : null,
-    user.role === "admin" || user.role === "secretaria"
-      ? academic.balances(accessToken).catch(() => null)
-      : null,
+    office && !secretary ? academic.planBoard(accessToken).catch(() => null) : null,
+    count(role === "admin", () => academic.pendingChangeRequests(accessToken)),
+    admits ? academic.balances(accessToken).catch(() => null) : null,
     teaches ? academic.teacherToday(accessToken).catch(() => null) : null,
-    user.role === "docente" ? academic.myPlans(accessToken).catch(() => null) : null,
+    role === "docente" ? academic.myPlans(accessToken).catch(() => null) : null,
     showSetup ? setupSteps(accessToken, school) : null,
+    office ? academic.coverage(accessToken).catch(() => null) : null,
+    count(admits, () => academic.pendingAdmissions(accessToken)),
+    count(admits, () => academic.pendingTransfers(accessToken)),
+    count(office, () => academic.pendingExcuses(accessToken)),
+    count(role === "admin" || role === "coordinador", () => academic.pendingInquiries(accessToken)),
   ]);
   const setupPending = setup?.some((s) => !s.done && !s.optional) ?? false;
+  const pending: Pending = {
+    admissions,
+    transfers,
+    excuses,
+    inquiries,
+    requests,
+    toReview: board?.totals.enviada ?? 0,
+    overdue: balances ? balances.reduce((sum, b) => sum + b.overdueCents, 0) : null,
+    overdueStudents: balances ? balances.filter((b) => b.overdueCents > 0).length : 0,
+    coverage,
+  };
+
+  // La secretaría: una sola lista de lo que tiene que resolver hoy, siempre en el mismo orden.
+  if (secretary) {
+    const todo = secretaryTodo(pending, follow);
+    const open = todo.filter((r) => r.count > 0);
+    const summary: SummaryChip[] = open.map((r) => ({ text: r.chip, tone: r.tone ?? "warn" }));
+    if (!open.length && todo.length) summary.push({ text: "Todo al día", tone: "ok" });
+    return (
+      <div className="space-y-8">
+        {banner(summary.slice(0, 4))}
+        <section className="space-y-3">
+          <SectionTitle>Para resolver hoy</SectionTitle>
+          <TodoList rows={todo} />
+        </section>
+      </div>
+    );
+  }
+
   const tiles =
     office && follow
-      ? officeTiles({
-          follow,
-          board,
-          requests: requests?.count ?? 0,
-          overdue: balances ? balances.reduce((sum, b) => sum + b.overdueCents, 0) : null,
-          overdueStudents: balances ? balances.filter((b) => b.overdueCents > 0).length : 0,
-          canPay: user.role !== "coordinador",
-        })
-      : user.role === "docente" && today
+      ? officeTiles({ follow, board, pending, canPay: role === "admin" })
+      : role === "docente" && today
         ? teacherTiles(today, myPlans)
         : [];
+  // Lo que espera una respuesta de la dirección (o la coordinación): solo lo que tiene algo.
+  const waiting = office ? answerTodo(pending, role === "admin").filter((r) => r.count > 0) : [];
+  const waitingTotal = waiting.reduce((sum, r) => sum + r.count, 0);
   // El resumen del banner: lo que pide atención (lo más urgente primero) o, si no hay nada, «al día».
   const summary: SummaryChip[] = tiles
     .filter((t) => t.chip && (t.tone === "bad" || t.tone === "warn"))
     .map((t) => ({ text: t.chip ?? "", tone: t.tone }));
+  if (waitingTotal)
+    summary.unshift({
+      text: `${waitingTotal} ${waitingTotal === 1 ? "pendiente espera" : "pendientes esperan"} tu respuesta`,
+      tone: "warn",
+    });
   if (today && !office && today.classes.length)
     summary.unshift({
       text: `${today.classes.length} ${today.classes.length === 1 ? "clase hoy" : "clases hoy"}`,
@@ -137,14 +197,14 @@ export default async function PanelHome() {
     <div className="space-y-8">
       {banner(summary.slice(0, 4))}
       {setup && setupPending && <SetupChecklist steps={setup} />}
-      {office && follow && <OfficeToday follow={follow} tiles={tiles} />}
+      {office && follow && <OfficeToday follow={follow} tiles={tiles} waiting={waiting} />}
       {!office && tiles.length > 0 && (
         <section className="space-y-3">
           <SectionTitle>Tu día</SectionTitle>
           <TileGrid tiles={tiles} />
         </section>
       )}
-      {today && (today.classes.length > 0 || user.role === "docente") && <TeacherToday today={today} />}
+      {today && (today.classes.length > 0 || role === "docente") && <TeacherToday today={today} />}
       {today && today.toGrade.length > 0 && <ToGrade today={today} />}
     </div>
   );
@@ -264,20 +324,34 @@ function Banner({
 
 // ───────────────────────────── Dirección, coordinación y secretaría ─────────────────────────────
 
+/** Lo que espera a alguien en la oficina (los números del menú, más lo de hoy). */
+interface Pending {
+  admissions: number;
+  transfers: number;
+  excuses: number;
+  inquiries: number;
+  requests: number;
+  /** Planificaciones enviadas que esperan revisión. */
+  toReview: number;
+  overdue: number | null;
+  overdueStudents: number;
+  coverage: CoverageDto | null;
+}
+
 interface OfficeData {
   follow: SchoolFollowUpDto;
   board: PlanBoardDto | null;
-  requests: number;
-  overdue: number | null;
-  overdueStudents: number;
+  pending: Pending;
   canPay: boolean;
 }
 
-/** Las tarjetas de «Hoy en el centro», con su estado; lo urgente (rojo) primero, luego lo pendiente. */
-function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay }: OfficeData): TileData[] {
+/**
+ * Los indicadores de la dirección y la coordinación, con su estado; lo urgente (rojo) primero. Lo que
+ * espera su respuesta (planificaciones por revisar, consultas…) va aparte, en «Espera tu respuesta».
+ */
+function officeTiles({ follow, board, pending, canPay }: OfficeData): TileData[] {
   const { attendance, plans } = follow;
   const missing = attendance.sections - attendance.sectionsRecordedToday;
-  const toReview = board?.totals.enviada ?? 0;
   const atRisk = follow.studentsAtRisk.length;
   const tiles: TileData[] = [];
   if (attendance.dayOff)
@@ -304,37 +378,6 @@ function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay
       action: missing > 0 ? "Ver cuáles faltan" : "Ver el seguimiento",
       chip: missing > 0 ? `${plural(missing, "sección", "secciones")} sin asistencia` : undefined,
     });
-  // El número grande es lo que pide acción: primero las que hay que revisar, luego las atrasadas.
-  const delivered = `${plans.delivered} de ${plans.total} entregadas esta semana`;
-  tiles.push({
-    icon: "planner",
-    title:
-      toReview > 0
-        ? "Planificaciones por revisar"
-        : plans.overdue > 0
-          ? "Planificaciones atrasadas"
-          : "Planificaciones de la semana",
-    value:
-      toReview > 0
-        ? String(toReview)
-        : plans.overdue > 0
-          ? String(plans.overdue)
-          : `${plans.delivered} de ${plans.total}`,
-    progress: plans.total ? plans.delivered / plans.total : undefined,
-    detail:
-      toReview > 0 && plans.overdue > 0
-        ? `${plans.overdue} más sin entregar con el plazo vencido`
-        : delivered,
-    tone: toReview > 0 || plans.overdue > 0 ? "warn" : "ok",
-    href: "/panel/planificacion",
-    action: toReview > 0 ? "Revisarlas" : "Ver la planificación",
-    chip:
-      toReview > 0
-        ? plural(toReview, "planificación por revisar", "planificaciones por revisar")
-        : plans.overdue > 0
-          ? plural(plans.overdue, "planificación atrasada", "planificaciones atrasadas")
-          : undefined,
-  });
   tiles.push({
     icon: "alert",
     title: "Alumnos en riesgo",
@@ -345,17 +388,7 @@ function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay
     action: atRisk ? "Ver quiénes son" : "Ver el seguimiento",
     chip: atRisk ? plural(atRisk, "alumno en riesgo", "alumnos en riesgo") : undefined,
   });
-  if (requests > 0)
-    tiles.push({
-      icon: "inbox",
-      title: "Solicitudes de secretaría",
-      value: String(requests),
-      detail: "Esperan tu confirmación",
-      tone: "warn",
-      href: "/panel/solicitudes",
-      action: "Confirmarlas",
-      chip: plural(requests, "solicitud por confirmar", "solicitudes por confirmar"),
-    });
+  const { overdue, overdueStudents, coverage } = pending;
   if (canPay && overdue !== null)
     tiles.push({
       icon: "wallet",
@@ -368,6 +401,34 @@ function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay
       href: "/panel/pagos",
       action: overdue > 0 ? "Ver quiénes deben" : "Ver pagos",
       chip: overdueStudents ? `${plural(overdueStudents, "alumno", "alumnos")} con saldo vencido` : undefined,
+    });
+  // Las planificaciones como indicador: cuántas se entregaron y cuántas se atrasaron. Las que esperan
+  // revisión salen en «Espera tu respuesta».
+  if (board?.dayOff)
+    tiles.push({
+      icon: "planner",
+      title: "Planificaciones de la semana",
+      value: "Sin clases",
+      detail: "Esta semana no se pide planificación",
+      tone: "none",
+      href: "/panel/planificacion",
+      action: "Ver la planificación",
+    });
+  else if (plans.total)
+    tiles.push({
+      icon: "planner",
+      title: "Planificaciones de la semana",
+      value: `${plans.delivered} de ${plans.total}`,
+      progress: plans.delivered / plans.total,
+      detail: plans.overdue
+        ? `${plural(plans.overdue, "atrasada", "atrasadas")}: se venció el plazo sin entregarla`
+        : "Entregadas esta semana",
+      tone: plans.overdue > 0 ? "warn" : "ok",
+      href: "/panel/planificacion",
+      action: "Ver la planificación",
+      chip: plans.overdue
+        ? plural(plans.overdue, "planificación atrasada", "planificaciones atrasadas")
+        : undefined,
     });
   if (follow.period && follow.daysToClose !== null && follow.daysToClose >= 0) {
     const { complete, total } = follow.gradeProgress;
@@ -388,16 +449,55 @@ function officeTiles({ follow, board, requests, overdue, overdueStudents, canPay
         : undefined,
     });
   }
+  // Los maestros con licencia, solo los días que hay alguno.
+  if (coverage && !coverage.dayOff && (coverage.teachersOnLeave > 0 || coverage.totals.sin_cubrir > 0)) {
+    const uncovered = coverage.totals.sin_cubrir;
+    tiles.push({
+      icon: "staff",
+      title: "Maestros con licencia hoy",
+      value: String(coverage.teachersOnLeave),
+      detail: uncovered
+        ? `${plural(uncovered, "clase", "clases")} sin maestro`
+        : "Todas sus clases tienen sustituto",
+      tone: uncovered ? "bad" : "ok",
+      href: "/panel/licencias",
+      action: uncovered ? "Asignar sustituto" : "Ver licencias",
+      chip: uncovered ? `${plural(uncovered, "clase", "clases")} sin maestro hoy` : undefined,
+    });
+  }
   return tiles.sort(byUrgency);
 }
 
-function OfficeToday({ follow, tiles }: { follow: SchoolFollowUpDto; tiles: TileData[] }) {
+function OfficeToday({
+  follow,
+  tiles,
+  waiting,
+}: {
+  follow: SchoolFollowUpDto;
+  tiles: TileData[];
+  waiting: TodoRow[];
+}) {
   // Los primeros cinco en riesgo sin ninguna acción registrada (llamada, reunión…), para actuar ya.
   const attention = follow.studentsAtRisk.filter((s) => !s.lastFollowUp).slice(0, 5);
   return (
-    <section className="space-y-3">
-      <SectionTitle>Hoy en el centro</SectionTitle>
-      <TileGrid tiles={tiles} />
+    <>
+      <section className="space-y-3">
+        <SectionTitle>Hoy en el centro</SectionTitle>
+        <TileGrid tiles={tiles} />
+      </section>
+      <section className="space-y-3">
+        <SectionTitle>Espera tu respuesta</SectionTitle>
+        {waiting.length ? (
+          <TodoList rows={waiting} />
+        ) : (
+          <p className="card flex items-center gap-3 p-4 text-sm text-slate-600">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700">
+              <Icon name="check" className="size-4" />
+            </span>
+            Nada espera tu respuesta: planificaciones, consultas, justificaciones y solicitudes al día.
+          </p>
+        )}
+      </section>
       {attention.length > 0 && (
         <div className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
@@ -426,7 +526,218 @@ function OfficeToday({ follow, tiles }: { follow: SchoolFollowUpDto; tiles: Tile
           </ul>
         </div>
       )}
-    </section>
+    </>
+  );
+}
+
+// ───────────────────────────── Listas de pendientes ─────────────────────────────
+
+/** Una fila de pendientes: cuántos hay, qué son y el botón que lleva a resolverlos. */
+interface TodoRow {
+  title: string;
+  count: number;
+  /** Lo que se lee debajo del título (con el número, o «al día»). */
+  detail: string;
+  href: Route;
+  /** El botón («Revisar», «Responder»…). */
+  action: string;
+  /** Cómo se resume en el banner. */
+  chip: string;
+  /** Rojo si es urgente (clases sin maestro, cobros vencidos); si no, ámbar. */
+  tone?: "warn" | "bad";
+}
+
+/**
+ * Lo de la secretaría, siempre en el mismo orden (así sabe dónde buscar cada cosa). Lo que no tiene
+ * pendientes queda en verde, «al día».
+ */
+function secretaryTodo(p: Pending, follow: SchoolFollowUpDto | null): TodoRow[] {
+  const rows: TodoRow[] = [
+    {
+      title: "Admisiones",
+      count: p.admissions,
+      detail: p.admissions
+        ? plural(p.admissions, "solicitud nueva sin abrir", "solicitudes nuevas sin abrir")
+        : "Ninguna solicitud nueva",
+      href: "/panel/admisiones",
+      action: "Revisar",
+      chip: plural(p.admissions, "admisión nueva", "admisiones nuevas"),
+    },
+    {
+      title: "Justificaciones de faltas",
+      count: p.excuses,
+      detail: p.excuses
+        ? plural(p.excuses, "justificación por revisar", "justificaciones por revisar")
+        : "Ninguna por revisar",
+      href: "/panel/justificaciones",
+      action: "Revisar",
+      chip: plural(p.excuses, "justificación", "justificaciones"),
+    },
+    {
+      title: "Traslados",
+      count: p.transfers,
+      detail: p.transfers
+        ? plural(p.transfers, "alumno trasladado por recibir", "alumnos trasladados por recibir")
+        : "Ningún alumno por recibir",
+      href: "/panel/traslados",
+      action: "Recibir",
+      chip: plural(p.transfers, "traslado por recibir", "traslados por recibir"),
+    },
+  ];
+  const c = p.coverage;
+  if (c) {
+    const uncovered = c.dayOff ? 0 : c.totals.sin_cubrir;
+    const away = c.teachersOnLeave;
+    rows.push({
+      title: "Maestros ausentes hoy",
+      count: uncovered,
+      detail: c.dayOff
+        ? `Hoy no hay clases: ${c.dayOff.name}`
+        : uncovered
+          ? `${plural(uncovered, "clase", "clases")} sin maestro · ${plural(away, "maestro", "maestros")} con licencia`
+          : away
+            ? `${plural(away, "maestro", "maestros")} con licencia; todas sus clases tienen sustituto`
+            : "Ningún maestro con licencia",
+      href: "/panel/licencias",
+      action: "Asignar sustituto",
+      chip: `${plural(uncovered, "clase", "clases")} sin maestro`,
+      tone: "bad",
+    });
+  }
+  if (p.overdue !== null)
+    rows.push({
+      title: "Cobros vencidos",
+      count: p.overdueStudents,
+      detail: p.overdueStudents
+        ? `${plural(p.overdueStudents, "alumno debe", "alumnos deben")} ${formatLempiras(p.overdue)} en total`
+        : "Nadie con saldo vencido",
+      href: "/panel/pagos",
+      action: "Ver quiénes deben",
+      chip: `${plural(p.overdueStudents, "alumno", "alumnos")} con saldo vencido`,
+      tone: "bad",
+    });
+  if (follow && !follow.attendance.dayOff) {
+    const { sections, sectionsRecordedToday } = follow.attendance;
+    const missing = sections - sectionsRecordedToday;
+    rows.push({
+      title: "Asistencia de hoy",
+      count: missing,
+      detail: missing
+        ? `${plural(missing, "sección", "secciones")} de ${sections} sin pasar asistencia`
+        : "Todas las secciones pasaron asistencia",
+      href: "/panel/seguimiento",
+      action: "Ver cuáles",
+      chip: `${plural(missing, "sección", "secciones")} sin asistencia`,
+    });
+  }
+  return rows;
+}
+
+/** Lo que espera la respuesta de la dirección o la coordinación (solo se muestra lo que tiene algo). */
+function answerTodo(p: Pending, director: boolean): TodoRow[] {
+  const rows: TodoRow[] = [
+    {
+      title: "Planificaciones por revisar",
+      count: p.toReview,
+      detail: `${plural(p.toReview, "planificación enviada", "planificaciones enviadas")} por los maestros`,
+      href: "/panel/planificacion",
+      action: "Revisar",
+      chip: "",
+    },
+    {
+      title: "Consultas de familias",
+      count: p.inquiries,
+      detail: plural(p.inquiries, "consulta espera respuesta", "consultas esperan respuesta"),
+      href: "/panel/consultas",
+      action: "Responder",
+      chip: "",
+    },
+    {
+      title: "Justificaciones de faltas",
+      count: p.excuses,
+      detail: plural(p.excuses, "justificación por revisar", "justificaciones por revisar"),
+      href: "/panel/justificaciones",
+      action: "Revisar",
+      chip: "",
+    },
+  ];
+  if (director)
+    rows.push(
+      {
+        title: "Admisiones",
+        count: p.admissions,
+        detail: plural(p.admissions, "solicitud nueva sin abrir", "solicitudes nuevas sin abrir"),
+        href: "/panel/admisiones",
+        action: "Revisar",
+        chip: "",
+      },
+      {
+        title: "Traslados",
+        count: p.transfers,
+        detail: plural(p.transfers, "alumno trasladado por recibir", "alumnos trasladados por recibir"),
+        href: "/panel/traslados",
+        action: "Recibir",
+        chip: "",
+      },
+      {
+        title: "Solicitudes de la secretaría",
+        count: p.requests,
+        detail: plural(p.requests, "solicitud por confirmar", "solicitudes por confirmar"),
+        href: "/panel/solicitudes",
+        action: "Confirmar",
+        chip: "",
+      },
+    );
+  return rows;
+}
+
+/** La lista de pendientes: el número a la izquierda, qué es, y el botón para resolverlo. */
+function TodoList({ rows }: { rows: TodoRow[] }) {
+  return (
+    <ul className="card divide-y divide-slate-100 overflow-hidden">
+      {rows.map((r) => {
+        const done = r.count === 0;
+        return (
+          <li key={r.title}>
+            <Link
+              href={r.href}
+              className="group flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50"
+            >
+              <span
+                className={`grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold tabular-nums ${
+                  done
+                    ? "bg-emerald-50 text-emerald-700"
+                    : r.tone === "bad"
+                      ? "bg-red-100 text-red-700"
+                      : "bg-amber-100 text-amber-800"
+                }`}
+              >
+                {done ? <Icon name="check" className="size-5" /> : r.count > 99 ? "99+" : r.count}
+                <span className="sr-only">{done ? "Al día" : "pendientes"}</span>
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={`block font-medium ${done ? "text-slate-600" : "text-slate-900"}`}>
+                  {r.title}
+                </span>
+                <span className="block text-sm text-slate-500">{r.detail}</span>
+                {!done && (
+                  <span className="btn-primary mt-2 inline-flex px-3 py-1.5 text-xs sm:hidden">
+                    {r.action} →
+                  </span>
+                )}
+              </span>
+              {done ? (
+                <Icon name="chevron" className="size-4 shrink-0 text-slate-300" />
+              ) : (
+                <span className="btn-primary hidden shrink-0 px-3 py-1.5 text-xs sm:inline-flex">
+                  {r.action} →
+                </span>
+              )}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -682,19 +993,34 @@ function quickActions(role: string): QuickAction[] {
     });
     return actions;
   }
-  if (role === "admin" || role === "secretaria") {
+  // La secretaría: lo que hace en la ventanilla. La dirección: lo que mira y comunica.
+  if (role === "secretaria") {
     actions.push({ href: "/panel/alumnos/nuevo" as Route, label: "Nuevo alumno", icon: "users" });
     actions.push({ href: "/panel/pagos", label: "Registrar pago", icon: "wallet" });
+    actions.push({ href: "/panel/avisos", label: "Publicar aviso", icon: "megaphone" });
+    actions.push({ href: "/panel/mensajes", label: "Mensajes", icon: "message" });
+    actions.push({ href: "/panel/documentos", label: "Documentos", icon: "file" });
+  }
+  if (role === "admin") {
+    actions.push({ href: "/panel/seguimiento", label: "Seguimiento del centro", icon: "chart" });
+    actions.push({ href: "/panel/avisos", label: "Publicar aviso", icon: "megaphone" });
+    actions.push({ href: "/panel/mensajes", label: "Mensajes", icon: "message" });
+    actions.push({ href: "/panel/alumnos/nuevo" as Route, label: "Nuevo alumno", icon: "users" });
+    actions.push({ href: "/panel/pagos", label: "Registrar pago", icon: "wallet" });
+  }
+  if (role === "coordinador") {
+    actions.push({ href: "/panel/planificacion", label: "Revisar planificaciones", icon: "planner" });
+    actions.push({ href: "/panel/seguimiento", label: "Seguimiento del centro", icon: "chart" });
+    actions.push({ href: "/panel/avisos", label: "Publicar aviso", icon: "megaphone" });
+    actions.push({ href: "/panel/horario", label: "Horario", icon: "clock" });
   }
   if (role === "docente") {
     actions.push({ href: "/panel/cuaderno", label: "Asistencia y notas", icon: "clipboard" });
     actions.push({ href: "/panel/aula", label: "Aula virtual", icon: "book" });
+    actions.push({ href: "/panel/mensajes", label: "Mensajes", icon: "message" });
+    actions.push({ href: "/panel/avisos", label: "Publicar aviso", icon: "megaphone" });
+    actions.push({ href: "/panel/horario", label: "Horario", icon: "clock" });
   }
-  if (role === "coordinador")
-    actions.push({ href: "/panel/planificacion", label: "Revisar planificaciones", icon: "planner" });
-  if (role !== "coordinador") actions.push({ href: "/panel/mensajes", label: "Mensajes", icon: "message" });
-  actions.push({ href: "/panel/avisos", label: "Publicar aviso", icon: "megaphone" });
-  actions.push({ href: "/panel/horario", label: "Horario", icon: "clock" });
   return actions;
 }
 

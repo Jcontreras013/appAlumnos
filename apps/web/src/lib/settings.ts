@@ -20,7 +20,6 @@ export const SETTINGS_PATHS = [
   "/panel/configuracion",
   "/panel/cuenta",
   "/panel/colegio",
-  "/panel/estructura",
   "/panel/pagos/configuracion",
   "/panel/pagos/facturacion",
   "/panel/exportar",
@@ -58,11 +57,13 @@ export function schoolSettings(role: Role): SettingsLink[] {
       about: "Nombre, logo y color del centro en el panel y en los PDF.",
       icon: "building",
     });
-  if (office)
+  // Los grados, las materias y los maestros están en el menú («Clases y horario»); aquí queda lo
+  // que se arregla una vez al año. La secretaria lo ve, pero no lo cambia.
+  if (admin || role === "coordinador")
     links.push({
-      href: "/panel/estructura",
-      title: "Año, grados y materias",
-      about: "Año lectivo, parciales, jornadas, grados, secciones, materias y docentes.",
+      href: "/panel/estructura?paso=anio",
+      title: "Año lectivo y jornadas",
+      about: "El año vigente, los parciales con sus fechas, la nota mínima y las jornadas.",
       icon: "layers",
     });
   if (admin) {

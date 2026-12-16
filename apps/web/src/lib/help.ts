@@ -119,8 +119,8 @@ const PANEL_TOOLS: HelpSection = {
   title: "Buscar, configuración y avisos al teléfono",
   steps: [
     "«Buscar…» (arriba, o Ctrl+K en la computadora) te lleva a cualquier pantalla del menú y a cualquier ajuste (por ejemplo, escribe «contraseña» o «bitácora»); el personal también encuentra alumnos por nombre o identidad, y la dirección, al personal.",
-    "El menú agrupa las opciones en «Mis clases», «Alumnos», «Personal» y «El centro»: toca el nombre del grupo para abrirlo o cerrarlo. Se abre uno a la vez, y al entrar a una pantalla se abre solo el grupo donde está. Un grupo cerrado muestra en naranja cuántas cosas esperan adentro (consultas, justificaciones, admisiones…).",
-    "«Configuración» (en el menú, arriba de «Ayuda») reúne todos los ajustes en una pantalla: tu contraseña y la verificación en dos pasos, la apariencia y los avisos al teléfono. En la oficina también están los del centro: datos del centro, año, grados y materias, pagos, facturación, exportar datos, bitácora y cierre del año (cada cargo ve los que puede cambiar). «Ver todo en Mi cuenta» abre tu cuenta completa.",
+    "El menú agrupa las opciones según lo que vas a hacer. En la oficina: «Alumnos», «Asistencia y conducta», «Clases y horario», «Personal» y «Avisos y documentos» («Pagos» va suelto, siempre a la vista); los maestros: «Mis clases», «Mis alumnos» y «Avisos y documentos». Toca el nombre de un grupo para abrirlo o cerrarlo: puedes dejar abiertos los que más usas y el menú los recuerda la próxima vez. El número naranja junto a una opción dice cuántas cosas esperan ahí (consultas, justificaciones, admisiones…); con el grupo cerrado, el número sale junto al nombre del grupo.",
+    "«Configuración» (en el menú, arriba de «Ayuda») reúne todos los ajustes en una pantalla: tu contraseña y la verificación en dos pasos, la apariencia y los avisos al teléfono. En la oficina también están los del centro: datos del centro, año lectivo y jornadas, pagos, facturación, exportar datos, bitácora y cierre del año (cada cargo ve los que puede cambiar). Los grados, las materias y los maestros de cada clase están en el menú, en «Clases y horario». «Ver todo en Mi cuenta» abre tu cuenta completa.",
     "En «Configuración» → «Apariencia» eliges «Como el teléfono o la computadora», «Claro» u «Oscuro». El modo oscuro cansa menos la vista de noche.",
     "En «Configuración» → «Avisos al teléfono» activas los avisos y marcas de qué temas quieres enterarte (mensajes, avisos del centro, consultas, justificaciones…) y desde qué hora hasta qué hora. Lo que llegue fuera de ese horario te lo avisamos al empezar el siguiente.",
   ],
@@ -138,7 +138,7 @@ const EXCUSES_STAFF: HelpSection = {
 const REPORT_OBSERVATIONS: HelpSection = {
   title: "Observaciones de boleta (con borrador de IA)",
   steps: [
-    "En «Observaciones», elige la sección y el parcial. Hay un cuadro por alumno: escribe sus fortalezas, en qué debe mejorar y cómo puede apoyar la familia.",
+    "En «Observaciones de boleta», elige la sección y el parcial. Hay un cuadro por alumno: escribe sus fortalezas, en qué debe mejorar y cómo puede apoyar la familia.",
     "«Redactar las que faltan» pide al asistente un borrador para cada alumno que todavía no tiene observación, con sus notas del parcial, su asistencia y su conducta. Al asistente no van los nombres. Con «Indicaciones» le dices algo para todos (por ejemplo, mencionar la feria de ciencias).",
     "Cada borrador queda marcado «Borrador de IA · revísalo» con los datos que usó. Corrígelo o rehazlo con «Redactar de nuevo»: lo firmas tú.",
     "Nada llega a la boleta hasta que tocas «Guardar observaciones». Lo guardado aparece en la boleta que imprime la oficina y en la que ve la familia. Para quitar una, borra el texto y guarda.",
@@ -374,8 +374,8 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Organizar el año",
         steps: [
-          "En «Configuración» → «Año, grados y materias», pestaña «Año y jornadas»: crea el año lectivo, ajusta las fechas de los parciales y la nota mínima.",
-          "Pestaña «1. Grados y secciones»: cada grado es una tarjeta; toca «+ Agregar grado» y, en cada grado, «+ Sección» (la letra ya viene sugerida).",
+          "En «Configuración» → «Año lectivo y jornadas»: crea el año lectivo, ajusta las fechas de los parciales y la nota mínima.",
+          "En el menú, «Clases y horario» → «Grados, materias y maestros». Pestaña «1. Grados y secciones»: cada grado es una tarjeta; toca «+ Agregar grado» y, en cada grado, «+ Sección» (la letra ya viene sugerida).",
           "Pestaña «2. Materias»: agrega cada materia en una línea. En los colegios bilingües, marca si «se imparte en» español o inglés: el asistente de planificación escribe en ese idioma.",
           "Pestaña «3. Maestros por clase»: elige la sección y ponle maestro a cada materia con el selector; se guarda al momento. Lo que sale en amarillo «Sin maestro» se da en otras secciones del grado y aquí falta. En primaria, «Un mismo maestro para todas» asigna la sección completa de una vez.",
           "Si un docente se va, cámbialo en el selector de la clase: la clase pasa a la persona nueva con sus notas y planificaciones.",
@@ -385,9 +385,9 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Jornadas: matutina, nocturna, fin de semana",
         steps: [
-          "Si el centro tiene más de una jornada, en «Configuración» → «Año, grados y materias» → pestaña «Año y jornadas» agrega cada una con sus días de clase (por ejemplo, «Fin de semana»: sábado y domingo; «Dominical»: solo domingo).",
+          "Si el centro tiene más de una jornada, en «Configuración» → «Año lectivo y jornadas» agrega cada una con sus días de clase (por ejemplo, «Fin de semana»: sábado y domingo; «Dominical»: solo domingo).",
           "Al crear o editar una sección, elige su jornada. Las secciones sin jornada siguen de lunes a viernes.",
-          "Cada jornada puede tener su propio color y su logo: en «Año, grados y materias» → «Año y jornadas», el apartado «Logo y color de cada jornada». Así las boletas y constancias de sus alumnos salen con la identidad de su jornada (por ejemplo, la de lunes a viernes y la de domingo, con el mismo colegio).",
+          "Cada jornada puede tener su propio color y su logo: en «Configuración» → «Año lectivo y jornadas», el apartado «Logo y color de cada jornada». Así las boletas y constancias de sus alumnos salen con la identidad de su jornada (por ejemplo, la de lunes a viernes y la de domingo, con el mismo colegio).",
           "En «Horario», cada jornada tiene sus propias horas de clase (la nocturna no empieza a las 7). Un docente que da clases en dos jornadas no puede quedar a la misma hora el mismo día.",
           "Con eso se ajustan solos la planificación (un texto por cada día de clase; en fin de semana, por encuentro), la asistencia, el calendario y la alerta de inasistencia, que en fin de semana salta desde la primera falta.",
           "Si alguna jornada tiene clases sábado o domingo, los avisos en el celular también llegan esos días.",
@@ -405,6 +405,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Seguimiento diario",
         steps: [
+          "En «Inicio», «Hoy en el centro» muestra los indicadores del día (asistencia, alumnos en riesgo, cobros vencidos, planificaciones, cierre de notas y, si hay, maestros con licencia). Debajo, «Espera tu respuesta» junta lo que te toca a ti (planificaciones por revisar, consultas de familias, justificaciones, admisiones, traslados), cada uno con su botón para ir directo.",
           "En «Seguimiento del centro» ves el avance de notas de cada clase, la asistencia y los alumnos en riesgo por faltas o por notas bajas.",
           "Cuando faltan 7 días o menos para el cierre de notas, aparece un aviso con las clases atrasadas.",
           "Al cierre del parcial, descarga el «Cuadro de calificaciones para el SACE» de cada sección: un Excel con la identidad y la nota de cada alumno por materia.",
@@ -473,10 +474,10 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Cierre del año y paso de grado",
         steps: [
-          "Crea en «Configuración» → «Año, grados y materias» → «Año y jornadas» el año lectivo siguiente. En «Configuración» → «Cierre del año» puedes crear de una vez las mismas secciones.",
+          "Crea en «Configuración» → «Año lectivo y jornadas» el año lectivo siguiente. En «Configuración» → «Cierre del año» puedes crear de una vez las mismas secciones.",
           "«Cierre del año» muestra cada sección: quiénes pasan de grado y quiénes repiten, según las notas finales y las recuperaciones.",
           "Decide los casos pendientes alumno por alumno, toca «Revisar» y luego «Matricular» en el año siguiente.",
-          "Al final, marca el año nuevo como vigente en «Año, grados y materias».",
+          "Al final, marca el año nuevo como vigente en «Configuración» → «Año lectivo y jornadas».",
         ],
       },
       {
@@ -550,6 +551,14 @@ export const HELP_GUIDES: HelpGuide[] = [
     roles: ["secretaria", "admin"],
     sections: [
       FIRST_LOGIN,
+      {
+        title: "Tu inicio: «Para resolver hoy»",
+        steps: [
+          "Al entrar, «Inicio» te muestra en una lista lo que hay que resolver hoy, siempre en el mismo orden: admisiones nuevas, justificaciones de faltas, traslados por recibir, maestros ausentes (clases sin maestro), cobros vencidos y la asistencia del día.",
+          "Lo que tiene pendientes sale con un número en amarillo o rojo y su botón («Revisar», «Recibir», «Asignar sustituto»…): tócalo y vas directo a resolverlo. Lo que está al día sale en verde.",
+          "Arriba tienes los accesos rápidos: «Nuevo alumno», «Registrar pago», «Publicar aviso», «Mensajes» y «Documentos».",
+        ],
+      },
       DOCUMENTS,
       CALENDAR,
       {
@@ -608,7 +617,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Grados, materias y clases de los maestros",
         steps: [
-          "En «Configuración» → «Año, grados y materias» sigue las pestañas en orden. «1. Grados y secciones»: cada grado es una tarjeta con su botón «+ Sección». «2. Materias»: agrega cada materia en una línea. Todo se puede corregir con «Editar».",
+          "En el menú, «Clases y horario» → «Grados, materias y maestros», sigue las pestañas en orden. «1. Grados y secciones»: cada grado es una tarjeta con su botón «+ Sección». «2. Materias»: agrega cada materia en una línea. Todo se puede corregir con «Editar».",
           "«3. Maestros por clase»: elige la sección y, en cada materia, el maestro. Se guarda al momento y la clase le aparece al maestro para su asistencia, sus notas y su planificación.",
           "Lo que sale en amarillo «Sin maestro» son materias que se dan en otras secciones del mismo grado y aquí falta asignar. Arriba de la pantalla ves cuántas clases faltan.",
           "«Agregar materias a esta sección» marca varias materias a la vez con su maestro; «Un mismo maestro para todas» sirve para el maestro de grado de primaria.",
