@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type AssignmentDto,
   type GradeDto,
   type SectionDto,
   type ShiftDto,
@@ -14,8 +13,6 @@ import {
 import { Field, SelectField } from "@/components/form-controls";
 import { InlineEditor } from "@/components/inline-editor";
 import {
-  changeTeacherAction,
-  deleteAssignmentAction,
   deleteGradeAction,
   deleteSectionAction,
   deleteShiftAction,
@@ -176,41 +173,6 @@ export function SubjectEditor({ subject }: { subject: SubjectDto }) {
             state={state}
           />
         </div>
-      )}
-    />
-  );
-}
-
-/** Cambiar quién da la clase (sus notas y planificaciones se quedan) o quitarla si no tiene trabajo. */
-export function AssignmentEditor({
-  assignment,
-  teachers,
-}: {
-  assignment: AssignmentDto;
-  teachers: Option[];
-}) {
-  return (
-    <InlineEditor
-      what={`${assignment.subjectName} de ${assignment.sectionLabel}`}
-      trigger="Cambiar docente"
-      id={assignment.id}
-      update={changeTeacherAction}
-      remove={deleteAssignmentAction}
-      removeLabel="Quitar esta clase"
-      fields={(state, idPrefix) => (
-        <>
-          <SelectField
-            idPrefix={idPrefix}
-            name="teacherUserId"
-            label="Docente"
-            options={teachers}
-            defaultValue={assignment.teacherUserId}
-            state={state}
-          />
-          <p className="text-xs text-slate-500">
-            Las actividades, notas y planificaciones de la clase pasan a la persona nueva.
-          </p>
-        </>
       )}
     />
   );

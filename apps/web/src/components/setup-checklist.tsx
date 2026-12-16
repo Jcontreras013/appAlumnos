@@ -46,7 +46,7 @@ export async function setupSteps(token: string, school: SchoolDto | null): Promi
       detail: shifts.length
         ? plural(shifts.length, "jornada", "jornadas")
         : "Matutina, vespertina, nocturna o fin de semana. Si solo tienen una de lunes a viernes, puedes saltarlo.",
-      href: "/panel/estructura",
+      href: "/panel/estructura?paso=anio",
       done: shifts.length > 0,
       optional: true,
     },
@@ -57,7 +57,7 @@ export async function setupSteps(token: string, school: SchoolDto | null): Promi
         grades.length && sections.length
           ? `${plural(grades.length, "grado", "grados")} y ${plural(sections.length, "sección", "secciones")} este año`
           : "Primero el año lectivo, después los grados (Primer grado, Séptimo…) y las secciones (A, B…).",
-      href: "/panel/estructura",
+      href: "/panel/estructura?paso=grados",
       done: grades.length > 0 && sections.length > 0,
     },
     {
@@ -75,7 +75,7 @@ export async function setupSteps(token: string, school: SchoolDto | null): Promi
       detail: assignments.length
         ? `${plural(assignments.length, "clase asignada", "clases asignadas")}`
         : "Qué maestro da cada materia en cada sección: con eso pasan lista y ponen notas.",
-      href: "/panel/estructura",
+      href: "/panel/estructura?paso=maestros",
       done: subjects.length > 0 && assignments.length > 0,
     },
     {

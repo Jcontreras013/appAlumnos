@@ -119,6 +119,52 @@ export async function changeTeacherAction(_prev: FormState, formData: FormData):
   });
 }
 
+const joinEs = (items: string[]) =>
+  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} y ${items.at(-1)}`;
+
+/**
+ * Un mismo maestro para varias materias de una sección (en primaria el maestro de grado da todas):
+ * cambia el maestro de las clases que ya existen (`assignmentId`) y crea las que faltan (`subjectId`).
+ * Si una falla a medias, dice cuántas quedaron y por qué se detuvo.
+ */
+export async function assignManyAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { accessToken } = await office();
+  const teacher = z.uuid().safeParse(formData.get("teacherUserId"));
+  if (!teacher.success) return { error: "Elige el maestro", fields: { teacherUserId: "Elige el maestro" } };
+  const sectionId = z.uuid().parse(formData.get("sectionId"));
+  const ids = (key: string) => z.array(z.uuid()).parse(formData.getAll(key));
+  const assignmentIds = ids("assignmentId");
+  const subjectIds = ids("subjectId");
+  if (assignmentIds.length + subjectIds.length === 0) return { error: "Elige al menos una materia" };
+
+  const subjects: string[] = [];
+  let teacherName = "";
+  let sectionLabel = "";
+  try {
+    for (const id of assignmentIds) {
+      const a = await academic.changeAssignmentTeacher(accessToken, id, teacher.data);
+      subjects.push(a.subjectName);
+      ({ teacherName, sectionLabel } = a);
+    }
+    for (const subjectId of subjectIds) {
+      const a = await academic.createAssignment(accessToken, {
+        sectionId,
+        subjectId,
+        teacherUserId: teacher.data,
+      });
+      subjects.push(a.subjectName);
+      ({ teacherName, sectionLabel } = a);
+    }
+  } catch (err) {
+    revalidatePath("/panel/estructura");
+    const failed = fromServiceError(err);
+    return subjects.length
+      ? { error: `Se asignaron ${joinEs(subjects)}; luego falló: ${failed.error ?? "error"}` }
+      : failed;
+  }
+  return { ok: true, message: done(`${teacherName} dará ${joinEs(subjects)} en ${sectionLabel}.`) };
+}
+
 // ── Corregir grados, secciones y materias ──
 
 export async function updateGradeAction(_prev: FormState, formData: FormData): Promise<FormState> {
