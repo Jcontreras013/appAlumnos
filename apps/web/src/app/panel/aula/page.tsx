@@ -2,6 +2,7 @@ import type { ClassSummaryDto } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
+import { groupBySection, SectionHeading, SectionJump } from "@/components/section-groups";
 import { StudentPhoto } from "@/components/student-photo";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
@@ -51,8 +52,9 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
     role === "estudiante" ? academic.studentCard(token).catch(() => null) : Promise.resolve(null),
   ]);
   const office = ["admin", "coordinador", "secretaria"].includes(role);
-  const bySection = new Map<string, ClassSummaryDto[]>();
-  for (const c of classes) bySection.set(c.sectionLabel, [...(bySection.get(c.sectionLabel) ?? []), c]);
+  // El personal ve sus clases divididas por sección (grado), en el orden del centro; el alumno, solo las
+  // de su sección.
+  const groups = role === "estudiante" ? [] : groupBySection(classes, (c) => c.sectionLabel);
 
   return (
     <div className="space-y-6">
@@ -82,21 +84,25 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
               ? "Todavía no hay clases asignadas este año."
               : "No tienes clases asignadas este año."}
         </Empty>
-      ) : all ? (
-        [...bySection.entries()].map(([label, list]) => (
-          <section key={label} className="space-y-3">
-            <h2 className="text-lg font-semibold text-slate-900">{label}</h2>
-            <ClassGrid classes={list} />
-          </section>
-        ))
+      ) : groups.length ? (
+        <>
+          <SectionJump groups={groups} />
+          {groups.map((g) => (
+            <section key={g.id} className="space-y-3">
+              <SectionHeading group={g} noun={["materia", "materias"]} />
+              {/* En sus propias clases el maestro no necesita ver su nombre en cada tarjeta. */}
+              <ClassGrid classes={g.items} showTeacher={all} />
+            </section>
+          ))}
+        </>
       ) : (
-        <ClassGrid classes={classes} showSection={role !== "estudiante"} />
+        <ClassGrid classes={classes} />
       )}
     </div>
   );
 }
 
-function ClassGrid({ classes, showSection = false }: { classes: ClassSummaryDto[]; showSection?: boolean }) {
+function ClassGrid({ classes, showTeacher = true }: { classes: ClassSummaryDto[]; showTeacher?: boolean }) {
   if (classes.length === 0) return <Empty>Sin clases.</Empty>;
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -111,11 +117,12 @@ function ClassGrid({ classes, showSection = false }: { classes: ClassSummaryDto[
               <span className="block font-semibold text-slate-900 group-hover:underline">
                 {c.subjectName}
               </span>
-              <span className="block text-sm text-slate-500">
-                {showSection ? `${c.sectionLabel} · ` : ""}
-                {c.teacherName}
-                {c.substituting && " · sustitución"}
-              </span>
+              {(showTeacher || c.substituting) && (
+                <span className="block text-sm text-slate-500">
+                  {showTeacher ? c.teacherName : "Cubres como sustituto"}
+                  {showTeacher && c.substituting && " · sustitución"}
+                </span>
+              )}
               <span className="mt-2 block text-xs text-slate-500">
                 {c.topics === 0 ? "Sin temas todavía" : `${c.topics} ${c.topics === 1 ? "tema" : "temas"}`}
               </span>

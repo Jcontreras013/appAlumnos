@@ -92,6 +92,10 @@ export async function classChatRoutes(app: FastifyInstance, { db, today }: Acade
     ]);
     const open = new Map(settings.map((s) => [s.id, s.enabled]));
     const last = new Map(lasts.map((m) => [m.assignmentId, m]));
+    // Las secciones en el orden de grados del centro (el de las clases): la pantalla las agrupa así.
+    const sectionRank = new Map<string, number>();
+    for (const c of classes)
+      if (!sectionRank.has(c.sectionLabel)) sectionRank.set(c.sectionLabel, sectionRank.size);
     return (
       classes
         .map((c): ClassChatSummaryDto => {
@@ -112,9 +116,10 @@ export async function classChatRoutes(app: FastifyInstance, { db, today }: Acade
           };
         })
         .filter((c) => !onlyOpen || c.enabled || c.last)
-        // Primero los que tienen mensajes recientes; después, por materia.
+        // Por sección; dentro de cada una, primero los que tienen mensajes recientes y después por materia.
         .sort(
           (a, b) =>
+            (sectionRank.get(a.sectionLabel) ?? 0) - (sectionRank.get(b.sectionLabel) ?? 0) ||
             (b.last?.createdAt ?? "").localeCompare(a.last?.createdAt ?? "") ||
             a.subjectName.localeCompare(b.subjectName, "es"),
         )
