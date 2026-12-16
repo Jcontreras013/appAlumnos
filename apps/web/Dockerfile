@@ -1,6 +1,7 @@
 # Imagen del frontend (Next.js standalone). Se construye desde la raíz del monorepo:
 #   docker build -f apps/web/Dockerfile .
-FROM node:22-slim AS base
+# Node oficial desde la copia de AWS (public.ecr.aws): Docker Hub limita las descargas sin cuenta.
+FROM public.ecr.aws/docker/library/node:22-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
 WORKDIR /repo
@@ -10,7 +11,7 @@ COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 RUN pnpm --filter @escolar/web build
 
-FROM node:22-slim AS runtime
+FROM public.ecr.aws/docker/library/node:22-slim AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./

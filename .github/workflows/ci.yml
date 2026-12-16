@@ -52,6 +52,8 @@ jobs:
     needs: verificar
     timeout-minutes: 20
     strategy:
+      # Si una imagen falla, las otras siguen: así se ve cuáles construyen y cuáles no.
+      fail-fast: false
       matrix:
         include:
           - name: identity
@@ -62,11 +64,7 @@ jobs:
             dockerfile: apps/web/Dockerfile
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ${{ matrix.dockerfile }}
-          push: false
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      # Con el Docker que ya trae el servidor de GitHub (igual que el despliegue con CDK), sin bajar
+      # BuildKit de Docker Hub, que limita las descargas sin cuenta. La imagen base viene de public.ecr.aws.
+      - name: Construir la imagen
+        run: docker build --file ${{ matrix.dockerfile }} --tag escolar-${{ matrix.name }}:ci .
