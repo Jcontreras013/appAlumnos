@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: "Horario" };
 export default async function SchedulePage({ searchParams }: PageProps<"/panel/horario">) {
   const session = await requireRole("admin", "coordinador", "secretaria", "docente");
   const token = session.accessToken;
-  const canEdit = session.user.role === "admin" || session.user.role === "coordinador";
+  // El horario lo arma la dirección, la coordinación o la secretaría; el maestro solo ve el suyo.
+  const canEdit = session.user.role !== "docente";
   const { seccion } = await searchParams;
 
   // El docente ve su propio horario, en todas sus secciones.

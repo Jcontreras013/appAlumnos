@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/dal";
 import type { FormState } from "@/lib/form-state";
 import { fromServiceError } from "@/lib/forms";
 
-const writer = () => requireRole("admin", "coordinador");
+const writer = () => requireRole("admin", "coordinador", "secretaria");
 
 /** Horas de clase: dos columnas (inicio y fin) en el orden del formulario. */
 export async function saveBlocksAction(_prev: FormState, formData: FormData): Promise<FormState> {

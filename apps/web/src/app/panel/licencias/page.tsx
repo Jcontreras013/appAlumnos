@@ -20,7 +20,6 @@ const TABS = [
 
 export default async function LeavesPage({ searchParams }: PageProps<"/panel/licencias">) {
   const session = await requireRole("admin", "coordinador", "secretaria");
-  const canEdit = session.user.role !== "secretaria";
   const params = await searchParams;
   const estadoParam = Array.isArray(params.estado) ? params.estado[0] : params.estado;
   const estado = TABS.find((t) => t.value === estadoParam)?.value ?? "actuales";
@@ -146,7 +145,7 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
                     </p>
                     <p className="text-xs text-slate-400">Registrada por {leave.createdByName}</p>
                   </div>
-                  {canEdit && !leave.cancelled && estado === "actuales" && (
+                  {!leave.cancelled && estado === "actuales" && (
                     <form action={cancelLeaveAction}>
                       <input type="hidden" name="id" value={leave.id} />
                       <button
@@ -159,8 +158,7 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
                   )}
                 </div>
 
-                {canEdit &&
-                  !leave.cancelled &&
+                {!leave.cancelled &&
                   estado === "actuales" &&
                   leave.classes.filter((c) => !c.substitution).length > 1 && (
                     <div className="mt-4">
@@ -190,7 +188,7 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
                                   substitution.endsOn !== leave.endsOn) &&
                                   ` (del ${formatDay(substitution.startsOn)} al ${formatDay(substitution.endsOn)})`}
                               </span>
-                              {canEdit && estado === "actuales" && (
+                              {estado === "actuales" && (
                                 <form action={cancelSubstitutionAction}>
                                   <input type="hidden" name="id" value={substitution.id} />
                                   <button
@@ -210,7 +208,7 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
                             )
                           )}
                         </div>
-                        {canEdit && !substitution && !leave.cancelled && estado === "actuales" && (
+                        {!substitution && !leave.cancelled && estado === "actuales" && (
                           <SubstituteForm leaveId={leave.id} assignmentId={assignment.id} teachers={others} />
                         )}
                       </li>
@@ -222,21 +220,16 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
           })}
         </section>
 
-        {/* La secretaría también: su permiso llega como solicitud que confirma la dirección. */}
-        {(canEdit || session.user.role === "secretaria") && (
-          <aside className="card h-fit p-5">
-            <h2 className="mb-4 font-semibold text-slate-900">
-              {canEdit ? "Registrar licencia" : "Registrar permiso de un maestro"}
-            </h2>
-            {teachers.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                Primero crea los usuarios de los maestros en Personal y usuarios.
-              </p>
-            ) : (
-              <LeaveForm teachers={teachers} request={!canEdit} />
-            )}
-          </aside>
-        )}
+        <aside className="card h-fit p-5">
+          <h2 className="mb-4 font-semibold text-slate-900">Registrar licencia</h2>
+          {teachers.length === 0 ? (
+            <p className="text-sm text-slate-500">
+              Primero crea los usuarios de los maestros en Personal y usuarios.
+            </p>
+          ) : (
+            <LeaveForm teachers={teachers} />
+          )}
+        </aside>
       </div>
     </div>
   );

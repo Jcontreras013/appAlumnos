@@ -18,8 +18,10 @@ import type { AccountImportState } from "@/lib/import-state";
 import { readSpreadsheet, SpreadsheetError } from "@/lib/spreadsheet";
 
 export async function createUserAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const session = await requireRole("admin");
+  const session = await requireRole("admin", "secretaria");
   const values = formValues(formData, ["firstNames", "lastNames", "nationalId", "email", "role"]);
+  // La secretaría solo crea cuentas de maestros.
+  if (session.user.role === "secretaria") values.role = "docente";
   if (!values.firstNames?.trim() || !values.lastNames?.trim()) {
     return {
       error: "Revisa los campos marcados",

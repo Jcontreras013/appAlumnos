@@ -15,14 +15,14 @@ import {
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { academic } from "@/lib/academic";
-import { requestFromDirection } from "@/lib/change-requests";
 import { requireRole } from "@/lib/dal";
 import type { FormState } from "@/lib/form-state";
 import { fromServiceError, runFormAction } from "@/lib/forms";
 
+/** El año lectivo, los parciales y la nota mínima: la dirección y la coordinación. */
 const writer = () => requireRole("admin", "coordinador");
-/** Grados, secciones y materias: la secretaría también, pero como solicitud que confirma la dirección. */
-const creator = () => requireRole("admin", "coordinador", "secretaria");
+/** Grados, secciones, materias y qué maestro da cada clase: también la secretaría. */
+const office = () => requireRole("admin", "coordinador", "secretaria");
 const done = (message: string) => {
   revalidatePath("/panel/estructura");
   return message;
@@ -57,43 +57,36 @@ export async function setCurrentYearAction(formData: FormData) {
 }
 
 export async function createGradeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken, user } = await creator();
+  const { accessToken } = await office();
   return runFormAction(formData, {
     schema: gradeInputSchema,
     fields: ["name", "sortOrder"],
-    submit: async (input) =>
-      user.role === "secretaria"
-        ? done(await requestFromDirection(accessToken, "grado", input))
-        : done(`Grado "${(await academic.createGrade(accessToken, input)).name}" creado.`),
+    submit: async (input) => done(`Grado "${(await academic.createGrade(accessToken, input)).name}" creado.`),
   });
 }
 
 export async function createSectionAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken, user } = await creator();
+  const { accessToken } = await office();
   return runFormAction(formData, {
     schema: sectionInputSchema,
     fields: ["schoolYearId", "gradeId", "name", "capacity", "shiftId"],
     submit: async (input) =>
-      user.role === "secretaria"
-        ? done(await requestFromDirection(accessToken, "seccion", input))
-        : done(`Sección ${(await academic.createSection(accessToken, input)).label} creada.`),
+      done(`Sección ${(await academic.createSection(accessToken, input)).label} creada.`),
   });
 }
 
 export async function createSubjectAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken, user } = await creator();
+  const { accessToken } = await office();
   return runFormAction(formData, {
     schema: subjectInputSchema,
     fields: ["name", "language"],
     submit: async (input) =>
-      user.role === "secretaria"
-        ? done(await requestFromDirection(accessToken, "materia", input))
-        : done(`Materia "${(await academic.createSubject(accessToken, input)).name}" creada.`),
+      done(`Materia "${(await academic.createSubject(accessToken, input)).name}" creada.`),
   });
 }
 
 export async function createAssignmentAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   return runFormAction(formData, {
     schema: assignmentInputSchema,
     fields: ["sectionId", "subjectId", "teacherUserId"],
@@ -105,7 +98,7 @@ export async function createAssignmentAction(_prev: FormState, formData: FormDat
 }
 
 export async function deleteAssignmentAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return attempt(async () => {
     await academic.deleteAssignment(accessToken, id);
@@ -114,7 +107,7 @@ export async function deleteAssignmentAction(_prev: FormState, formData: FormDat
 }
 
 export async function changeTeacherAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return runFormAction(formData, {
     schema: assignmentTeacherSchema,
@@ -129,7 +122,7 @@ export async function changeTeacherAction(_prev: FormState, formData: FormData):
 // ── Corregir grados, secciones y materias ──
 
 export async function updateGradeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return runFormAction(formData, {
     schema: gradeInputSchema,
@@ -140,7 +133,7 @@ export async function updateGradeAction(_prev: FormState, formData: FormData): P
 }
 
 export async function deleteGradeAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return attempt(async () => {
     await academic.deleteGrade(accessToken, id);
@@ -149,7 +142,7 @@ export async function deleteGradeAction(_prev: FormState, formData: FormData): P
 }
 
 export async function updateSectionAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return runFormAction(formData, {
     schema: sectionUpdateSchema,
@@ -160,7 +153,7 @@ export async function updateSectionAction(_prev: FormState, formData: FormData):
 }
 
 export async function deleteSectionAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return attempt(async () => {
     await academic.deleteSection(accessToken, id);
@@ -169,7 +162,7 @@ export async function deleteSectionAction(_prev: FormState, formData: FormData):
 }
 
 export async function updateSubjectAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return runFormAction(formData, {
     schema: subjectInputSchema,
@@ -180,7 +173,7 @@ export async function updateSubjectAction(_prev: FormState, formData: FormData):
 }
 
 export async function deleteSubjectAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await writer();
+  const { accessToken } = await office();
   const id = idOf(formData);
   return attempt(async () => {
     await academic.deleteSubject(accessToken, id);

@@ -162,7 +162,7 @@ describe("sustituciones", () => {
 });
 
 describe("permisos", () => {
-  it("docentes no registran licencias; secretaría consulta pero no modifica", async () => {
+  it("docentes no registran licencias; la secretaría las registra y las cancela", async () => {
     const payload = {
       teacherUserId: beto.id,
       type: "personal",
@@ -171,8 +171,10 @@ describe("permisos", () => {
     };
     expect((await ctx.call(ana, "POST", "/leaves", payload)).status).toBe(403);
     const secretary = await ctx.user("secretaria", schoolId);
-    expect((await ctx.call(secretary, "POST", "/leaves", payload)).status).toBe(403);
+    const created = await ctx.call<LeaveDto>(secretary, "POST", "/leaves", payload);
+    expect(created.status).toBe(201);
     expect((await ctx.call(secretary, "GET", "/leaves")).status).toBe(200);
+    expect((await ctx.call(secretary, "POST", `/leaves/${created.body.id}/cancel`)).status).toBe(200);
   });
 
   it("otro centro no ve ni toca estas licencias", async () => {

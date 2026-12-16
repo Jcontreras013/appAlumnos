@@ -93,7 +93,10 @@ export async function structureRoutes(app: FastifyInstance, { db, identity, toda
   const read = {
     preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria", "docente")],
   };
-  const write = { preHandler: [app.authenticate, requireRole("admin", "coordinador")] };
+  // El año lectivo lo abre y lo cambia la dirección. Grados, secciones, materias y qué maestro da
+  // cada clase los lleva también la secretaría (queda en la bitácora con su nombre).
+  const yearWrite = { preHandler: [app.authenticate, requireRole("admin", "coordinador")] };
+  const write = { preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria")] };
 
   // ── Años lectivos ──
   app.get("/school-years", read, async (request): Promise<SchoolYearDto[]> => {
@@ -105,7 +108,7 @@ export async function structureRoutes(app: FastifyInstance, { db, identity, toda
     return rows.map(toSchoolYearDto);
   });
 
-  app.post("/school-years", write, async (request, reply) => {
+  app.post("/school-years", yearWrite, async (request, reply) => {
     const schoolId = tenantOf(request);
     const input = parseOrThrow(schoolYearInputSchema, request.body);
     const year = await db.transaction(async (tx) => {
@@ -132,7 +135,7 @@ export async function structureRoutes(app: FastifyInstance, { db, identity, toda
     return reply.status(201).send(toSchoolYearDto(year));
   });
 
-  app.post("/school-years/:id/current", write, async (request): Promise<SchoolYearDto> => {
+  app.post("/school-years/:id/current", yearWrite, async (request): Promise<SchoolYearDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     return db.transaction(async (tx) => {

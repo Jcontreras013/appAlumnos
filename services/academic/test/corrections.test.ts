@@ -196,12 +196,11 @@ describe("materias y clases", () => {
 });
 
 describe("permisos y aislamiento", () => {
-  it("solo dirección y coordinación corrigen; otro centro no ve nada", async () => {
-    const secretary = await ctx.user("secretaria", schoolId);
+  it("el maestro no corrige la estructura; otro centro no ve nada", async () => {
     const teacher = await ctx.user("docente", schoolId);
     const other = await ctx.user("admin", randomUUID());
     const url = `/grades/${structure.grade.id}`;
-    expect((await ctx.call(secretary, "PUT", url, { name: "X" })).status).toBe(403);
+    expect((await ctx.call(teacher, "PUT", url, { name: "X" })).status).toBe(403);
     expect((await ctx.call(teacher, "DELETE", `/sections/${structure.sectionA.id}`)).status).toBe(403);
     expect((await ctx.call(other, "PUT", url, { name: "Intruso" })).status).toBe(404);
     expect((await ctx.call(other, "DELETE", url)).status).toBe(404);

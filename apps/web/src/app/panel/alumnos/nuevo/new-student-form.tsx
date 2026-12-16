@@ -148,7 +148,7 @@ export function NewStudentForm({
         {sections.length === 0 ? (
           <p className="text-sm text-slate-500">
             {sectionRequired
-              ? "No tienes secciones asignadas este año: pide a la dirección que te asigne tus clases."
+              ? "No tienes secciones asignadas este año: pide a la dirección o a la secretaría que te asigne tus clases."
               : "No hay secciones en el año vigente. Puedes registrar al alumno y matricularlo después."}
           </p>
         ) : (

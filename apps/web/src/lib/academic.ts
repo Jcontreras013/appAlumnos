@@ -21,7 +21,6 @@ import type {
   BillingDto,
   BillingInput,
   ChangeRequestDto,
-  ChangeRequestKind,
   ClassChatDto,
   ClassChatMessageDto,
   ClassChatSummaryDto,
@@ -706,9 +705,7 @@ export const academic = {
       })}`,
       { token },
     ),
-  // Solicitudes de la secretaría que confirma la dirección
-  createChangeRequest: (token: string, kind: ChangeRequestKind, payload: Record<string, unknown>) =>
-    call<ChangeRequestDto>("/change-requests", { method: "POST", token, body: { kind, payload } }),
+  // Solicitudes que la secretaría envió antes de crear todo directamente: la dirección las termina.
   changeRequests: (token: string, estado: "pendiente" | "todas" = "todas") =>
     call<ChangeRequestDto[]>(`/change-requests?estado=${estado}`, { token }),
   pendingChangeRequests: (token: string) =>
