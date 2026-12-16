@@ -37,6 +37,8 @@ export async function userRoutes(app: FastifyInstance, { db, tokens }: IdentityD
   const guard = { preHandler: [app.authenticate, requireRole("admin")] };
   // Lectura: coordinación y secretaría necesitan ver al personal (p. ej. asignar docentes a materias).
   const readGuard = { preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria")] };
+  // Crear: la dirección a cualquiera del personal; la secretaría solo a maestros (se valida abajo).
+  const createGuard = { preHandler: [app.authenticate, requireRole("admin", "secretaria")] };
 
   app.get("/users", readGuard, async (request): Promise<UserDto[]> => {
     const schoolId = tenantOf(request);
@@ -73,9 +75,12 @@ export async function userRoutes(app: FastifyInstance, { db, tokens }: IdentityD
     return { ...toUserDto(user, active[0] ?? first), roles: active.map((m) => m.role) };
   });
 
-  app.post("/users", guard, async (request, reply) => {
+  app.post("/users", createGuard, async (request, reply) => {
     const schoolId = tenantOf(request);
     const input = parseOrThrow(createUserInputSchema, request.body);
+    if (request.auth.role === "secretaria" && input.role !== "docente") {
+      throw forbidden("La secretaría solo crea cuentas de maestros; las demás las crea la dirección");
+    }
     const result = await db.transaction(async (tx) => {
       const granted = await grantAccess(tx, { ...input, schoolId });
       await audit(tx, request, {

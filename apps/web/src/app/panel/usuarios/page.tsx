@@ -25,7 +25,10 @@ const userText = (u: Pick<UserDto, "name" | "nationalId" | "email" | "role" | "u
   [u.name, u.username, u.nationalId, u.email, ROLE_LABELS[u.role]].filter(Boolean).join(" ");
 
 export default async function UsersPage({ searchParams }: PageProps<"/panel/usuarios">) {
-  const session = await requireRole("admin");
+  const session = await requireRole("admin", "secretaria");
+  // La secretaría ve al personal y crea cuentas de maestros; lo demás (contraseñas, cargos,
+  // desactivar, cargar desde Excel) lo hace la dirección.
+  const director = session.user.role === "admin";
   const { q } = await searchParams;
   const users = await identity.listUsers(session.accessToken);
 
@@ -75,20 +78,20 @@ export default async function UsersPage({ searchParams }: PageProps<"/panel/usua
                 </span>
               </td>
               <td className="space-y-1 px-4 py-3 text-right">
-                {u.id !== session.user.id && u.active && u.role !== "admin" && (
+                {director && u.id !== session.user.id && u.active && u.role !== "admin" && (
                   <ResetPassword userId={u.id} name={u.name} />
                 )}
-                {u.id !== session.user.id && u.active && u.role !== "admin" && (
+                {director && u.id !== session.user.id && u.active && u.role !== "admin" && (
                   <div>
                     <AccountEditor user={u} />
                   </div>
                 )}
-                {u.id !== session.user.id && u.active && (
+                {director && u.id !== session.user.id && u.active && (
                   <div>
                     <RoleEditor user={u} />
                   </div>
                 )}
-                {u.id !== session.user.id && (
+                {director && u.id !== session.user.id && (
                   <form action={setUserActiveAction}>
                     <input type="hidden" name="id" value={u.id} />
                     <input type="hidden" name="active" value={String(!u.active)} />
@@ -121,12 +124,16 @@ export default async function UsersPage({ searchParams }: PageProps<"/panel/usua
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Personal</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Personal de {session.school?.name}. Las familias se manejan desde la ficha de cada alumno.
+            {director
+              ? `Personal de ${session.school?.name}. Las familias se manejan desde la ficha de cada alumno.`
+              : "Aquí creas las cuentas de los maestros nuevos. Las demás cuentas, las contraseñas y los cargos los maneja la dirección."}
           </p>
         </div>
-        <Link href="/panel/usuarios/importar" className="btn-secondary">
-          Cargar personal desde Excel
-        </Link>
+        {director && (
+          <Link href="/panel/usuarios/importar" className="btn-secondary">
+            Cargar personal desde Excel
+          </Link>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
@@ -158,8 +165,10 @@ export default async function UsersPage({ searchParams }: PageProps<"/panel/usua
         </section>
 
         <section className="card h-fit p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">Nuevo usuario</h2>
-          <CreateUserForm />
+          <h2 className="mb-4 font-semibold text-slate-900">
+            {director ? "Nuevo usuario" : "Nuevo maestro"}
+          </h2>
+          <CreateUserForm onlyTeachers={!director} />
         </section>
       </div>
     </div>

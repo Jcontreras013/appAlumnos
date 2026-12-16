@@ -100,11 +100,24 @@ describe("grados, secciones y materias", () => {
     expect((await ctx.call<SectionDto[]>(adminB, "GET", "/sections")).body).toEqual([]);
   });
 
-  it("solo administración y coordinación cambian la estructura", async () => {
+  it("la secretaría crea grados y materias, pero el año lectivo es de la dirección", async () => {
     const teacher = await ctx.user("docente", schoolA);
     const secretary = await ctx.user("secretaria", schoolA);
     expect((await ctx.call(teacher, "POST", "/grades", { name: "Tercero" })).status).toBe(403);
-    expect((await ctx.call(secretary, "POST", "/grades", { name: "Tercero" })).status).toBe(403);
+    const grade = await ctx.call<{ id: string; name: string }>(secretary, "POST", "/grades", {
+      name: "Tercero",
+    });
+    expect(grade.status).toBe(201);
+    expect(
+      (await ctx.call(secretary, "PUT", `/grades/${grade.body.id}`, { name: "Tercer grado" })).status,
+    ).toBe(200);
+    expect((await ctx.call(secretary, "DELETE", `/grades/${grade.body.id}`)).status).toBe(204);
+    const subject = await ctx.call(secretary, "POST", "/subjects", { name: "Arte" });
+    expect(subject.status).toBe(201);
+    const year = { name: "2030", startsOn: "2030-02-04", endsOn: "2030-11-29" };
+    expect((await ctx.call(secretary, "POST", "/school-years", year)).status).toBe(403);
+    const [current] = (await ctx.call<SchoolYearDto[]>(secretary, "GET", "/school-years")).body;
+    expect((await ctx.call(secretary, "POST", `/school-years/${current?.id}/current`)).status).toBe(403);
     expect((await ctx.call(secretary, "GET", "/grades")).status).toBe(200);
     const parent = await ctx.user("padre", schoolA);
     expect((await ctx.call(parent, "GET", "/grades")).status).toBe(403);
@@ -136,6 +149,40 @@ describe("docentes por materia", () => {
 
     const mine = await ctx.call<AssignmentDto[]>(teacher, "GET", "/me/assignments");
     expect(mine.body.map((a) => a.id)).toEqual([ok.body.id]);
+  });
+
+  it("la secretaría asigna, cambia y quita el maestro de una clase; el maestro no", async () => {
+    const secretary = await ctx.user("secretaria", schoolA, "Sara Secretaria");
+    const first = await ctx.user("docente", schoolA, "Elena Docente");
+    const second = await ctx.user("docente", schoolA, "Mario Docente");
+    const [section] = (await ctx.call<SectionDto[]>(adminA, "GET", "/sections")).body;
+    const subjectRes = await ctx.call<{ id: string }>(secretary, "POST", "/subjects", {
+      name: "Educación Física",
+    });
+    expect(subjectRes.status).toBe(201);
+    const subject = subjectRes.body;
+    const base = { sectionId: section?.id, subjectId: subject.id };
+
+    expect((await ctx.call(first, "POST", "/assignments", { ...base, teacherUserId: first.id })).status).toBe(
+      403,
+    );
+    const created = await ctx.call<AssignmentDto>(secretary, "POST", "/assignments", {
+      ...base,
+      teacherUserId: first.id,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.teacherName).toBe("Elena Docente");
+
+    const changed = await ctx.call<AssignmentDto>(secretary, "PUT", `/assignments/${created.body.id}`, {
+      teacherUserId: second.id,
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body.teacherName).toBe("Mario Docente");
+    expect(
+      (await ctx.call<AssignmentDto[]>(second, "GET", "/me/assignments")).body.map((a) => a.id),
+    ).toContain(created.body.id);
+
+    expect((await ctx.call(secretary, "DELETE", `/assignments/${created.body.id}`)).status).toBe(204);
   });
 
   it("no puede borrar asignaciones de otro colegio", async () => {

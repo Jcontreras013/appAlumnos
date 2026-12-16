@@ -197,6 +197,36 @@ describe("lectura de usuarios para coordinación", () => {
     expect((await createUser(coordToken, "nuevo@colegio-a.hn")).statusCode).toBe(403);
   });
 
+  it("la secretaría crea cuentas de maestros y nada más", async () => {
+    await createUser(schoolA.adminToken, "secretaria@colegio-a.hn", "secretaria");
+    const secretaryToken = await ctx.tokenFor("secretaria@colegio-a.hn");
+
+    const teacher = await createUser(secretaryToken, "maestro-nuevo@colegio-a.hn", "docente");
+    expect(teacher.statusCode).toBe(201);
+    expect(teacher.json()).toMatchObject({ role: "docente", schoolId: schoolA.schoolId });
+
+    for (const role of ["admin", "coordinador", "secretaria", "enfermeria", "psicologia"]) {
+      const res = await createUser(secretaryToken, `otro-${role}@colegio-a.hn`, role);
+      expect(res.statusCode).toBe(403);
+    }
+    // Cambiar cargos o desactivar sigue siendo de la dirección
+    const id = (teacher.json() as UserDto).id;
+    const status = await ctx.app.inject({
+      method: "POST",
+      url: `/users/${id}/status`,
+      headers: ctx.auth(secretaryToken),
+      payload: { active: false },
+    });
+    expect(status.statusCode).toBe(403);
+    const role = await ctx.app.inject({
+      method: "PUT",
+      url: `/users/${id}/role`,
+      headers: ctx.auth(secretaryToken),
+      payload: { from: "docente", to: "admin" },
+    });
+    expect(role.statusCode).toBe(403);
+  });
+
   it("consultar un usuario de otro colegio por id da 404", async () => {
     const otro = (await createUser(schoolB.adminToken, "docente-x@colegio-b.hn")).json() as UserDto;
     const res = await ctx.app.inject({ url: `/users/${otro.id}`, headers: ctx.auth(schoolA.adminToken) });

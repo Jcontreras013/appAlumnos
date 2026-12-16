@@ -107,7 +107,8 @@ export async function scheduleRoutes(app: FastifyInstance, { db }: AcademicDeps)
   const read = {
     preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria", "docente")],
   };
-  const write = { preHandler: [app.authenticate, requireRole("admin", "coordinador")] };
+  // El horario lo arma la dirección, la coordinación o la secretaría.
+  const write = { preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria")] };
 
   app.get("/schedule/blocks", read, async (request): Promise<ScheduleBlockDto[]> => {
     const { shiftId } = parseOrThrow(blocksQuery, request.query);

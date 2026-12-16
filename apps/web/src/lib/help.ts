@@ -289,6 +289,7 @@ export const HELP_GUIDES: HelpGuide[] = [
           "El usuario se crea solo: la inicial del nombre y el primer apellido (Lucía Paz Mejía → lpaz). Si ya existe, se agrega el segundo apellido (lpazm). Lo ves en la lista del personal.",
           "Para corregir un nombre o una identidad mal escrita, usa «Corregir datos». Para cambiar el cargo, «Cambiar cargo».",
           "Para la enfermera y la psicóloga u orientadora, elige el cargo «Enfermería» o «Psicología y orientación»: entran directo a su pantalla.",
+          "La secretaría también puede crear cuentas, pero solo de maestros. Cambiar contraseñas, cargos o desactivar a alguien sigue siendo de la dirección.",
         ],
       },
       {
@@ -353,11 +354,12 @@ export const HELP_GUIDES: HelpGuide[] = [
         tip: "Para cerrar las admisiones, quita la marca de «Recibir solicitudes» y guarda: la página dice que el centro no está recibiendo solicitudes.",
       },
       {
-        title: "Solicitudes de la secretaría",
+        title: "Lo que lleva la secretaría",
         steps: [
-          "La secretaría pide crear grados, secciones y materias, o registrar el permiso de un maestro. Te llega un mensaje.",
-          "En «Solicitudes» (el número del menú dice cuántas esperan), toca «Confirmar» y se crea tal cual, o «Rechazar» con una nota.",
-          "Si algo no se puede (por ejemplo, ese grado ya existe), la solicitud sigue pendiente y ves por qué.",
+          "La secretaría crea grados, secciones y materias, asigna qué maestro da cada clase, arma el horario, registra licencias y sustitutos y crea las cuentas de los maestros nuevos. No necesita pedírtelo.",
+          "Cada cambio queda en la «Bitácora» con su nombre, la fecha y la hora.",
+          "Siguen solo contigo: el año lectivo, los parciales y la nota mínima, las jornadas, los datos del centro, la configuración de pagos y de facturación, los cargos del personal y el cierre del año.",
+          "Si quedó alguna solicitud de la secretaría de antes de este cambio, «Solicitudes» aparece en el menú hasta que la confirmes o la rechaces.",
         ],
       },
       {
@@ -542,7 +544,8 @@ export const HELP_GUIDES: HelpGuide[] = [
   {
     key: "secretaria",
     title: "Secretaría",
-    intro: "Llevas la matrícula, los datos de los alumnos y sus responsables, y das acceso a las familias.",
+    intro:
+      "Llevas la matrícula, los datos de los alumnos y sus responsables, los cobros, los grados y las clases de los maestros, y das acceso a las familias.",
     roles: ["secretaria", "admin"],
     sections: [
       FIRST_LOGIN,
@@ -602,11 +605,35 @@ export const HELP_GUIDES: HelpGuide[] = [
         tip: "Si la familia perdió el código, búscala en «Admisiones»: el código está debajo del nombre del alumno.",
       },
       {
-        title: "Pedir grados, materias y permisos de maestros",
+        title: "Grados, materias y clases de los maestros",
         steps: [
-          "En «Configuración» → «Año, grados y materias» llena «Grado», «Sección» o «Materia» y toca «Pedir a la dirección».",
-          "En «Licencias y sustitutos», «Registrar permiso de un maestro» funciona igual.",
-          "La dirección recibe un mensaje y lo confirma; recién entonces se crea. Lo ves en «Mis solicitudes».",
+          "En «Configuración» → «Año, grados y materias» agrega los grados, las secciones (con su cupo) y las materias. Todo se puede corregir con «Editar».",
+          "En «Materias y docentes», elige la sección, la materia y el maestro y toca «Asignar docente»: esa clase le aparece al maestro para su asistencia, sus notas y su planificación.",
+          "Si un maestro se va o cambia de clase, usa «Cambiar docente»: la clase pasa a la persona nueva con sus notas y planificaciones.",
+          "El año lectivo, los parciales, la nota mínima y las jornadas los define la dirección.",
+        ],
+        tip: "Lo que ya tiene alumnos o notas no se puede eliminar: el sistema te dice qué hacer. Todo lo que cambias queda en la bitácora de la dirección.",
+      },
+      {
+        title: "Cuentas de los maestros nuevos",
+        steps: [
+          "En «Personal y usuarios», llena «Nuevo maestro» con sus nombres y apellidos; la identidad y el correo son opcionales.",
+          "Anota el usuario y la contraseña temporal que aparecen y entrégaselos al maestro: la cambia al entrar y no se vuelve a mostrar.",
+          "Solo creas cuentas de maestros. Si hace falta otra cuenta, cambiar una contraseña o desactivar a alguien, pídeselo a la dirección.",
+        ],
+      },
+      {
+        title: "Horario de clases",
+        steps: [
+          "En «Horario», escribe las horas de clase del centro (los recreos no se escriben).",
+          "Elige una sección y, en cada día y hora, la clase que va. El sistema no deja poner a un maestro en dos secciones a la misma hora.",
+        ],
+      },
+      {
+        title: "Licencias y sustitutos",
+        steps: [
+          "En «Licencias y sustitutos», «Registrar licencia» con el maestro, el motivo y las fechas. Regístrala a más tardar el día que empieza.",
+          "En «Clases sin maestro hoy», asigna quién cubre cada clase o usa «Cubrir todas».",
         ],
       },
       {

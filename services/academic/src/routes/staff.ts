@@ -37,25 +37,25 @@ const listQuery = z.object({ estado: z.enum(["actuales", "pasadas", "canceladas"
 const dateQuery = z.object({ fecha: z.string().refine(isIsoDate).optional() });
 
 /**
- * Licencias de maestros y sustituciones ("mover maestros"): la dirección registra la ausencia y
- * asigna quién cubre cada clase. Al terminar la licencia, las clases vuelven solas al titular
+ * Licencias de maestros y sustituciones ("mover maestros"): la dirección o la secretaría registra
+ * la ausencia y asigna quién cubre cada clase. Al terminar la licencia, las clases vuelven solas al titular
  * porque la sustitución tiene fecha de fin. Nada se borra: cancelar deja el historial.
  */
 export async function staffRoutes(app: FastifyInstance, { db, identity, today }: AcademicDeps) {
-  const read = { preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria")] };
-  const write = { preHandler: [app.authenticate, requireRole("admin", "coordinador")] };
+  // La secretaría registra licencias y sustituciones directamente, igual que la dirección.
+  const office = { preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria")] };
 
-  app.get("/leaves", read, async (request): Promise<LeaveDto[]> => {
+  app.get("/leaves", office, async (request): Promise<LeaveDto[]> => {
     const { estado } = parseOrThrow(listQuery, request.query);
     return listLeaves(db, tenantOf(request), estado, today());
   });
 
-  app.get("/leaves/:id", read, async (request): Promise<LeaveDto> => {
+  app.get("/leaves/:id", office, async (request): Promise<LeaveDto> => {
     const { id } = parseOrThrow(idParams, request.params);
     return getLeave(db, tenantOf(request), id);
   });
 
-  app.post("/leaves", write, async (request, reply) => {
+  app.post("/leaves", office, async (request, reply) => {
     const schoolId = tenantOf(request);
     const input = parseOrThrow(leaveInputSchema, request.body);
     const teacher = await requireTeacher(identity, request, input.teacherUserId);
@@ -93,7 +93,7 @@ export async function staffRoutes(app: FastifyInstance, { db, identity, today }:
     return reply.status(201).send(await getLeave(db, schoolId, leaveId));
   });
 
-  app.post("/leaves/:id/cancel", write, async (request): Promise<LeaveDto> => {
+  app.post("/leaves/:id/cancel", office, async (request): Promise<LeaveDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     await db.transaction(async (tx) => {
@@ -119,7 +119,7 @@ export async function staffRoutes(app: FastifyInstance, { db, identity, today }:
     return getLeave(db, schoolId, id);
   });
 
-  app.post("/leaves/:id/substitutions", write, async (request, reply) => {
+  app.post("/leaves/:id/substitutions", office, async (request, reply) => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     const input = parseOrThrow(substitutionInputSchema, request.body);
@@ -188,7 +188,7 @@ export async function staffRoutes(app: FastifyInstance, { db, identity, today }:
     return reply.status(201).send(await getLeave(db, schoolId, id));
   });
 
-  app.post("/substitutions/:id/cancel", write, async (request): Promise<LeaveDto> => {
+  app.post("/substitutions/:id/cancel", office, async (request): Promise<LeaveDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     const leaveId = await db.transaction(async (tx) => {
@@ -214,7 +214,7 @@ export async function staffRoutes(app: FastifyInstance, { db, identity, today }:
     return getLeave(db, schoolId, leaveId);
   });
 
-  app.get("/coverage", read, async (request): Promise<CoverageDto> => {
+  app.get("/coverage", office, async (request): Promise<CoverageDto> => {
     const { fecha } = parseOrThrow(dateQuery, request.query);
     return coverageFor(db, tenantOf(request), fecha ?? today());
   });

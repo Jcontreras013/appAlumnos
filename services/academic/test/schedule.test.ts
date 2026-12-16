@@ -64,6 +64,22 @@ describe("horas de clase del centro", () => {
     expect(overlapped.status).toBe(400);
     expect((await ctx.call(ana, "PUT", "/schedule/blocks", { blocks })).status).toBe(403);
   });
+
+  it("la secretaría también arma el horario", async () => {
+    const secretary = await ctx.user("secretaria", schoolId, "Sara Secretaria");
+    expect((await ctx.call(secretary, "PUT", "/schedule/blocks", { blocks })).status).toBe(200);
+    const section = await ctx.call<ScheduleDto>(
+      secretary,
+      "PUT",
+      `/schedule/sections/${structure.sectionA.id}`,
+      {
+        slots: [{ weekday: 5, block: 3, assignmentId: spanishA.id }],
+      },
+    );
+    expect(section.status).toBe(200);
+    // se deja vacía para las pruebas de abajo
+    await putSchedule(structure.sectionA.id, []);
+  });
 });
 
 describe("horario por sección", () => {

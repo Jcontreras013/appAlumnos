@@ -33,8 +33,7 @@ export function YearForm() {
   );
 }
 
-/** `request`: la secretaría no crea; envía una solicitud que confirma la dirección. */
-export function GradeForm({ request = false }: { request?: boolean }) {
+export function GradeForm() {
   const [state, action] = useActionState(createGradeAction, initialFormState);
   return (
     <form action={action} className="space-y-3" noValidate>
@@ -43,14 +42,7 @@ export function GradeForm({ request = false }: { request?: boolean }) {
         <Field name="name" label="Grado" placeholder="Primer grado" required state={state} />
         <Field name="sortOrder" label="Orden" type="number" min={0} placeholder="1" state={state} />
       </div>
-      {request && (
-        <p className="text-xs text-slate-500">
-          La dirección recibe un mensaje y lo confirma antes de que se cree.
-        </p>
-      )}
-      <SubmitButton pendingText="Enviando…">
-        {request ? "Pedir a la dirección" : "Agregar grado"}
-      </SubmitButton>
+      <SubmitButton pendingText="Guardando…">Agregar grado</SubmitButton>
     </form>
   );
 }
@@ -60,9 +52,7 @@ export function SectionForm({
   grades,
   years,
   shifts = [],
-  request = false,
 }: {
-  request?: boolean;
   schoolYearId: string;
   grades: Option[];
   /** Si hay más de un año, se puede preparar las secciones del año siguiente. */
@@ -99,19 +89,12 @@ export function SectionForm({
           state={state}
         />
       )}
-      {request && (
-        <p className="text-xs text-slate-500">
-          La dirección recibe un mensaje y lo confirma antes de que se cree.
-        </p>
-      )}
-      <SubmitButton pendingText="Enviando…">
-        {request ? "Pedir a la dirección" : "Agregar sección"}
-      </SubmitButton>
+      <SubmitButton pendingText="Guardando…">Agregar sección</SubmitButton>
     </form>
   );
 }
 
-export function SubjectForm({ request = false }: { request?: boolean }) {
+export function SubjectForm() {
   const [state, action] = useActionState(createSubjectAction, initialFormState);
   return (
     <form action={action} className="space-y-3" noValidate>
@@ -124,14 +107,7 @@ export function SubjectForm({ request = false }: { request?: boolean }) {
         defaultValue="es"
         state={state}
       />
-      {request && (
-        <p className="text-xs text-slate-500">
-          La dirección recibe un mensaje y lo confirma antes de que se cree.
-        </p>
-      )}
-      <SubmitButton pendingText="Enviando…">
-        {request ? "Pedir a la dirección" : "Agregar materia"}
-      </SubmitButton>
+      <SubmitButton pendingText="Guardando…">Agregar materia</SubmitButton>
     </form>
   );
 }

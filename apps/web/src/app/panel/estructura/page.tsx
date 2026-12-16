@@ -25,10 +25,9 @@ export const metadata: Metadata = { title: "Año, grados y materias" };
 export default async function StructurePage() {
   const session = await requireRole("admin", "coordinador", "secretaria");
   const token = session.accessToken;
-  const canEdit = session.user.role !== "secretaria";
-  // La secretaría pide grados, secciones y materias; la dirección los confirma.
-  const requests = session.user.role === "secretaria";
-
+  // El año lectivo, los parciales y la nota mínima los define la dirección (o la coordinación).
+  // Grados, secciones, materias y qué maestro da cada clase los lleva también la secretaría.
+  const canManageYear = session.user.role !== "secretaria";
   const isDirector = session.user.role === "admin";
   const [years, grades, sections, subjects, assignments, staff, evaluation, shiftList] = await Promise.all([
     academic.listYears(token),
@@ -36,7 +35,7 @@ export default async function StructurePage() {
     academic.listSections(token),
     academic.listSubjects(token),
     academic.listAssignments(token),
-    canEdit ? identity.listUsers(token) : Promise.resolve([]),
+    identity.listUsers(token),
     academic.periods(token).catch(() => null),
     academic.listShifts(token).catch(() => []),
   ]);
@@ -64,7 +63,7 @@ export default async function StructurePage() {
       <Block
         title="Años lectivos"
         count={`${years.length} ${years.length === 1 ? "año" : "años"}`}
-        aside={canEdit && <YearForm />}
+        aside={canManageYear && <YearForm />}
       >
         {years.length === 0 ? (
           <Empty>Todavía no hay años lectivos.</Empty>
@@ -79,7 +78,7 @@ export default async function StructurePage() {
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDay(y.startsOn)}</td>
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDay(y.endsOn)}</td>
                 <td className="px-4 py-3 text-right">
-                  {canEdit && !y.isCurrent && (
+                  {canManageYear && !y.isCurrent && (
                     <form action={setCurrentYearAction}>
                       <input type="hidden" name="id" value={y.id} />
                       <button type="submit" className="text-xs font-semibold text-brand-700 hover:underline">
@@ -98,9 +97,9 @@ export default async function StructurePage() {
         <Block
           title={`Parciales ${current.name} y nota mínima`}
           count={`${evaluation.periods.length} parciales · mínima ${evaluation.passingGrade}`}
-          aside={canEdit && <PassingGradeForm passingGrade={evaluation.passingGrade} />}
+          aside={canManageYear && <PassingGradeForm passingGrade={evaluation.passingGrade} />}
         >
-          {canEdit ? (
+          {canManageYear ? (
             <div className="p-4">
               <PeriodsForm
                 key={evaluation.periods.map((p) => p.id + p.closesOn).join()}
@@ -169,24 +168,21 @@ export default async function StructurePage() {
         title="Grados y secciones"
         count={`${grades.length} ${grades.length === 1 ? "grado" : "grados"} · ${sections.length} ${sections.length === 1 ? "sección" : "secciones"}`}
         aside={
-          (canEdit || requests) && (
-            <div className="space-y-6">
-              <GradeForm request={requests} />
-              {current && grades.length > 0 && (
-                <div className="border-t border-slate-200 pt-5">
-                  <SectionForm
-                    request={requests}
-                    schoolYearId={current.id}
-                    grades={grades.map((g) => ({ value: g.id, label: g.name }))}
-                    years={years
-                      .filter((y) => y.startsOn >= current.startsOn)
-                      .map((y) => ({ value: y.id, label: y.name }))}
-                    shifts={shiftOptions}
-                  />
-                </div>
-              )}
-            </div>
-          )
+          <div className="space-y-6">
+            <GradeForm />
+            {current && grades.length > 0 && (
+              <div className="border-t border-slate-200 pt-5">
+                <SectionForm
+                  schoolYearId={current.id}
+                  grades={grades.map((g) => ({ value: g.id, label: g.name }))}
+                  years={years
+                    .filter((y) => y.startsOn >= current.startsOn)
+                    .map((y) => ({ value: y.id, label: y.name }))}
+                  shifts={shiftOptions}
+                />
+              </div>
+            )}
+          </div>
         }
       >
         {grades.length === 0 ? (
@@ -198,11 +194,9 @@ export default async function StructurePage() {
               return (
                 <li key={g.id} className="flex flex-wrap items-center gap-2 px-4 py-3">
                   <span className="min-w-36 font-medium text-slate-900">{g.name}</span>
-                  {canEdit && (
-                    <span className="mr-2">
-                      <GradeEditor grade={g} />
-                    </span>
-                  )}
+                  <span className="mr-2">
+                    <GradeEditor grade={g} />
+                  </span>
                   {own.length === 0 && <span className="text-sm text-slate-400">Sin secciones este año</span>}
                   {own.map((s) => {
                     const full = s.capacity !== null && s.enrolledCount >= s.capacity;
@@ -221,7 +215,7 @@ export default async function StructurePage() {
                           {s.capacity !== null ? `/${s.capacity}` : ""} alumnos
                           {s.shiftName && <span className="text-xs text-slate-500"> · {s.shiftName}</span>}
                         </span>
-                        {canEdit && <SectionEditor section={s} shifts={shiftOptions} />}
+                        <SectionEditor section={s} shifts={shiftOptions} />
                       </span>
                     );
                   })}
@@ -236,20 +230,18 @@ export default async function StructurePage() {
         title="Materias y docentes"
         count={`${subjects.length} ${subjects.length === 1 ? "materia" : "materias"} · ${assignments.length} ${assignments.length === 1 ? "clase" : "clases"}`}
         aside={
-          (canEdit || requests) && (
-            <div className="space-y-6">
-              <SubjectForm request={requests} />
-              {canEdit && sections.length > 0 && subjects.length > 0 && (
-                <div className="border-t border-slate-200 pt-5">
-                  <AssignmentForm
-                    sections={sections.map((s) => ({ value: s.id, label: s.label }))}
-                    subjects={subjects.map((s) => ({ value: s.id, label: s.name }))}
-                    teachers={teachers}
-                  />
-                </div>
-              )}
-            </div>
-          )
+          <div className="space-y-6">
+            <SubjectForm />
+            {sections.length > 0 && subjects.length > 0 && (
+              <div className="border-t border-slate-200 pt-5">
+                <AssignmentForm
+                  sections={sections.map((s) => ({ value: s.id, label: s.label }))}
+                  subjects={subjects.map((s) => ({ value: s.id, label: s.name }))}
+                  teachers={teachers}
+                />
+              </div>
+            )}
+          </div>
         }
       >
         {subjects.length > 0 && (
@@ -265,7 +257,7 @@ export default async function StructurePage() {
                     Inglés
                   </span>
                 )}
-                {canEdit && <SubjectEditor subject={s} />}
+                <SubjectEditor subject={s} />
               </span>
             ))}
           </div>
@@ -282,16 +274,14 @@ export default async function StructurePage() {
                 <td className="px-4 py-3">{a.subjectName}</td>
                 <td className="px-4 py-3 font-medium text-slate-900">{a.teacherName}</td>
                 <td className="px-4 py-3 text-right">
-                  {canEdit && (
-                    <AssignmentEditor
-                      assignment={a}
-                      teachers={
-                        teachers.some((t) => t.value === a.teacherUserId)
-                          ? teachers
-                          : [{ value: a.teacherUserId, label: `${a.teacherName} (inactivo)` }, ...teachers]
-                      }
-                    />
-                  )}
+                  <AssignmentEditor
+                    assignment={a}
+                    teachers={
+                      teachers.some((t) => t.value === a.teacherUserId)
+                        ? teachers
+                        : [{ value: a.teacherUserId, label: `${a.teacherName} (inactivo)` }, ...teachers]
+                    }
+                  />
                 </td>
               </tr>
             ))}

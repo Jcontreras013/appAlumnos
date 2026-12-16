@@ -214,21 +214,22 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   if (is("docente")) add("Mis clases", "/panel/derivaciones", "Derivar a psicología");
   if (is("secretaria", "enfermeria")) add("Alumnos", "/panel/derivaciones", "Derivar a psicología");
   if (is("admin", "coordinador", "secretaria")) add("Personal", "/panel/licencias", "Licencias y sustitutos");
-  if (is("admin")) add("Personal", "/panel/usuarios", "Personal y usuarios");
+  if (is("admin", "secretaria")) add("Personal", "/panel/usuarios", "Personal y usuarios");
   if (is("admin", "coordinador", "secretaria", "docente")) {
     add("El centro", "/panel/avisos", "Avisos");
     add("El centro", "/panel/calendario", "Calendario escolar");
     add("El centro", "/panel/documentos", "Documentos");
     add("El centro", "/panel/biblioteca", "Biblioteca");
   }
-  if (is("admin"))
+  // La secretaría ya crea grados, materias, clases y licencias directamente. «Solicitudes» queda solo
+  // mientras la dirección tenga alguna pendiente de antes de ese cambio.
+  if (is("admin") && pendingRequests > 0)
     items.push({
       href: "/panel/solicitudes",
       label: "Solicitudes",
       group: "El centro",
       badge: pendingRequests,
     });
-  if (is("secretaria")) add("El centro", "/panel/solicitudes", "Mis solicitudes");
   // Los ajustes de la cuenta y del centro (datos del centro, año y grados, pagos, facturación, bitácora,
   // cierre del año…) viven en una sola pantalla: el menú queda corto.
   items.push({ href: "/panel/configuracion", label: nav.settings, also: SETTINGS_PATHS });
@@ -379,7 +380,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                 <GlobalSearch
                   items={[...items, ...settingsSearchItems(t, user.role)]}
                   people={is("admin", "secretaria", "coordinador", "docente")}
-                  staff={is("admin")}
+                  staff={is("admin", "secretaria")}
                   studentPage={is("docente") && !teachersEnroll ? "asistencia" : "ficha"}
                 />
               )}
