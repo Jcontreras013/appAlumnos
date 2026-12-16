@@ -16,6 +16,8 @@ import { DayOffBanner } from "@/components/day-off-banner";
 import { Fold, FoldTag } from "@/components/fold";
 import { Kpi } from "@/components/kpi";
 import { PlanStatusBadge } from "@/components/plan-status";
+import { groupBySection, SectionHeading, SectionJump } from "@/components/section-groups";
+import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { createPlanAction } from "./actions";
@@ -102,14 +104,16 @@ export default async function PlanningPage({ searchParams }: PageProps<"/panel/p
   );
 }
 
+/** Las clases del maestro, divididas por sección (grado), cada una con su estado y su botón. */
 function MyWeek({ board, me }: { board: PlanBoardDto; me: string }) {
   const pending = board.rows.filter((r) => !r.submittedAt).length;
+  const groups = groupBySection(board.rows, (r) => r.assignment.sectionLabel);
   return (
-    <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
-        <h2 className="text-sm font-semibold text-slate-700">Mis clases</h2>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Mis clases</h2>
         {board.rows.length > 0 && (
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-slate-500">
             {board.dayOff
               ? "Semana sin clases"
               : pending === 0
@@ -119,38 +123,67 @@ function MyWeek({ board, me }: { board: PlanBoardDto; me: string }) {
         )}
       </div>
       {board.rows.length === 0 ? (
-        <p className="p-6 text-center text-sm text-slate-500">No tienes clases asignadas esta semana.</p>
+        <p className="card p-6 text-center text-sm text-slate-500">No tienes clases asignadas esta semana.</p>
       ) : (
-        <ul className="divide-y divide-slate-100">
-          {board.rows.map((r) => (
-            <li key={r.assignment.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="font-medium text-slate-900">
-                  {r.assignment.subjectName} · {r.assignment.sectionLabel}
-                </p>
-                {r.assignment.teacherUserId !== me && (
-                  <p className="text-xs text-amber-800">Cubres a {r.assignment.teacherName}</p>
-                )}
+        <>
+          <SectionJump groups={groups} />
+          {groups.map((g) => {
+            const left = g.items.filter((r) => !r.submittedAt).length;
+            return (
+              <div key={g.id} className="space-y-2">
+                <SectionHeading
+                  group={g}
+                  aside={
+                    !board.dayOff && (
+                      <span
+                        className={`text-xs font-semibold ${left ? "text-amber-700" : "text-emerald-700"}`}
+                      >
+                        {left ? `${left} por entregar` : "Todas entregadas"}
+                      </span>
+                    )
+                  }
+                />
+                <ul className="card divide-y divide-slate-100 overflow-hidden">
+                  {g.items.map((r) => (
+                    <li
+                      key={r.assignment.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <SubjectIcon name={r.assignment.subjectName} />
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-900">{r.assignment.subjectName}</p>
+                          {r.assignment.teacherUserId !== me && (
+                            <p className="text-xs text-amber-800">Cubres a {r.assignment.teacherName}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <PlanStatusBadge status={r.status} overdue={r.overdue} />
+                        {r.planId ? (
+                          <Link
+                            href={`/panel/planificacion/${r.planId}`}
+                            className="btn-secondary px-3 py-1.5"
+                          >
+                            {r.status === "borrador" || r.status === "devuelta" ? "Continuar" : "Ver"}
+                          </Link>
+                        ) : (
+                          <form action={createPlanAction}>
+                            <input type="hidden" name="assignmentId" value={r.assignment.id} />
+                            <input type="hidden" name="weekStart" value={board.weekStart} />
+                            <button type="submit" className="btn-primary px-3 py-1.5">
+                              Planificar
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <div className="flex items-center gap-3">
-                <PlanStatusBadge status={r.status} overdue={r.overdue} />
-                {r.planId ? (
-                  <Link href={`/panel/planificacion/${r.planId}`} className="btn-secondary px-3 py-1.5">
-                    {r.status === "borrador" || r.status === "devuelta" ? "Continuar" : "Ver"}
-                  </Link>
-                ) : (
-                  <form action={createPlanAction}>
-                    <input type="hidden" name="assignmentId" value={r.assignment.id} />
-                    <input type="hidden" name="weekStart" value={board.weekStart} />
-                    <button type="submit" className="btn-primary px-3 py-1.5">
-                      Planificar
-                    </button>
-                  </form>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+            );
+          })}
+        </>
       )}
     </section>
   );
