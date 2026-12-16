@@ -240,6 +240,8 @@ export const academic = {
   deleteSubject: (token: string, id: string) => call<void>(`/subjects/${id}`, { method: "DELETE", token }),
 
   listAssignments: (token: string) => call<AssignmentDto[]>("/assignments", { token }),
+  /** Las clases que da quien entró (año vigente). */
+  myAssignments: (token: string) => call<AssignmentDto[]>("/me/assignments", { token }),
   createAssignment: (token: string, input: AssignmentInput) =>
     call<AssignmentDto>("/assignments", { method: "POST", token, body: input }),
   changeAssignmentTeacher: (token: string, id: string, teacherUserId: string) =>

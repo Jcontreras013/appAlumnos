@@ -8,6 +8,7 @@ import { useId, useState } from "react";
 import { Icon, type IconName, iconForHref } from "@/components/icons";
 import { fetchPanelJson, usePoll } from "@/components/messages/use-poll";
 import { useT } from "@/lib/i18n/client";
+import { MENU_COOKIE } from "@/lib/sidebar";
 
 export interface NavItem {
   href: Route;
@@ -59,9 +60,12 @@ export interface UpcomingItem {
 /** El ícono de cada grupo del menú. */
 const GROUP_ICONS: Record<string, IconName> = {
   "Mis clases": "book",
+  "Mis alumnos": "users",
   Alumnos: "users",
+  "Asistencia y conducta": "clipboard",
+  "Clases y horario": "clock",
   Personal: "staff",
-  "El centro": "building",
+  "Avisos y documentos": "megaphone",
 };
 
 type Section = { item: NavItem } | { group: string; items: NavItem[] };
@@ -90,18 +94,22 @@ function sectionsOf(items: NavItem[]): Section[] {
 }
 
 /**
- * El menú del panel (barra lateral y menú del celular). Los grupos se abren y se cierran: uno a la
- * vez, para que el menú quede corto. Al entrar a una pantalla se abre el grupo donde está; cerrado,
- * el grupo muestra cuántas cosas esperan adentro.
+ * El menú del panel (barra lateral y menú del celular). Los grupos se abren y se cierran, y pueden
+ * quedar varios abiertos: cada persona deja abiertos los que más usa y se le recuerdan (cookie). La
+ * primera vez salen abiertos el primer grupo, el de la pantalla y los que tienen algo pendiente. Al entrar a una
+ * pantalla se abre su grupo; cerrado, el grupo muestra cuántas cosas esperan adentro.
  */
 export function Nav({
   items,
   upcoming,
   unreadMessages = 0,
+  openGroups = null,
 }: {
   items: NavItem[];
   upcoming: UpcomingItem[];
   unreadMessages?: number;
+  /** Los grupos que la persona dejó abiertos (null: nunca ha abierto ni cerrado ninguno). */
+  openGroups?: string[] | null;
 }) {
   const pathname = usePathname();
   const t = useT().shell.nav;
@@ -115,13 +123,25 @@ export function Nav({
   const activeGroup =
     sections.find((s) => "group" in s && s.items.some((i) => i.href === activeHref)) ?? null;
   const activeName = activeGroup && "group" in activeGroup ? activeGroup.group : null;
-  const [open, setOpen] = useState<string | null>(activeName);
-  // Al pasar a una pantalla de otro grupo, se abre ese grupo (y se cierra el que estaba abierto).
+  const [open, setOpen] = useState<string[]>(() => {
+    const groups = sections.filter((s) => "group" in s);
+    const first =
+      openGroups ??
+      groups.flatMap((s, i) => (i === 0 || s.items.some((item) => (item.badge ?? 0) > 0) ? [s.group] : []));
+    return activeName && !first.includes(activeName) ? [...first, activeName] : first;
+  });
+  // Al pasar a una pantalla de otro grupo, ese grupo se abre (los demás quedan como estaban).
   const [shownFor, setShownFor] = useState(activeName);
   if (activeName !== shownFor) {
     setShownFor(activeName);
-    if (activeName) setOpen(activeName);
+    if (activeName && !open.includes(activeName)) setOpen([...open, activeName]);
   }
+  const toggle = (name: string) => {
+    const next = open.includes(name) ? open.filter((g) => g !== name) : [...open, name];
+    setOpen(next);
+    // biome-ignore lint/suspicious/noDocumentCookie: se recuerda en el navegador, como la barra lateral
+    document.cookie = `${MENU_COOKIE}=${encodeURIComponent(next.join("|"))}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   const link = (item: NavItem) => {
     const active = item.href === activeHref;
@@ -131,25 +151,25 @@ export function Nav({
         href={item.href}
         title={item.label}
         aria-current={active ? "page" : undefined}
-        className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+        className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium leading-snug transition ${
           active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
         }`}
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <Icon
             name={iconForHref(item.href as string)}
-            className={`size-[18px] ${active ? "text-brand-600" : "text-slate-400"}`}
+            className={`size-[18px] shrink-0 ${active ? "text-brand-600" : "text-slate-400"}`}
           />
-          <span className="truncate">{item.label}</span>
+          <span className="min-w-0">{item.label}</span>
         </span>
         {Boolean(item.badge) && (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
+          <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
             {item.badge}
             <span className="sr-only">{t.pending}</span>
           </span>
         )}
         {item.unreadBadge && unread > 0 && (
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">
+          <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-white">
             {unread > 99 ? "99+" : unread}
             <span className="sr-only">{t.unread}</span>
           </span>
@@ -163,7 +183,7 @@ export function Nav({
       {sections.map((section, index) => {
         if ("item" in section) return link(section.item);
         const name = section.group;
-        const isOpen = open === name;
+        const isOpen = open.includes(name);
         const here = activeName === name;
         const waiting = section.items.reduce((sum, i) => sum + (i.badge ?? 0), 0);
         const panel = `${id}-grupo-${index}`;
@@ -173,7 +193,7 @@ export function Nav({
               type="button"
               aria-expanded={isOpen}
               aria-controls={panel}
-              onClick={() => setOpen(isOpen ? null : name)}
+              onClick={() => toggle(name)}
               className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold transition hover:bg-slate-100 ${
                 here && !isOpen ? "text-brand-700" : "text-slate-700 hover:text-slate-900"
               }`}
@@ -201,7 +221,7 @@ export function Nav({
             <div
               id={panel}
               hidden={!isOpen}
-              className="ml-[1.3rem] flex-col gap-1 border-l border-slate-200 pl-1.5 [&:not([hidden])]:flex"
+              className="ml-3.5 flex-col gap-1 border-l border-slate-200 pl-1 [&:not([hidden])]:flex"
             >
               {section.items.map(link)}
             </div>

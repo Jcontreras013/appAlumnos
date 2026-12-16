@@ -6,7 +6,7 @@ export const shell = defineMessages(
     roles: { padre: "Familia", estudiante: "Alumno" } as Record<string, string>,
     nav: {
       main: "Principal",
-      pending: " por confirmar",
+      pending: " pendientes",
       unread: " conversaciones sin leer",
       upcoming: "Próximamente",
       phase: (n: number) => `Llega en la fase ${n}`,
