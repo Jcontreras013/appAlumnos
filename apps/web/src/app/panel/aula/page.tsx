@@ -1,12 +1,14 @@
-import type { ClassSummaryDto } from "@escolar/shared";
+import { type ClassSummaryDto, todayInHonduras } from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
+import { type BannerAction, type BannerChip, HomeBanner, HomeSectionTitle } from "@/components/home-banner";
 import { groupBySection, SectionHeading, SectionJump } from "@/components/section-groups";
 import { StudentPhoto } from "@/components/student-photo";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
+import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 import { subjectStyle } from "@/lib/subject-style";
 
 export const metadata: Metadata = { title: "Aula virtual" };
@@ -47,28 +49,21 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
     );
   }
 
-  const [classes, me] = await Promise.all([
-    academic.classes(token, { todas: all }),
-    role === "estudiante" ? academic.studentCard(token).catch(() => null) : Promise.resolve(null),
-  ]);
+  // El alumno entra aquí al iniciar sesión: la bienvenida y sus clases.
+  if (role === "estudiante")
+    return <StudentHome token={token} school={session.school} name={session.user.name} />;
+
+  const classes = await academic.classes(token, { todas: all });
   const office = ["admin", "coordinador", "secretaria"].includes(role);
-  // El personal ve sus clases divididas por sección (grado), en el orden del centro; el alumno, solo las
-  // de su sección.
-  const groups = role === "estudiante" ? [] : groupBySection(classes, (c) => c.sectionLabel);
+  // El personal ve sus clases divididas por sección (grado), en el orden del centro.
+  const groups = groupBySection(classes, (c) => c.sectionLabel);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Title
-          photo={
-            me && <StudentPhoto id={me.studentId} name={me.name} photoVersion={me.photoVersion} size="lg" />
-          }
-          title={role === "estudiante" ? "Mis clases" : "Aula virtual"}
-          subtitle={
-            role === "estudiante"
-              ? "Los temas, materiales y avisos de cada materia, y el enlace de la clase en línea."
-              : "Cada clase tiene su página: temas con explicación, videos, guías, avisos y la clase en línea."
-          }
+          title="Aula virtual"
+          subtitle="Cada clase tiene su página: temas con explicación, videos, guías, avisos y la clase en línea."
         />
         {office && role !== "secretaria" && (
           <Link href={all ? "/panel/aula" : "/panel/aula?todas=1"} className="btn-secondary">
@@ -78,13 +73,9 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
       </div>
       {classes.length === 0 ? (
         <Empty>
-          {role === "estudiante"
-            ? "Todavía no tienes clases este año. Si crees que es un error, avisa en la secretaría."
-            : all
-              ? "Todavía no hay clases asignadas este año."
-              : "No tienes clases asignadas este año."}
+          {all ? "Todavía no hay clases asignadas este año." : "No tienes clases asignadas este año."}
         </Empty>
-      ) : groups.length ? (
+      ) : (
         <>
           <SectionJump groups={groups} />
           {groups.map((g) => (
@@ -95,9 +86,72 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
             </section>
           ))}
         </>
-      ) : (
-        <ClassGrid classes={classes} />
       )}
+    </div>
+  );
+}
+
+/**
+ * El inicio del alumno: la bienvenida con el color del centro (sus clases de hoy y si va bajo en algo)
+ * y debajo sus materias.
+ */
+async function StudentHome({
+  token,
+  school,
+  name,
+}: {
+  token: string;
+  school: Parameters<typeof HomeBanner>[0]["school"];
+  name: string;
+}) {
+  const [messages, locale, classes, me, schedule, ownPayments] = await Promise.all([
+    getPanelT(),
+    getPanelLocale(),
+    academic.classes(token, { todas: false }),
+    academic.studentMe(token).catch(() => null),
+    academic.studentSchedule(token).catch(() => null),
+    // El alumno que responde por sí mismo paga en línea; a los demás los pagos los ve su familia.
+    academic.myAccount(token).then(
+      (r) => Boolean(r),
+      () => false,
+    ),
+  ]);
+  const b = messages.family.banner;
+  // 1 = lunes … 7 = domingo, como el horario.
+  const weekday = new Date(`${todayInHonduras()}T12:00:00Z`).getUTCDay() || 7;
+  const today = schedule?.slots.filter((s) => s.weekday === weekday).length ?? 0;
+  const low = me?.subjects.filter((s) => s.atRisk).length ?? 0;
+  const absences = me?.attendance.absences30d ?? 0;
+  const summary: BannerChip[] = [];
+  if (today) summary.push({ text: b.classesToday(today), tone: "none" });
+  if (low) summary.push({ text: b.lowSubjects(low), tone: "warn" });
+  if (absences >= 5) summary.push({ text: b.missed(absences), tone: "warn" });
+  if (me && !low && absences < 5) summary.push({ text: b.onTrack, tone: "ok" });
+  const actions: BannerAction[] = [
+    { href: "/panel/mis-notas", label: b.myGrades, icon: "grades" },
+    { href: "/panel/chats", label: b.chats, icon: "chat" },
+  ];
+  if (ownPayments) actions.push({ href: "/panel/pagos/mis-pagos", label: b.myPayments, icon: "wallet" });
+  actions.push({ href: "/panel/biblioteca", label: b.library, icon: "library" });
+
+  return (
+    <div className="space-y-6">
+      <HomeBanner
+        firstName={name.split(" ")[0] ?? name}
+        subtitle={[me?.student.sectionLabel, school?.name].filter(Boolean).join(" · ")}
+        school={school}
+        summary={summary}
+        actions={actions}
+        locale={locale}
+      />
+      <section className="space-y-3">
+        <HomeSectionTitle>{b.myClasses}</HomeSectionTitle>
+        {classes.length === 0 ? (
+          <Empty>Todavía no tienes clases este año. Si crees que es un error, avisa en la secretaría.</Empty>
+        ) : (
+          <ClassGrid classes={classes} />
+        )}
+      </section>
     </div>
   );
 }
@@ -144,14 +198,11 @@ function ClassGrid({ classes, showTeacher = true }: { classes: ClassSummaryDto[]
   );
 }
 
-function Title({ title, subtitle, photo }: { title: string; subtitle: string; photo?: React.ReactNode }) {
+function Title({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="flex items-center gap-4">
-      {photo}
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-        <p className="mt-1 max-w-2xl text-sm text-slate-500">{subtitle}</p>
-      </div>
+    <div>
+      <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
+      <p className="mt-1 max-w-2xl text-sm text-slate-500">{subtitle}</p>
     </div>
   );
 }
