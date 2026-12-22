@@ -190,7 +190,7 @@ describe("fotos de alumnos", () => {
     expect(Object.keys(byId).sort()).toEqual(["0801201105555", "0801201107777"]);
     expect(byId["0801201105555"]).toMatchObject({
       studentId: luis.id,
-      name: "López, Luis",
+      name: "Luis López",
       sectionLabel: "Primer grado A",
       hasPhoto: false,
     });

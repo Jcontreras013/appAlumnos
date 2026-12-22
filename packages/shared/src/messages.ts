@@ -254,6 +254,8 @@ export const PUSH_ROLES = [
   "enfermeria",
   "psicologia",
   "padre",
+  // Los alumnos con cuenta reciben los avisos del aula virtual (discusión nueva en el foro).
+  "estudiante",
 ] as const satisfies readonly SchoolRole[];
 
 /**
@@ -272,6 +274,7 @@ export const NOTICE_KINDS = [
   "derivacion_nueva",
   "pago_proximo",
   "pago_vencido",
+  "foro_nuevo",
 ] as const;
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
@@ -332,6 +335,11 @@ export const NOTICE_TEXTS: Record<NoticeKind, Omit<PushPayload, "tag">> = {
     body: "Tienes un pago pendiente que ya venció. Míralo en CONECTA.",
     url: "/panel/pagos/familia",
   },
+  foro_nuevo: {
+    title: "Discusión nueva",
+    body: "Tu maestro abrió una discusión en el foro de la clase. Participa en CONECTA.",
+    url: "/panel/aula",
+  },
 };
 
 /** Quién puede pedir cada aviso (lo revisa identity). */
@@ -349,6 +357,7 @@ export const NOTICE_SENDERS: Record<NoticeKind, readonly SchoolRole[]> = {
   // La oficina los manda a mano; los automáticos los pide academic por la ruta interna.
   pago_proximo: ["admin", "secretaria"],
   pago_vencido: ["admin", "secretaria"],
+  foro_nuevo: ["admin", "coordinador", "docente"],
 };
 
 /** Avisos que academic puede pedir solo (sin una persona con sesión): los recordatorios de pago. */
@@ -367,6 +376,7 @@ export const NOTICE_TOPICS = [
   "salud",
   "resumen",
   "pagos",
+  "aula",
 ] as const;
 export type NoticeTopic = (typeof NOTICE_TOPICS)[number];
 
@@ -382,6 +392,7 @@ export const NOTICE_TOPIC_OF: Record<NoticeKind, NoticeTopic> = {
   derivacion_nueva: "salud",
   pago_proximo: "pagos",
   pago_vencido: "pagos",
+  foro_nuevo: "aula",
 };
 
 export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: string; family: string }> = {
@@ -420,6 +431,11 @@ export const NOTICE_TOPIC_LABELS: Record<NoticeTopic, { label: string; staff: st
     staff: "",
     family: "Cuando un pago está por vencer o ya venció.",
   },
+  aula: {
+    label: "Aula virtual",
+    staff: "Cuando tu maestro abre una discusión en el foro de una clase.",
+    family: "Cuando tu maestro abre una discusión en el foro de una clase.",
+  },
 };
 
 /** Los temas que le tocan a cada rol (los demás no se muestran). */
@@ -428,6 +444,7 @@ export function noticeTopicsFor(role: SchoolRole): NoticeTopic[] {
   if (role === "secretaria") return ["mensajes", "avisos"];
   if (role === "enfermeria") return ["avisos"];
   if (role === "psicologia") return ["salud", "avisos"];
+  if (role === "estudiante") return ["aula"];
   return ["mensajes", "consultas", "justificaciones", "avisos"];
 }
 

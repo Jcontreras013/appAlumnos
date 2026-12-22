@@ -72,7 +72,7 @@ afterAll(() => ctx.close());
 
 const finals = async (who = director) =>
   (await ctx.call<SectionFinalsDto>(who, "GET", `/sections/${structure.sectionA.id}/finals`)).body;
-const of = (f: SectionFinalsDto, name: string) => f.students.find((s) => s.name === `Alumno, ${name}`);
+const of = (f: SectionFinalsDto, name: string) => f.students.find((s) => s.name === `${name} Alumno`);
 
 describe("notas finales", () => {
   it("promedio de los parciales, resultado de la materia y propuesta para el año siguiente", async () => {
@@ -148,12 +148,12 @@ describe("paso al año siguiente", () => {
     const res = await plan(true);
     expect(res.status).toBe(200);
     const byName = Object.fromEntries(res.body.rows.map((r) => [r.name, r]));
-    expect(byName["Alumno, Ana"]).toMatchObject({ decision: "promovido", toSectionLabel: "Segundo grado A" });
-    expect(byName["Alumno, Beto"]).toMatchObject({
+    expect(byName["Ana Alumno"]).toMatchObject({ decision: "promovido", toSectionLabel: "Segundo grado A" });
+    expect(byName["Beto Alumno"]).toMatchObject({
       decision: "promovido",
       toSectionLabel: "Segundo grado A",
     });
-    expect(byName["Alumno, Ceci"]).toMatchObject({ decision: "repite", toSectionLabel: "Primer grado A" });
+    expect(byName["Ceci Alumno"]).toMatchObject({ decision: "repite", toSectionLabel: "Primer grado A" });
     expect(res.body.enrolled).toBe(0);
   });
 

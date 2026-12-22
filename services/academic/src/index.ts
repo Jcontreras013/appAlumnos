@@ -5,6 +5,7 @@ import type { PlanAssistantConfig } from "./config";
 import { loadConfig } from "./config";
 import { createDb, runMigrations } from "./db/client";
 import { claudeJsonModel, geminiJsonModel, groqJsonModel, type JsonModel } from "./lib/ai-models";
+import { type ForumAssistant, jsonForumAssistant } from "./lib/forum-assistant";
 import { httpIdentityClient } from "./lib/identity-client";
 import { httpInternalNotifier, runPaymentReminders } from "./lib/payment-reminders";
 import { causeChain, claudePlanDrafter, fallbackPlanDrafter, type PlanDrafter } from "./lib/plan-assistant";
@@ -58,6 +59,18 @@ const quizAssistant: QuizAssistant | null = !assistant
           ),
       },
     );
+const forumAssistant: ForumAssistant | null = !assistant
+  ? null
+  : jsonForumAssistant(
+      [assistant, ...config.planAssistantBackups].map((s) => ({ name: s.provider, model: modelFor(s) })),
+      {
+        onFallback: (from, to, err) =>
+          app.log.warn(
+            { from, to, detail: causeChain(err instanceof Error ? (err.cause ?? err) : err) },
+            "El asistente del foro principal falló; se usa el de respaldo",
+          ),
+      },
+    );
 const reportAssistant: ReportAssistant | null = !assistant
   ? null
   : jsonReportAssistant(
@@ -81,6 +94,7 @@ const app = await buildApp({
   identityUrl: config.identityUrl,
   planDrafter,
   quizAssistant,
+  forumAssistant,
   reportAssistant,
   paymentsKey: config.paymentsKey,
 });

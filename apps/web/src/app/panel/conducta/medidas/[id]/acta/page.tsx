@@ -20,12 +20,6 @@ import { requireRole } from "@/lib/dal";
 
 export const metadata: Metadata = { title: "Acta de conducta" };
 
-/** "López, Luis" => "Luis López". */
-function naturalName(listName: string) {
-  const [last, first] = listName.split(", ");
-  return first ? `${first} ${last}` : listName;
-}
-
 /**
  * Qué dice el acta según la medida, antes de contar lo ocurrido. `who` es el nombre con su identidad y
  * sección entre comas (y cierra con coma si las lleva), así que aquí no va coma después de él.
@@ -98,7 +92,7 @@ export default async function ConductActaPage({ params }: PageProps<"/panel/cond
   const school = session.school;
   const schoolName = school?.name ?? "";
   const isTeacher = session.user.role === "docente";
-  const studentName = naturalName(incident.studentName);
+  const studentName = incident.studentName;
   const who = (
     <>
       <strong>{studentName}</strong>

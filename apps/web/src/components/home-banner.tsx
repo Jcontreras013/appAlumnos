@@ -1,5 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { SchoolLogo } from "@/components/school-logo";
 import { INTL_LOCALE, type Locale } from "@/lib/i18n/locale";
@@ -65,6 +66,8 @@ export function HomeBanner({
   summary,
   actions,
   locale = "es",
+  highlightFirst = true,
+  children,
 }: {
   firstName: string;
   /** «Docente · Centro Educativo…», «Séptimo grado A · Centro…». */
@@ -73,6 +76,10 @@ export function HomeBanner({
   summary: BannerChip[];
   actions: BannerAction[];
   locale?: Locale;
+  /** El primer acceso directo, resaltado (no cuando el banner ya trae su propio botón principal). */
+  highlightFirst?: boolean;
+  /** Algo propio de ese cargo bajo el saludo (al maestro, la clase que le toca ahora). */
+  children?: ReactNode;
 }) {
   return (
     <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-500 to-brand-600 p-5 text-[#fff] shadow-sm sm:p-7 print:hidden">
@@ -98,6 +105,7 @@ export function HomeBanner({
           <p className="truncate text-sm text-[#fff]/85">{subtitle}</p>
         </div>
       </div>
+      {children}
       {summary.length > 0 && (
         <ul className="relative mt-5 flex flex-wrap gap-2" aria-label={locale === "en" ? "Today" : "Hoy"}>
           {summary.map((chip) => (
@@ -119,7 +127,7 @@ export function HomeBanner({
               key={a.href}
               href={a.href}
               className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition ${
-                i === 0
+                i === 0 && highlightFirst
                   ? "bg-[#fff] text-brand-600 shadow-sm hover:bg-[#fff]/90"
                   : "bg-[#fff]/15 text-[#fff] ring-1 ring-[#fff]/25 hover:bg-[#fff]/25"
               }`}

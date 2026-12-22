@@ -13,6 +13,7 @@ import {
   currentPeriod,
   type FamilyChildDto,
   type GradingPeriodDto,
+  personName,
   REPORT_AI_DRAFTS_PER_DAY,
   type ReportObservationDraftsDto,
   type ReportObservationsDto,
@@ -135,7 +136,7 @@ export async function observationRoutes(app: FastifyInstance, { db, today, repor
         const row = rows.find((r) => r.studentId === s.studentId);
         return {
           studentId: s.studentId,
-          name: `${s.lastNames}, ${s.firstNames}`,
+          name: personName(s),
           text: row?.text ?? null,
           authorName: row?.authorName ?? null,
           updatedAt: row?.updatedAt.toISOString() ?? null,

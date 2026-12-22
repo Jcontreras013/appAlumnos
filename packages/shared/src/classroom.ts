@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SubjectLanguage } from "./academic";
+import type { ClassDiscussionDto } from "./forum";
 import { LIBRARY_FILE_TYPES } from "./library";
 import type { QuizAssistantStatusDto } from "./quiz-assistant";
 
@@ -171,6 +172,8 @@ export interface ClassroomDto {
   tasks: ClassTaskDto[];
   /** Exámenes (el alumno solo ve los publicados). */
   quizzes: ClassQuizDto[];
+  /** Foro: primero las fijadas, después de la más nueva a la más vieja (las familias no lo ven). */
+  discussions: ClassDiscussionDto[];
   /** El maestro abrió el chat de la clase. */
   chatEnabled: boolean;
   /** Días de clase de la jornada de la sección (1 = lunes … 7 = domingo). */

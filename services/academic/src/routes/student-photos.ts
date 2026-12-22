@@ -1,5 +1,6 @@
 import { notFound, parseOrThrow, requireRole, tenantOf } from "@escolar/service-kit";
 import type { StudentCardDto, StudentPhotoMatchDto } from "@escolar/shared";
+import { personName } from "@escolar/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -197,7 +198,7 @@ export async function studentPhotoRoutes(app: FastifyInstance, { db, files }: Ac
     return rows.map((r) => ({
       nationalId: r.nationalId ?? "",
       studentId: r.id,
-      name: `${r.lastNames}, ${r.firstNames}`,
+      name: personName(r),
       sectionLabel: r.gradeName && r.sectionName ? sectionLabel(r.gradeName, r.sectionName) : null,
       hasPhoto: Boolean(r.photoKey),
     }));

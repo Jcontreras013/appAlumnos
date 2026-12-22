@@ -18,6 +18,17 @@ una vez la persona responsable técnica, con una cuenta de AWS a nombre de quien
 - **Alarmas por correo**: errores del panel o del balanceador, panel caído o lento, CPU y memoria
   altas, muchas conexiones, poco disco o poca memoria en la base. La base registra las consultas que
   tardan más de 1 s (en los logs de RDS en CloudWatch).
+- **Vigía de errores** (una función de AWS que corre cada 5 minutos, menos de US$1 al mes): manda
+  **un correo por cada error nuevo** con qué pasó, cuántas veces, en cuántos centros, con qué
+  cargo, si fue en el servidor o en el navegador y la referencia para «Buscar un error». Los
+  errores iguales se agrupan (una «huella» por error y ruta): si el mismo falla 200 veces llega un
+  solo correo. Cada día a las 7:00 a. m. (hora de Honduras) manda el resumen de las últimas 24
+  horas; los lunes lo manda aunque no haya errores, para saber que el vigía sigue vivo. Los correos
+  no llevan correos electrónicos ni números de identidad. Llegan al mismo correo de las alarmas
+  (`ALERT_EMAIL`), solo después de aceptar la suscripción.
+- **Errores del navegador**: si una pantalla falla en el teléfono o la computadora de alguien, la
+  web lo registra igual que un error del servidor (sin el nombre ni el correo de quien lo vio y con
+  un límite por minuto) y la pantalla muestra «Ref: …» para buscarlo.
 - **Si la base se reinicia o cambia de zona**, los servicios no se caen: durante esos segundos
   responden «intenta de nuevo» (el cuaderno reenvía solo lo pendiente) y se recuperan en cuanto
   vuelve. ECS no reemplaza las tareas por eso.
@@ -70,7 +81,10 @@ registros; las llaves se crean y se guardan directo en AWS Secrets Manager.
    está ✅.
 6. **Actions → «Desplegar en AWS» → Run workflow** (`prod`). La primera vez tarda unos 30 minutos.
    El resumen muestra otro **CNAME**: el dominio hacia el balanceador. Crearlo en el DNS.
-   AWS manda un correo para confirmar las alarmas: aceptarlo.
+   AWS manda un correo «AWS Notification - Subscription Confirmation» para confirmar las alarmas:
+   abrirlo y tocar **Confirm subscription** (revisar también el spam). Sin eso no llega ninguna
+   alarma ni ningún correo del vigía de errores. Para comprobarlo: en la consola de AWS, **SNS →
+   Suscripciones**, la del correo debe decir «Confirmada».
 7. **Actions → «Crear la cuenta del equipo de la plataforma» → Run workflow** (`prod`). Entrar en
    `https://<dominio>/login`, configurar la verificación en dos pasos y seguir con el paso 7 de abajo
    (puesta en marcha).
@@ -120,8 +134,19 @@ Para actualizar CONECTA más adelante, solo se repite el paso 6. Al terminar, el
 panel llegue a identity y academic (y los reinicia solo si hace falta).
 
 **Actions → «Buscar un error»** (un minuto): cuando CONECTA muestra «Ocurrió un error inesperado.
-Referencia: …», se copia esa referencia en el flujo y muestra qué pasó (el error y dónde), sacado de
-los registros de AWS. Solo lo técnico: el registro de GitHub es público.
+Referencia: …» o «Ref: …», o llega un correo del vigía, se copia esa referencia en el flujo (sirve
+pegarla con el «Ref:» incluido) y muestra qué pasó (el error, la ruta, el cargo y si fue en el
+navegador), sacado de los registros de identity, academic y la web. Solo lo técnico: el registro
+de GitHub es público.
+
+**Pruebas de pantallas** (solas, en cada PR): GitHub levanta CONECTA completo con el centro de
+demostración, entra con la dirección, coordinación, secretaría, un maestro, la familia, la alumna y
+el superadmin, y abre todas las pantallas del menú de cada uno. El PR queda en rojo si alguna
+responde con error, sale en blanco, se queda cargando o tiene un error de JavaScript; en ese caso el
+flujo guarda las capturas y los registros («Artifacts → pantallas»). Para correrlas en una
+computadora: Postgres con el usuario `escolar`, `pnpm build`, las variables `SEED_DEMO_PASSWORD` y
+`SEED_SUPERADMIN_PASSWORD`, `bash scripts/pantallas/levantar.sh` y
+`pnpm --filter @escolar/web test:pantallas` (se apaga con `bash scripts/pantallas/detener.sh`).
 
 **Actions → «Reiniciar los servicios»** (unos 4 minutos, sin cortar el servicio): si al entrar dice
 «No se pudo conectar con el servidor», o después de cambiar el valor de una llave en Secrets

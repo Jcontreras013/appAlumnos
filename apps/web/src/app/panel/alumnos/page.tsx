@@ -232,7 +232,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
                           <div className="flex items-center gap-3">
                             <StudentPhoto
                               id={s.id}
-                              name={`${s.lastNames}, ${s.firstNames}`}
+                              name={`${s.firstNames} ${s.lastNames}`}
                               photoVersion={s.photoVersion}
                               size="sm"
                             />
@@ -241,7 +241,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
                                 href={`/panel/alumnos/${s.id}`}
                                 className="font-medium text-slate-900 hover:underline"
                               >
-                                {s.lastNames}, {s.firstNames}
+                                {s.firstNames} {s.lastNames}
                               </Link>
                               <p className="text-xs tabular-nums text-slate-500">
                                 {formatNationalId(s.nationalId)}

@@ -232,6 +232,8 @@ export interface GradebookStudentDto extends PeriodGrade {
   studentId: string;
   name: string;
   nationalId: string | null;
+  /** Versión de la foto (ms); null = sin foto. */
+  photoVersion: number | null;
   scores: Record<string, number | null>;
   atRisk: boolean;
 }
@@ -265,6 +267,11 @@ export interface AttendanceSheetDto {
   /** Ese día el centro no tiene clases (feriado, vacaciones): no hace falta pasar asistencia. */
   dayOff: DayOffDto | null;
   canEdit: boolean;
+  /**
+   * La racha: días de clase seguidos, justo antes de esta fecha, con la asistencia pasada (los fines de
+   * semana y los feriados no la cortan). Si hoy también se pasa, suma uno.
+   */
+  streak: number;
 }
 
 export interface TeacherClassDto {

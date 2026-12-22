@@ -7,13 +7,16 @@ import {
   attendanceRate,
   attendanceRiskRules,
   currentPeriod,
+  type DayOffDto,
   DEFAULT_PASSING_GRADE,
+  dayOffOn,
   defaultPeriods,
   type GradebookDto,
   type GradeProgressDto,
   type GradingPeriodDto,
   mondayOf,
   periodGrade,
+  personName,
   RISK_RULES,
   type SchoolFollowUpDto,
   type SectionDto,
@@ -21,7 +24,7 @@ import {
   type TeacherClassDto,
   type TeacherTodayDto,
 } from "@escolar/shared";
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import type { DbOrTx } from "../db/client";
 import {
   activities,
@@ -39,7 +42,7 @@ import {
   teacherLeaves,
   teachingAssignments,
 } from "../db/schema";
-import { dayOffFor } from "./calendar";
+import { dayOffFor, daysOffBetween } from "./calendar";
 import { weekBoard } from "./plans";
 import { findCurrentYear, listAssignments, listSections } from "./queries";
 import { photoVersionOf } from "./student-photos";
@@ -244,8 +247,9 @@ export async function gradebook(
       const result = periodGrade(activityDtos, own);
       return {
         studentId: r.studentId,
-        name: `${r.lastNames}, ${r.firstNames}`,
+        name: personName(r),
         nationalId: r.nationalId,
+        photoVersion: photoVersionOf(r),
         scores: own,
         ...result,
         atRisk:
@@ -266,7 +270,7 @@ export async function attendanceSheet(
 ): Promise<AttendanceSheetDto> {
   const roster = await rosterOf(db, schoolId, [section.id]);
   const ids = roster.map((r) => r.studentId);
-  const [marks, suspensions, dayOff] = await Promise.all([
+  const [marks, suspensions, dayOff, taken, daysOff] = await Promise.all([
     db
       .select()
       .from(attendanceRecords)
@@ -295,7 +299,21 @@ export async function attendanceSheet(
           )
       : Promise.resolve([]),
     dayOffFor(db, schoolId, date),
+    // Los días anteriores con asistencia, para la racha.
+    db
+      .selectDistinct({ date: attendanceRecords.date })
+      .from(attendanceRecords)
+      .where(
+        and(
+          eq(attendanceRecords.schoolId, schoolId),
+          eq(attendanceRecords.sectionId, section.id),
+          gte(attendanceRecords.date, addDays(date, -STREAK_LOOKBACK_DAYS)),
+          lt(attendanceRecords.date, date),
+        ),
+      ),
+    daysOffBetween(db, schoolId, addDays(date, -STREAK_LOOKBACK_DAYS), addDays(date, -1)),
   ]);
+  const streak = attendanceStreak(date, new Set(taken.map((t) => t.date)), section.classDays, daysOff);
   const suspendedUntil = new Map<string, string>();
   for (const s of suspensions) {
     if (s.until && s.until > (suspendedUntil.get(s.studentId) ?? ""))
@@ -308,13 +326,38 @@ export async function attendanceSheet(
     totals[status ?? "sin_registro"]++;
     return {
       studentId: r.studentId,
-      name: `${r.lastNames}, ${r.firstNames}`,
+      name: personName(r),
       photoVersion: photoVersionOf(r),
       status,
       suspendedUntil: suspendedUntil.get(r.studentId) ?? null,
     };
   });
-  return { section, date, students: rows, totals, canEdit, dayOff };
+  return { section, date, students: rows, totals, canEdit, dayOff, streak };
+}
+
+/** Cuántos días hacia atrás se mira para la racha de asistencia (un parcial y algo más). */
+const STREAK_LOOKBACK_DAYS = 120;
+
+/**
+ * La racha de una sección: cuántos días de clase seguidos, justo antes de `date`, tienen la asistencia
+ * pasada. Los fines de semana (o los días que la jornada no tiene clase) y los feriados no la cortan.
+ */
+export function attendanceStreak(
+  date: string,
+  taken: ReadonlySet<string>,
+  classDays: readonly number[],
+  daysOff: Pick<DayOffDto, "startsOn" | "endsOn">[],
+  lookback = STREAK_LOOKBACK_DAYS,
+): number {
+  let streak = 0;
+  for (let back = 1; back <= lookback; back++) {
+    const day = addDays(date, -back);
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
+    if (!classDays.includes(weekday) || dayOffOn(day, daysOff)) continue;
+    if (!taken.has(day)) break;
+    streak++;
+  }
+  return streak;
 }
 
 /** Días de `from` a `to` (fechas AAAA-MM-DD); negativo si `to` ya pasó. */
@@ -498,7 +541,7 @@ export async function followUp(db: DbOrTx, schoolId: string, date: string): Prom
     if (attendanceRisk || failing.length) {
       studentsAtRisk.push({
         studentId: kid.studentId,
-        name: `${kid.lastNames}, ${kid.firstNames}`,
+        name: personName(kid),
         sectionId: kid.sectionId,
         sectionLabel: sectionList.find((s) => s.id === kid.sectionId)?.label ?? "",
         attendanceRate: rate,

@@ -13,6 +13,7 @@ import {
   type ClassQuizDto,
   classQuizInputSchema,
   hondurasInstant,
+  personName,
   QUIZ_AI_QUESTIONS_PER_DAY,
   QUIZ_AI_REVIEWS_PER_DAY,
   type QuizAiQuestionsDto,
@@ -401,7 +402,7 @@ export async function quizRoutes(app: FastifyInstance, { db, today, quizAssistan
       return attemptDto(
         quiz,
         questions,
-        { studentId, name: student ? `${student.lastNames}, ${student.firstNames}` : "" },
+        { studentId, name: student ? personName(student) : "" },
         settled,
         now,
       );
@@ -635,7 +636,7 @@ export async function quizRoutes(app: FastifyInstance, { db, today, quizAssistan
           attemptDto(
             quiz,
             questions,
-            { studentId: r.studentId, name: `${r.lastNames}, ${r.firstNames}` },
+            { studentId: r.studentId, name: personName(r) },
             attempts.find((a) => a.studentId === r.studentId),
             now,
           ),

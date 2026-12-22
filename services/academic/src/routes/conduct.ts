@@ -9,6 +9,7 @@ import {
   DIRECTOR_ONLY_MEASURES,
   incidentInputSchema,
   measureInputSchema,
+  personName,
 } from "@escolar/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -62,7 +63,7 @@ export async function conductRoutes(app: FastifyInstance, { db, today }: Academi
     const labels = new Map(sections.map((s) => [s.id, s.label]));
     return (await rosterOf(db, schoolId, sectionIds)).map((r) => ({
       studentId: r.studentId,
-      name: `${r.lastNames}, ${r.firstNames}`,
+      name: personName(r),
       sectionId: r.sectionId,
       sectionLabel: labels.get(r.sectionId) ?? "",
     }));

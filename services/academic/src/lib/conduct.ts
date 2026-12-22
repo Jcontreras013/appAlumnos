@@ -2,6 +2,7 @@ import {
   type ConductIncidentDto,
   type ConductMeasureDto,
   type ConductRecordDto,
+  personName,
   type RegionalConductDto,
   suspensionActive,
 } from "@escolar/shared";
@@ -35,7 +36,7 @@ async function studentLabels(db: DbOrTx, schoolId: string, studentIds: string[])
     .select({ id: students.id, firstNames: students.firstNames, lastNames: students.lastNames })
     .from(students)
     .where(and(eq(students.schoolId, schoolId), inArray(students.id, studentIds)));
-  for (const r of rows) names.set(r.id, `${r.lastNames}, ${r.firstNames}`);
+  for (const r of rows) names.set(r.id, personName(r));
   const year = await findCurrentYear(db, schoolId);
   if (year) {
     const sections = new Map((await listSections(db, schoolId, year.id)).map((s) => [s.id, s.label]));

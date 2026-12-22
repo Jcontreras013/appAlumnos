@@ -23,17 +23,22 @@ import {
   type AttendanceStatus,
   addDays,
   CENTRO_DEMO,
+  type ClassDiscussionDetailDto,
+  type ClassDiscussionDto,
   type ClassPostDto,
   type ClassQuizDetailDto,
   type ClassQuizDto,
   type ClassroomDto,
   type ClassTaskDetailDto,
   type ClassTaskDto,
+  type DiscussionReplyDto,
   type FamilyAccountDto,
   type GradeDto,
   type LibraryItemDto,
   passwordSchema,
   type QuizQuestionDto,
+  type ScheduleBlockDto,
+  type ScheduleDto,
   type SchoolYearDto,
   type SectionDto,
   type SectionStudentAccessDto,
@@ -242,6 +247,150 @@ function stableId(key: string): string {
 
 const ANNOUNCEMENT = "Reunión de padres de familia";
 
+/** Las horas de clase de la demo (jornada única): seis horas con recreo de 9:15 a 9:45. */
+const DEMO_BLOCKS = [
+  { startsAt: "07:00", endsAt: "07:45" },
+  { startsAt: "07:45", endsAt: "08:30" },
+  { startsAt: "08:30", endsAt: "09:15" },
+  { startsAt: "09:45", endsAt: "10:30" },
+  { startsAt: "10:30", endsAt: "11:15" },
+  { startsAt: "11:15", endsAt: "12:00" },
+];
+/** Qué materia va en cada hora, de lunes a viernes (null = hora libre). Cada materia, una vez al día. */
+const DEMO_WEEK: Array<Array<string | null>> = [
+  ["Ciencias Sociales", "Matemáticas", "Español", "Ciencias Naturales", "Inglés", null],
+  ["Matemáticas", "Ciencias Sociales", "Ciencias Naturales", "Español", null, "Inglés"],
+  ["Español", "Matemáticas", "Inglés", "Ciencias Naturales", "Ciencias Sociales", null],
+  ["Ciencias Naturales", "Español", "Matemáticas", "Inglés", null, "Ciencias Sociales"],
+  ["Inglés", "Ciencias Naturales", "Español", "Matemáticas", "Ciencias Sociales", null],
+];
+
+/**
+ * El horario de la demo, para que el inicio del maestro muestre la clase que toca ahora. Solo se pone
+ * si el centro todavía no tiene horas de clase, y solo en las secciones con el horario vacío.
+ */
+async function demoSchedule(director: string, sectionIds: string[]) {
+  const blocks = await ac<ScheduleBlockDto[]>(director, "/schedule/blocks");
+  if (blocks.length === 0) await ac(director, "/schedule/blocks", "PUT", { blocks: DEMO_BLOCKS });
+  const assignments = await ac<AssignmentDto[]>(director, "/assignments");
+  for (const sectionId of sectionIds) {
+    const current = await ac<ScheduleDto>(director, `/schedule/sections/${sectionId}`);
+    if (current.slots.length > 0) continue;
+    const bySubject = new Map(
+      assignments.filter((a) => a.sectionId === sectionId).map((a) => [a.subjectName, a.id]),
+    );
+    const slots = DEMO_WEEK.flatMap((day, i) =>
+      day.flatMap((subject, b) => {
+        const assignmentId = subject ? bySubject.get(subject) : undefined;
+        return assignmentId ? [{ weekday: i + 1, block: b + 1, assignmentId }] : [];
+      }),
+    );
+    await ac(director, `/schedule/sections/${sectionId}`, "PUT", { slots });
+  }
+}
+
+const FORUM_DEBATE = "¿Dónde usas las fracciones en tu casa?";
+/** Lo que la maestra pide en la discusión: lo ve solo ella y la IA lo usa para sugerir notas. */
+const FORUM_GUIDE =
+  "Un ejemplo de la vida diaria, decir qué fracción es y por qué, y contestarle a un compañero.";
+
+/**
+ * El foro de Matemáticas de 7.º: una discusión con «responde primero» que vale 5 puntos (Valeria
+ * todavía no responde, así ve cómo se esconden las respuestas) y otra fijada para dudas. Si ya está,
+ * no se repite.
+ */
+async function demoForum(
+  lucia: string,
+  classId: string,
+  periodId: string,
+  tokens: Record<string, string | undefined>,
+  students: StudentListItemDto[],
+) {
+  const room = await ac<ClassroomDto>(lucia, `/classes/${classId}`);
+  const existing = room.discussions.find((d) => d.title === FORUM_DEBATE);
+  if (existing) {
+    // Los centros cargados antes de los criterios para calificar los reciben ahora.
+    if (!existing.gradingGuide) {
+      await ac(lucia, `/class-discussions/${existing.id}`, "PUT", {
+        title: existing.title,
+        body: existing.body,
+        dueDate: existing.dueDate ?? undefined,
+        dueTime: existing.dueTime ?? undefined,
+        replyFirst: existing.replyFirst,
+        points: existing.points ?? undefined,
+        periodId: existing.periodId ?? undefined,
+        gradingGuide: FORUM_GUIDE,
+      });
+    }
+    return;
+  }
+  const reply = async (name: string, discussionId: string, body: string, parentId?: string) => {
+    const token = name === "Lucía" ? lucia : tokens[name];
+    if (!token) return undefined;
+    return ac<DiscussionReplyDto>(token, `/class-discussions/${discussionId}/replies`, "POST", {
+      body,
+      parentId,
+    });
+  };
+  const debate = await ac<ClassDiscussionDto>(lucia, `/classes/${classId}/discussions`, "POST", {
+    title: FORUM_DEBATE,
+    body: "Piensa en algo de todos los días donde uses fracciones (cocinando, repartiendo, midiendo…). Escribe tu ejemplo y explica qué fracción es. Después lee lo de tus compañeros y contéstale a uno.",
+    dueDate: addDays(today, 4),
+    dueTime: "23:59",
+    replyFirst: true,
+    points: 5,
+    periodId,
+    gradingGuide: FORUM_GUIDE,
+  });
+  const diego = await reply(
+    "Diego Alejandro",
+    debate.id,
+    "Cuando partimos una pizza en 8 pedazos: si me como 2, me comí 2/8, que es lo mismo que 1/4 de la pizza.",
+  );
+  await reply(
+    "Sofía Isabel",
+    debate.id,
+    "En la cocina: mi mamá usa 1/2 taza de azúcar y 1/4 de taza de leche para el pastel. Si hacemos dos pasteles, es 1 taza de azúcar.",
+  );
+  if (diego) {
+    await reply(
+      "Lucía",
+      debate.id,
+      "¡Muy bien, Diego! Fíjate que simplificaste 2/8 a 1/4: esas son fracciones equivalentes, como en la unidad 3.",
+      diego.id,
+    );
+    await reply("Sofía Isabel", debate.id, "Yo también lo pensé con la pizza 🍕", diego.id);
+  }
+  const diegoId = students.find((s) => s.firstNames === "Diego Alejandro")?.id;
+  if (diegoId) {
+    await ac(lucia, `/class-discussions/${debate.id}/grades/${diegoId}`, "PUT", {
+      points: 5,
+      feedback: "Excelente ejemplo y bien explicado.",
+    });
+  }
+
+  const doubts = await ac<ClassDiscussionDto>(lucia, `/classes/${classId}/discussions`, "POST", {
+    title: "Dudas para la prueba de fracciones",
+    body: "Escriban aquí lo que no les quedó claro antes de la prueba. Si saben la respuesta de un compañero, ¡contéstenle!",
+  });
+  const question = await reply(
+    "Carlos Eduardo",
+    doubts.id,
+    "¿Cómo sé si dos fracciones son equivalentes sin tener que dibujarlas?",
+  );
+  if (question) {
+    await reply(
+      "Lucía",
+      doubts.id,
+      "Multiplica en cruz: si 2 × 6 = 3 × 4, entonces 2/3 y 4/6 son equivalentes. ¡Pruébalo con otras!",
+      question.id,
+    );
+  }
+  await ac(lucia, `/class-discussions/${doubts.id}/estado`, "PUT", { pinned: true });
+  const check = await ac<ClassDiscussionDetailDto>(lucia, `/class-discussions/${debate.id}`);
+  console.log(`  ✓ foro de Matemáticas: ${check.discussion.replyCount} respuestas en «${FORUM_DEBATE}»`);
+}
+
 async function main() {
   console.log(`Cargando «${CENTRO_DEMO.name}»…`);
   // La misma regla de las pantallas: si la contraseña no sirve, se avisa antes de tocar nada.
@@ -299,8 +448,37 @@ async function main() {
     const seventh = (await ac<SectionDto[]>(director, "/sections")).find(
       (s) => s.gradeName === "Séptimo grado" && s.name === "A",
     );
-    if (seventh) await accounts(seventh.id, await list(seventh.id));
-    console.log("El centro de demostración ya está cargado: solo se pusieron al día las contraseñas.");
+    if (seventh) {
+      const seventhStudents = await list(seventh.id);
+      const { valeriaToken, classmates } = await accounts(seventh.id, seventhStudents);
+      // Los centros de demostración cargados antes del foro lo reciben ahora.
+      const math = (await ac<AssignmentDto[]>(director, "/assignments")).find(
+        (a) => a.sectionId === seventh.id && a.subjectName === "Matemáticas",
+      );
+      const periodIv = (
+        await ac<{ periods: Array<{ id: string; number: number }> }>(director, "/periods")
+      ).periods.find((p) => p.number === 4);
+      if (math && periodIv) {
+        await demoForum(
+          await login(mathEmail, PASSWORD),
+          math.id,
+          periodIv.id,
+          { ...classmates, [CENTRO_DEMO.student.firstNames]: valeriaToken },
+          seventhStudents,
+        );
+      }
+    }
+    // Los centros de demostración cargados antes del horario lo reciben ahora.
+    const demoSections = (await ac<SectionDto[]>(director, "/sections")).filter(
+      (s) => s.name === "A" && (s.gradeName === "Séptimo grado" || s.gradeName === "Primer grado"),
+    );
+    await demoSchedule(
+      director,
+      demoSections.map((s) => s.id),
+    );
+    console.log(
+      "El centro de demostración ya está cargado: se pusieron al día las contraseñas (y el horario, si faltaba).",
+    );
     return;
   }
   // Si una carga anterior se quedó a medias, cada paso revisa lo que ya existe y sigue desde ahí.
@@ -388,7 +566,8 @@ async function main() {
   const firstClasses: Record<string, { id: string }> = {};
   for (const subject of Object.keys(subjectIds))
     firstClasses[subject] = await assign(first.id, subject, primaryEmail);
-  console.log("  ✓ año, parciales, grados, materias y maestros");
+  await demoSchedule(director, [seventh.id, first.id]);
+  console.log("  ✓ año, parciales, grados, materias, maestros y horario");
 
   // ── Alumnos y familias ──
   if ((await list(seventh.id)).length === 0 && (await list(first.id)).length === 0) {
@@ -738,6 +917,13 @@ async function main() {
     "El sistema solar está formado por el Sol y los cuerpos que giran a su alrededor: ocho planetas, sus lunas, asteroides y cometas.",
   );
   console.log("  ✓ aula virtual de Matemáticas: temas, guía, avisos, clase en línea, tareas y examen");
+  await demoForum(
+    lucia,
+    math7.id,
+    periodId(4),
+    { ...classmates, [CENTRO_DEMO.student.firstNames]: valeriaToken },
+    seventhStudents,
+  );
 
   // ── Español de 7.º y Primer grado ──
   const andres = await login(spanishEmail, PASSWORD);

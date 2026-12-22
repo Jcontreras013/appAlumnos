@@ -36,16 +36,29 @@ function colorOf(id: string) {
   return COLORS[hash % COLORS.length];
 }
 
-/** «López Pérez, Luis Andrés» o «Luis Andrés López» → «LL». */
+/**
+ * El primer nombre y el primer apellido de un alumno. Acepta «Nombres Apellidos» («María Fernanda Aguilar
+ * Reyes»: con tres palabras o más se toman los dos últimos como apellidos, lo común en Honduras) y también
+ * «Apellidos, Nombres» («Aguilar Reyes, María Fernanda»).
+ */
+function nameParts(name: string): { first: string; last: string } {
+  const [before = "", after] = name.split(",").map((part) => part.trim());
+  if (after) return { first: after.split(/\s+/)[0] ?? "", last: before.split(/\s+/)[0] ?? "" };
+  const words = before.split(/\s+/).filter(Boolean);
+  if (words.length >= 3) return { first: words[0] ?? "", last: words[words.length - 2] ?? "" };
+  return { first: words[0] ?? "", last: words[1] ?? "" };
+}
+
+/** «María Fernanda Aguilar Reyes» → «María Aguilar»: lo justo para la tarjeta con la foto. */
+export function shortStudentName(name: string): string {
+  const { first, last } = nameParts(name);
+  return `${first} ${last}`.trim() || name;
+}
+
+/** «María Fernanda Aguilar Reyes» → «MA». */
 export function studentInitials(name: string): string {
-  const [before, after] = name.split(",").map((part) => part.trim());
-  const first = after ? after : before;
-  const last = after ? before : before?.split(/\s+/).slice(-1)[0];
-  const letters = after || (before?.split(/\s+/).length ?? 0) > 1 ? [first, last] : [first];
-  return letters
-    .map((word) => word?.charAt(0).toUpperCase() ?? "")
-    .join("")
-    .slice(0, 2);
+  const { first, last } = nameParts(name);
+  return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase();
 }
 
 export const studentPhotoUrl = (id: string, version: number) => `/panel/alumnos/foto/${id}?v=${version}`;

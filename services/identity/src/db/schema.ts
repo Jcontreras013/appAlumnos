@@ -388,7 +388,7 @@ export const pushNotices = pgTable(
     // Los mismos valores que NOTICE_KINDS.
     check(
       "push_notices_kind_check",
-      sql`${t.kind} in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso', 'justificacion_nueva', 'justificacion_revisada', 'resumen_semanal', 'enfermeria_visita', 'derivacion_nueva', 'pago_proximo', 'pago_vencido')`,
+      sql`${t.kind} in ('consulta_nueva', 'consulta_respondida', 'cita_cancelada', 'aviso', 'justificacion_nueva', 'justificacion_revisada', 'resumen_semanal', 'enfermeria_visita', 'derivacion_nueva', 'pago_proximo', 'pago_vencido', 'foro_nuevo')`,
     ),
   ],
 );

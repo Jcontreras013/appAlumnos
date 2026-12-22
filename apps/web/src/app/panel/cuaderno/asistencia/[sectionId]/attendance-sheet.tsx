@@ -9,13 +9,15 @@ import {
   formatDay,
   matchesSearch,
 } from "@escolar/shared";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SyncStatus } from "@/components/offline";
-import { StudentPhoto } from "@/components/student-photo";
+import { StudentPhoto, shortStudentName } from "@/components/student-photo";
 import { localToday } from "@/lib/offline/ids";
 import { pendingFor, record, startSync } from "@/lib/offline/sync";
+import { AttendanceDone } from "./attendance-done";
 
 type Statuses = Record<string, AttendanceStatus | null>;
+type Student = AttendanceSheetDto["students"][number];
 
 const SHORT: Record<AttendanceStatus, string> = { presente: "P", ausente: "A", tarde: "T", justificada: "J" };
 const ACTIVE: Record<AttendanceStatus, string> = {
@@ -25,12 +27,48 @@ const ACTIVE: Record<AttendanceStatus, string> = {
   justificada: "bg-sky-600 text-white border-sky-600",
 };
 
-/** Qué alumnos se ven en la lista: todos, los que faltan por marcar o los ausentes. */
+// Las caras: el borde y el fondo dicen cómo quedó cada alumno; sin marcar, un borde punteado.
+const CARD: Record<AttendanceStatus | "none", string> = {
+  none: "border-dashed border-slate-300 bg-white",
+  presente: "border-transparent bg-white shadow-sm",
+  ausente: "border-red-300 bg-red-50",
+  tarde: "border-amber-300 bg-amber-50",
+  justificada: "border-sky-300 bg-sky-50",
+};
+const BADGE: Record<AttendanceStatus, string> = {
+  presente: "bg-brand-600 text-white",
+  ausente: "bg-red-600 text-white",
+  tarde: "bg-amber-500 text-white",
+  justificada: "bg-sky-600 text-white",
+};
+/** Cada toque en la foto: sin marcar o presente → ausente → tarde → presente. */
+const NEXT: Record<AttendanceStatus | "none", AttendanceStatus> = {
+  none: "ausente",
+  presente: "ausente",
+  ausente: "tarde",
+  tarde: "presente",
+  justificada: "presente",
+};
+
+/** Qué alumnos se ven: todos, los que faltan por marcar o los ausentes. */
 const VIEWS = { todos: "Todos", sin_marcar: "Sin marcar", ausentes: "Ausentes" } as const;
 type View = keyof typeof VIEWS;
 
+/** Cómo se ven: las fotos en cuadrícula o la lista con los botones P, A, T y J. */
+type Layout = "caras" | "lista";
+const LAYOUT_KEY = "conecta:asistencia-vista";
+
 /** Una copia guardada sin internet de más de 10 minutos puede ser de otro día. */
 const STALE_MS = 10 * 60 * 1000;
+
+/** Un toque corto en el teléfono (si lo permite); en la computadora no hace nada. */
+function buzz(pattern: number | number[]) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Sin vibración.
+  }
+}
 
 export function AttendanceSheet({
   owner,
@@ -55,6 +93,28 @@ export function AttendanceSheet({
   // Buscar y filtrar solo cambia qué filas se ven: marcar sigue guardando igual, también sin internet.
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>("todos");
+  const [layout, setLayout] = useState<Layout>("caras");
+  const [done, setDone] = useState<{ seconds: number | null } | null>(null);
+  // Cuándo empezó a marcar en esta visita, para decirle en cuánto tiempo la pasó.
+  const startedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LAYOUT_KEY);
+      if (saved === "lista" || saved === "caras") setLayout(saved);
+    } catch {
+      // Sin almacenamiento: se queda en las caras.
+    }
+  }, []);
+
+  function changeLayout(next: Layout) {
+    setLayout(next);
+    try {
+      window.localStorage.setItem(LAYOUT_KEY, next);
+    } catch {
+      // Sin almacenamiento: solo por esta vez.
+    }
+  }
 
   useEffect(() => {
     startSync(owner);
@@ -88,6 +148,7 @@ export function AttendanceSheet({
 
   function mark(entries: Array<{ studentId: string; status: AttendanceStatus }>) {
     if (!sheet.canEdit || entries.length === 0) return;
+    startedAt.current ??= Date.now();
     setStatuses((prev) => {
       const next = { ...prev };
       for (const e of entries) next[e.studentId] = e.status;
@@ -101,6 +162,19 @@ export function AttendanceSheet({
         op: { kind: "attendance.put", input: { sectionId, date, entries: [e] } },
       })),
     );
+  }
+
+  function cycle(s: Student) {
+    const next = NEXT[statuses[s.studentId] ?? "none"];
+    buzz(next === "presente" ? 8 : 18);
+    mark([{ studentId: s.studentId, status: next }]);
+  }
+
+  function finish() {
+    buzz([15, 40, 25]);
+    const seconds = startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : null;
+    // Solo si la pasó de una vez: después de diez minutos ya no es «en cuántos segundos».
+    setDone({ seconds: seconds !== null && seconds <= 600 ? seconds : null });
   }
 
   const totals = { presente: 0, ausente: 0, tarde: 0, justificada: 0, sin_registro: 0 };
@@ -121,6 +195,7 @@ export function AttendanceSheet({
   const filtering = query.trim() !== "" || view !== "todos";
   const today = rolled ? date : serverToday;
   const base = `/panel/cuaderno/asistencia/${sectionId}`;
+  const marked = sheet.students.length - totals.sin_registro;
 
   return (
     <div className="space-y-5">
@@ -169,43 +244,38 @@ export function AttendanceSheet({
         )}
       </p>
 
-      <section className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-        {ATTENDANCE_STATUSES.map((s) => (
-          <Count
-            key={s}
-            label={s === "justificada" ? "Justificadas" : `${ATTENDANCE_LABELS[s]}s`}
-            value={totals[s]}
-          />
-        ))}
-        <Count label="Sin marcar" value={totals.sin_registro} alert={totals.sin_registro > 0} />
-      </section>
-
-      {sheet.canEdit && unmarked.length > 0 && (
-        <button
-          type="button"
-          className="btn-primary w-full sm:w-auto"
-          onClick={() => mark(unmarked.map((s) => ({ studentId: s.studentId, status: "presente" })))}
-        >
-          {unmarked.length === sheet.students.length
-            ? "Todos presentes"
-            : `Presentes los demás (${unmarked.length})`}
-        </button>
-      )}
-
       {sheet.students.length > 0 && (
-        // Fija arriba al desplazarse: el maestro busca al siguiente alumno sin volver al principio.
-        <div className="sticky top-0 z-10 -mx-1 space-y-2 bg-slate-50/95 px-1 py-2 backdrop-blur">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            // Al volver a tocar el buscador se selecciona lo escrito: el siguiente nombre lo reemplaza.
-            onFocus={(e) => e.target.select()}
-            placeholder="Buscar alumno por nombre o número de lista"
-            aria-label="Buscar alumno"
-            autoComplete="off"
-            className="input"
-          />
+        // Fija arriba al desplazarse (bajo el encabezado del celular): busca al siguiente alumno sin volver al principio.
+        <div className="sticky top-16 z-10 md:top-0 -mx-1 space-y-2 bg-slate-50/95 px-1 py-2 backdrop-blur">
+          <div className="flex gap-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              // Al volver a tocar el buscador se selecciona lo escrito: el siguiente nombre lo reemplaza.
+              onFocus={(e) => e.target.select()}
+              placeholder="Buscar alumno por nombre o número de lista"
+              aria-label="Buscar alumno"
+              autoComplete="off"
+              className="input min-w-0 flex-1"
+            />
+            <fieldset className="flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5">
+              <legend className="sr-only">Cómo ver la lista</legend>
+              {(["caras", "lista"] as const).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  aria-pressed={layout === l}
+                  onClick={() => changeLayout(l)}
+                  className={`rounded-md px-3 text-xs font-semibold transition ${
+                    layout === l ? "bg-brand-600 text-white" : "text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {l === "caras" ? "Caras" : "Lista"}
+                </button>
+              ))}
+            </fieldset>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {(Object.keys(VIEWS) as View[]).map((v) => {
               const count =
@@ -239,92 +309,192 @@ export function AttendanceSheet({
         </div>
       )}
 
-      <section className="card divide-y divide-slate-100">
-        {sheet.students.length === 0 && (
-          <p className="p-8 text-center text-sm text-slate-500">
-            Esta sección no tiene alumnos matriculados.
+      {sheet.students.length === 0 ? (
+        <p className="card p-8 text-center text-sm text-slate-500">
+          Esta sección no tiene alumnos matriculados.
+        </p>
+      ) : visible.length === 0 ? (
+        <div className="card p-6 text-center text-sm text-slate-500">
+          <p>
+            {view === "sin_marcar" && !query.trim()
+              ? "Ya marcaste a todos los alumnos."
+              : view === "ausentes" && !query.trim()
+                ? "No hay ausentes marcados."
+                : "Ningún alumno coincide con la búsqueda."}
           </p>
-        )}
-        {sheet.students.length > 0 && visible.length === 0 && (
-          <div className="p-6 text-center text-sm text-slate-500">
-            <p>
-              {view === "sin_marcar" && !query.trim()
-                ? "Ya marcaste a todos los alumnos."
-                : view === "ausentes" && !query.trim()
-                  ? "No hay ausentes marcados."
-                  : "Ningún alumno coincide con la búsqueda."}
-            </p>
-            <button
-              type="button"
-              className="mt-2 font-semibold text-brand-700 hover:underline"
-              onClick={() => {
-                setQuery("");
-                setView("todos");
-              }}
-            >
-              Ver la lista completa
-            </button>
-          </div>
-        )}
-        {visible.map((s) => {
-          const current = statuses[s.studentId] ?? null;
-          return (
-            <div
-              key={s.studentId}
-              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4"
-            >
-              {/* En el teléfono: foto y nombre completo arriba, los botones debajo a la derecha. */}
-              <span className="flex w-full min-w-0 items-center gap-2.5 text-sm sm:w-auto sm:flex-1">
-                <span className="w-6 shrink-0 text-right tabular-nums text-slate-400">{s.number}.</span>
-                <StudentPhoto id={s.studentId} name={s.name} photoVersion={s.photoVersion} size="sm" />
-                <span className="min-w-0">
-                  <span className="font-medium text-slate-900">{s.name}</span>
-                  {s.suspendedUntil && (
-                    <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                      Suspendido hasta el {formatDay(s.suspendedUntil)}
-                    </span>
-                  )}
-                </span>
-              </span>
-              <fieldset className="ml-auto flex gap-1" disabled={!sheet.canEdit}>
-                <legend className="sr-only">Asistencia de {s.name}</legend>
-                {ATTENDANCE_STATUSES.map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    aria-pressed={current === status}
-                    aria-label={`${s.name}: ${ATTENDANCE_LABELS[status]}`}
-                    title={ATTENDANCE_LABELS[status]}
-                    onClick={() => mark([{ studentId: s.studentId, status }])}
-                    className={`size-10 rounded-lg border text-sm font-bold transition disabled:cursor-default ${
-                      current === status
-                        ? ACTIVE[status]
-                        : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
-                    }`}
+          <button
+            type="button"
+            className="mt-2 font-semibold text-brand-700 hover:underline"
+            onClick={() => {
+              setQuery("");
+              setView("todos");
+            }}
+          >
+            Ver la lista completa
+          </button>
+        </div>
+      ) : layout === "caras" ? (
+        <section
+          aria-label="Alumnos"
+          className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
+        >
+          {visible.map((s) => {
+            const current = statuses[s.studentId] ?? null;
+            return (
+              <button
+                key={s.studentId}
+                type="button"
+                disabled={!sheet.canEdit}
+                onClick={() => cycle(s)}
+                aria-label={`${s.name}: ${current ? ATTENDANCE_LABELS[current] : "sin marcar"}${
+                  sheet.canEdit ? ". Toca para cambiar" : ""
+                }`}
+                className={`relative flex flex-col items-center rounded-2xl border-2 px-1.5 pb-2 pt-3 text-center transition active:scale-95 disabled:cursor-default disabled:active:scale-100 ${
+                  CARD[current ?? "none"]
+                }`}
+              >
+                {current && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full text-[11px] font-bold ${BADGE[current]}`}
                   >
-                    {SHORT[status]}
-                  </button>
-                ))}
-              </fieldset>
-            </div>
-          );
-        })}
-      </section>
-      <p className="text-xs text-slate-500">
-        P = presente · A = ausente · T = llegó tarde (cuenta como asistencia) · J = ausencia justificada (no
-        afecta su porcentaje). Cada toque se guarda en el dispositivo y se envía solo.
-      </p>
-    </div>
-  );
-}
+                    {current === "presente" ? "✓" : SHORT[current]}
+                  </span>
+                )}
+                <span className="absolute left-2 top-1.5 text-[10px] tabular-nums text-slate-400">
+                  {s.number}
+                </span>
+                <StudentPhoto
+                  id={s.studentId}
+                  name={s.name}
+                  photoVersion={s.photoVersion}
+                  size="lg"
+                  className={`sm:size-20 ${current === "ausente" ? "opacity-60 grayscale" : ""}`}
+                />
+                <span className="mt-1.5 line-clamp-2 text-xs font-semibold leading-tight text-slate-900">
+                  {shortStudentName(s.name)}
+                </span>
+                {s.suspendedUntil && (
+                  <span className="mt-0.5 text-[10px] font-semibold text-amber-800">Suspendido</span>
+                )}
+              </button>
+            );
+          })}
+        </section>
+      ) : (
+        <section className="card divide-y divide-slate-100">
+          {visible.map((s) => {
+            const current = statuses[s.studentId] ?? null;
+            return (
+              <div
+                key={s.studentId}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4"
+              >
+                {/* En el teléfono: foto y nombre completo arriba, los botones debajo a la derecha. */}
+                <span className="flex w-full min-w-0 items-center gap-2.5 text-sm sm:w-auto sm:flex-1">
+                  <span className="w-6 shrink-0 text-right tabular-nums text-slate-400">{s.number}.</span>
+                  <StudentPhoto id={s.studentId} name={s.name} photoVersion={s.photoVersion} size="sm" />
+                  <span className="min-w-0">
+                    <span className="font-medium text-slate-900">{s.name}</span>
+                    {s.suspendedUntil && (
+                      <span className="ml-2 inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                        Suspendido hasta el {formatDay(s.suspendedUntil)}
+                      </span>
+                    )}
+                  </span>
+                </span>
+                <fieldset className="ml-auto flex gap-1" disabled={!sheet.canEdit}>
+                  <legend className="sr-only">Asistencia de {s.name}</legend>
+                  {ATTENDANCE_STATUSES.map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      aria-pressed={current === status}
+                      aria-label={`${s.name}: ${ATTENDANCE_LABELS[status]}`}
+                      title={ATTENDANCE_LABELS[status]}
+                      onClick={() => mark([{ studentId: s.studentId, status }])}
+                      className={`size-10 rounded-lg border text-sm font-bold transition disabled:cursor-default ${
+                        current === status
+                          ? ACTIVE[status]
+                          : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+                      }`}
+                    >
+                      {SHORT[status]}
+                    </button>
+                  ))}
+                </fieldset>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
-function Count({ label, value, alert = false }: { label: string; value: number; alert?: boolean }) {
-  return (
-    <div
-      className={`rounded-lg border px-3 py-2 ${alert ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white"}`}
-    >
-      <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="text-lg font-semibold tabular-nums text-slate-900">{value}</p>
+      <p className="text-xs text-slate-500">
+        {layout === "caras"
+          ? "Toca la foto de quien falte: un toque, ausente; dos, llegó tarde; tres, presente otra vez. Para justificar una ausencia, usa la lista."
+          : "P = presente · A = ausente · T = llegó tarde (cuenta como asistencia) · J = ausencia justificada (no afecta su porcentaje)."}{" "}
+        Cada toque se guarda en el dispositivo y se envía solo.
+      </p>
+
+      {sheet.students.length > 0 && (
+        // Fija abajo (sobre la barra del celular): cómo va la lista y el botón para terminar.
+        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4 print:hidden">
+          <div className="flex items-center gap-3 rounded-2xl bg-[#0f172a] px-4 py-3 text-[#fff] shadow-xl ring-1 ring-[#fff]/10">
+            <div className="min-w-0 flex-1" aria-live="polite">
+              <p className="text-base font-bold tabular-nums">
+                {totals.presente + totals.tarde}{" "}
+                {totals.presente + totals.tarde === 1 ? "presente" : "presentes"}
+                <span className="ml-1 text-sm font-medium text-[#fff]/60">de {sheet.students.length}</span>
+              </p>
+              <p className="truncate text-xs text-[#fff]/70">
+                {[
+                  totals.ausente && `${totals.ausente} ${totals.ausente === 1 ? "ausente" : "ausentes"}`,
+                  totals.tarde && `${totals.tarde} tarde`,
+                  totals.justificada &&
+                    `${totals.justificada} ${totals.justificada === 1 ? "justificada" : "justificadas"}`,
+                  totals.sin_registro && `${totals.sin_registro} sin marcar`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Nadie falta"}
+              </p>
+            </div>
+            {sheet.canEdit &&
+              (unmarked.length > 0 ? (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-[#fff] shadow-sm transition hover:bg-brand-600 active:scale-95"
+                  onClick={() => {
+                    buzz(12);
+                    mark(unmarked.map((s) => ({ studentId: s.studentId, status: "presente" })));
+                  }}
+                >
+                  {marked === 0 ? "Todos presentes" : `Presentes los demás (${unmarked.length})`}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-xl bg-[#fff] px-5 py-2.5 text-sm font-bold text-brand-700 shadow-sm transition hover:bg-[#fff]/90 active:scale-95"
+                  onClick={finish}
+                >
+                  Listo ✓
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+
+      {done && (
+        <AttendanceDone
+          sectionLabel={sheet.section.label}
+          seconds={done.seconds}
+          totals={totals}
+          absent={sheet.students
+            .filter((s) => statuses[s.studentId] === "ausente")
+            .map((s) => shortStudentName(s.name))}
+          streak={date === serverToday ? sheet.streak + 1 : null}
+          onClose={() => setDone(null)}
+        />
+      )}
     </div>
   );
 }

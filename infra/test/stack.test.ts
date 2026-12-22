@@ -467,6 +467,58 @@ describe("seguridad de la infraestructura", () => {
     expect(names).not.toContain("MICROSOFT_CLIENT_ID");
   });
 
+  it("vigía de errores: cuenta los errores (level >= 50) de identity, academic y la web", () => {
+    const filters = template.findResources("AWS::Logs::MetricFilter");
+    expect(Object.keys(filters)).toHaveLength(3);
+    for (const filter of Object.values(filters)) {
+      expect(filter.Properties.FilterPattern).toBe("{ $.level >= 50 }");
+      expect(filter.Properties.MetricTransformations).toEqual([
+        { MetricNamespace: "Conecta/dev", MetricName: "Errores", MetricValue: "1" },
+      ]);
+    }
+  });
+
+  it("vigía de errores: corre cada 5 minutos y a las 7 a. m. de Honduras, y puede leer los logs y avisar", () => {
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      Runtime: "nodejs22.x",
+      Handler: "index.handler",
+      Environment: {
+        Variables: Match.objectLike({ STAGE: "dev", METRIC_NAMESPACE: "Conecta/dev" }),
+      },
+    });
+    template.hasResourceProperties("AWS::Events::Rule", { ScheduleExpression: "rate(5 minutes)" });
+    template.hasResourceProperties("AWS::Events::Rule", { ScheduleExpression: "cron(0 13 * * ? *)" });
+    const statements = Object.values(template.findResources("AWS::IAM::Policy")).flatMap(
+      (policy) =>
+        policy.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[],
+    );
+    const actions = statements.flatMap((s) => (Array.isArray(s.Action) ? s.Action : [s.Action]));
+    expect(actions).toEqual(
+      expect.arrayContaining(["logs:StartQuery", "logs:GetQueryResults", "sns:Publish"]),
+    );
+    // StartQuery solo en los tres grupos de logs de CONECTA, no en todos los de la cuenta.
+    expect(statements.find((s) => s.Action === "logs:StartQuery")?.Resource).toHaveLength(3);
+  });
+
+  it("vigía de errores: si el vigía mismo falla, llega una alarma", () => {
+    template.hasResourceProperties("AWS::CloudWatch::Alarm", {
+      AlarmDescription: Match.stringLikeRegexp("vigía de errores está fallando"),
+      MetricName: "Errors",
+      Namespace: "AWS/Lambda",
+    });
+  });
+
+  it("los grupos de logs de los servicios siguen siendo los mismos (no se reemplazan)", () => {
+    const groups = Object.keys(template.findResources("AWS::Logs::LogGroup"));
+    expect(groups).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^IdentityTaskidentityLogGroup/),
+        expect.stringMatching(/^AcademicTaskacademicLogGroup/),
+        expect.stringMatching(/^WebTaskDefwebLogGroup/),
+      ]),
+    );
+  });
+
   it("falla con un mensaje claro si falta el secreto JWT", () => {
     expect(() => new EscolarStack(new App(), "SinSecreto", { stage: "dev" })).toThrow(/jwtSecretArn/);
   });

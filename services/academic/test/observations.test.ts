@@ -176,7 +176,7 @@ describe("rutas de las observaciones", () => {
     expect(mine.status).toBe(200);
     expect(mine.body.canEdit).toBe(true);
     expect(mine.body.assistant).toEqual({ enabled: true, draftsLeftToday: REPORT_AI_DRAFTS_PER_DAY });
-    expect(mine.body.students.map((s) => s.name)).toEqual(["López, Luis", "López, Marta"]);
+    expect(mine.body.students.map((s) => s.name)).toEqual(["Luis López", "Marta López"]);
     expect(mine.body.students.every((s) => s.text === null)).toBe(true);
     expect(mine.body.periods.length).toBeGreaterThan(0);
 

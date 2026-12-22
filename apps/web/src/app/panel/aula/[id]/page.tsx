@@ -18,6 +18,8 @@ import { deleteClassMaterialAction, deleteClassPostAction, moveTopicAction } fro
 import { PublishBadge, StatusBadge } from "../status-badge";
 import { AddMaterial, ConfirmButton, EditPost, MeetingForm, NewPost } from "./class-editor";
 import { NewQuiz } from "./examenes/quiz-forms";
+import { DiscussionBadges, DiscussionStatusBadge } from "./foro/discussion-badges";
+import { NewDiscussion } from "./foro/forum-forms";
 import { MaterialView } from "./material-view";
 import { NewTask } from "./tareas/task-forms";
 
@@ -191,6 +193,76 @@ export default async function ClassPage({ params }: PageProps<"/panel/aula/[id]"
           </ul>
         )}
       </Card>
+
+      {room.viewer !== "familia" && (
+        <Card
+          title="Foro de discusión"
+          action={
+            // Las discusiones las abre quien da la clase (la dirección modera, pero no abre).
+            edit && session.user.role === "docente" ? (
+              <NewDiscussion
+                assignmentId={room.assignmentId}
+                periods={periods}
+                currentPeriodId={current?.id ?? null}
+              />
+            ) : null
+          }
+        >
+          {room.discussions.length === 0 ? (
+            <Empty>
+              {edit
+                ? "Abre una pregunta para que la clase opine y se contesten entre ellos."
+                : "Cuando tu maestro abra una discusión, aparecerá aquí."}
+            </Empty>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {room.discussions.map((d) => (
+                <li key={d.id}>
+                  <Link
+                    href={`/panel/aula/${room.assignmentId}/foro/${d.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-slate-50"
+                  >
+                    <span className="flex min-w-0 items-start gap-3">
+                      <span aria-hidden="true" className="mt-0.5 text-lg">
+                        💬
+                      </span>
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
+                          {d.title}
+                          <DiscussionBadges discussion={d} />
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          {d.replyCount === 1 ? "1 respuesta" : `${d.replyCount} respuestas`}
+                          {d.dueAt && !d.closed && ` · hasta ${when(d.dueAt)}`}
+                          {d.points !== null && ` · ${d.points} pts`}
+                        </span>
+                      </span>
+                    </span>
+                    {d.stats ? (
+                      <span className="text-xs text-slate-500">
+                        {d.stats.participated} de {d.stats.total} participaron
+                        {d.points !== null && ` · ${d.stats.graded} con nota`}
+                      </span>
+                    ) : d.status ? (
+                      <span className="flex items-center gap-2">
+                        {d.myPoints !== null && (
+                          <span className="text-sm font-semibold text-slate-900">
+                            {d.myPoints}
+                            {d.points !== null && (
+                              <span className="font-normal text-slate-500"> / {d.points}</span>
+                            )}
+                          </span>
+                        )}
+                        <DiscussionStatusBadge status={d.status} />
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
 
       <Card
         title="Avisos de la clase"

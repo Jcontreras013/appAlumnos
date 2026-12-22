@@ -72,7 +72,7 @@ const LIBRARY: HelpSection = {
 };
 
 const CLASSROOM: HelpSection = {
-  title: "Aula virtual: temas, tareas y exámenes",
+  title: "Aula virtual: temas, tareas, exámenes y foro",
   steps: [
     "En «Aula virtual» toca una de tus clases: es su página, la que ven tus alumnos y sus familias.",
     "«Nuevo tema»: escribe la explicación y después «Agregar video, enlace o archivo»: un video de YouTube se ve ahí mismo; también guías en PDF, Word, PowerPoint o fotos de la pizarra. Con las flechas ordenas los temas.",
@@ -86,6 +86,12 @@ const CLASSROOM: HelpSection = {
     "En los resultados del examen, abre las respuestas de cada alumno: pon los puntos de las abiertas y, si quieres, un comentario en cada pregunta (en qué falló) y uno general. Con todo revisado, la nota va a la libreta; el alumno y su familia ven tus comentarios.",
     "«Sugerir calificación con IA» (al revisar): el asistente llena los puntos y un comentario de cada respuesta abierta. Revísalos y cámbialos si hace falta; la nota la decides tú y no se guarda hasta «Guardar revisión».",
     "«Chats» (en el menú) tiene el chat de cada una de tus clases: entra y toca «Abrir el chat» para conversar con toda la sección en un solo lugar. Puedes borrar cualquier mensaje y cerrarlo cuando quieras; las familias no lo ven.",
+    "«Nueva discusión» (en «Foro de discusión» de la clase): escribe una pregunta abierta para que la clase opine. A tus alumnos les llega un aviso al teléfono. Si le pones fecha límite, se cierra sola ese día; sin fecha, queda abierta hasta que la cierres.",
+    "«Responde primero» (al abrir la discusión): cada alumno ve las respuestas de sus compañeros hasta que publica la suya. Así nadie copia y todos piensan su propia respuesta.",
+    "En la discusión, tus alumnos responden y se contestan entre ellos con «Responder». Tú también puedes contestarle a cualquiera. Con «📌 Fijar arriba» la dejas primero en la lista; con «🔒 Cerrar», ya nadie responde (y «Reabrir» la abre otra vez). «Borrar» debajo de una respuesta la quita: queda «Respuesta borrada».",
+    "«Participación» (a la derecha, o «Ver quién falta» en el teléfono) muestra cuántos participaron y quiénes faltan. Si la discusión vale puntos, toca el nombre de un alumno para ponerle la nota y un comentario: la nota cae en la libreta, como en las tareas.",
+    "«Qué debe tener una buena participación» (al abrir o editar la discusión): escribe lo que esperas, por ejemplo «un ejemplo de la vida diaria y contestarle a un compañero». Solo lo ves tú y te ayuda a calificar parejo.",
+    "«✨ Sugerir notas con IA» (en «Participación»): la IA lee lo que escribió cada alumno que participó y todavía no tiene nota, y propone la nota y un comentario según lo que pediste. Se abre una ventana para revisarlas: cambia lo que quieras, quita la marca a quien no quieras calificar todavía y toca «Guardar». A la IA no le llegan los nombres de los alumnos.",
   ],
   tip: "Los videos van por enlace de YouTube (súbelos como «no listado»): así no gastan espacio del centro. Una tarea sin valor es solo para entregar. Cuando un alumno ya empezó un examen, sus preguntas no se pueden cambiar.",
 };
@@ -167,6 +173,15 @@ export const HELP_GUIDES: HelpGuide[] = [
     sections: [
       FIRST_LOGIN,
       {
+        title: "Tu inicio: lo que te toca ahora",
+        steps: [
+          "Arriba, la tarjeta te dice qué clase tienes «Ahora» (y cuánto le falta), cuál sigue o cuál quedó sin asistencia, con el botón para pasarla, ir a las notas o al aula.",
+          "«Cómo vas» muestra en anillos la asistencia de hoy, lo que falta por calificar, tu planificación de la semana y el cierre del parcial. Verde: al día; ámbar: pendiente; rojo: urgente. Toca uno para ir directo.",
+          "«Tus clases de hoy» es tu día en orden, según el horario del centro: la clase de ahora sale resaltada y cada una dice si ya tiene asistencia.",
+        ],
+        tip: "Las horas salen del horario que arma la secretaría o la dirección. Si una clase no tiene hora, aparece igual en la lista.",
+      },
+      {
         title: "Usar el cuaderno sin internet",
         steps: [
           "Entra a «Asistencia y notas» una vez con internet. Cuando diga «Listo para usar sin internet en este dispositivo», ya puedes trabajar sin señal.",
@@ -179,19 +194,24 @@ export const HELP_GUIDES: HelpGuide[] = [
         title: "Pasar asistencia",
         steps: [
           "En «Asistencia y notas», toca «Tomar asistencia de hoy» en tu sección.",
-          "Marca a cada alumno: presente, ausente, tarde o justificada. «Todos presentes» marca a todos de una vez y luego corriges a quien faltó.",
-          "Para corregir otro día, usa «Día anterior» o «Día siguiente».",
+          "Verás las caras de tus alumnos. Toca «Todos presentes» (abajo) y luego toca la foto de quien faltó: un toque, ausente; dos, llegó tarde; tres, presente otra vez.",
+          "Para justificar una ausencia o marcar uno por uno con letras (P, A, T, J), cambia a «Lista» arriba a la derecha. El teléfono recuerda la vista que prefieres.",
+          "Al terminar toca «Listo ✓»: verás el resumen del día y tu racha (los días de clase seguidos con la asistencia al día en esa sección).",
+          "Para corregir otro día, usa la flecha o elige la fecha y toca «Ver».",
         ],
+        tip: "Cada toque se guarda en el teléfono y se envía solo; «Listo ✓» no es obligatorio para guardar.",
       },
       {
         title: "Registrar notas",
         steps: [
           "En «Asistencia y notas», toca «Notas →» en la clase.",
-          "«Agregar actividad»: escribe el nombre (por ejemplo, «Tarea 1»), la fecha y cuánto «Vale (puntos)». Cada parcial reparte 100 puntos.",
-          "Escribe los puntos de cada alumno. La columna de la derecha muestra cómo va: la «Proyección en base 100 con lo evaluado hasta ahora».",
-          "Cuando la clase llega a «Parcial completo (100 puntos)» y todos tienen nota, la nota del parcial queda lista.",
+          "«Nueva actividad»: escribe el nombre (por ejemplo, «Tarea 1»), la fecha y cuánto «Vale (puntos)». Cada parcial reparte 100 puntos.",
+          "Escribe los puntos de cada alumno. Enter o la flecha ↓ pasan al siguiente alumno y ↑ al anterior, sin soltar el teclado.",
+          "Cada nota toma color: verde, 80 % o más de lo que vale la actividad; ámbar, aprobada; rojo, por debajo de la nota mínima. La columna «Nota» muestra cómo va cada alumno en base 100 («≈» mientras no se reparten los 100 puntos).",
+          "Arriba ves el promedio del grupo, los puntos repartidos, las notas sin poner, quiénes van reprobando y una gráfica de cuántos alumnos hay en cada rango de nota.",
+          "Cuando la clase reparte los 100 puntos y todos tienen nota, la nota del parcial queda lista.",
         ],
-        tip: "«Van reprobando» te avisa a tiempo qué alumnos necesitan apoyo, antes del cierre del parcial.",
+        tip: "«Van reprobando» y la etiqueta «En riesgo» te avisan a tiempo qué alumnos necesitan apoyo, antes del cierre del parcial.",
       },
       {
         title: "Planificación semanal",
@@ -740,6 +760,17 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Si tu maestro da clases en línea, toca «Entrar a la clase» a la hora indicada.",
           "En «Chats» está el chat de cada clase: si tu maestro lo abrió, puedes escribirle a él y a tus compañeros. Sé respetuoso: el maestro lo ve todo y puede borrar mensajes.",
         ],
+      },
+      {
+        title: "Participar en el foro",
+        steps: [
+          "En la página de la clase, «Foro de discusión» tiene las preguntas que abre tu maestro. Las que dicen «Por responder» te esperan.",
+          "Abre la discusión, lee la pregunta y escribe tu respuesta. Explica por qué: no basta con «sí» o «no».",
+          "Si dice «Responde primero», verás lo que escribieron tus compañeros hasta que publiques tu respuesta.",
+          "Después lee a tus compañeros y toca «Responder» para contestarle a alguno. Puedes borrar lo que escribiste con «Borrar».",
+          "Si la discusión vale puntos, cuando tu maestro te califique verás tu nota y su comentario arriba de las respuestas.",
+        ],
+        tip: "Fíjate en la fecha límite: después ya no se puede responder. Para que el teléfono te avise de las discusiones nuevas, activa los avisos en «Mi cuenta».",
       },
       {
         title: "Entregar una tarea",
