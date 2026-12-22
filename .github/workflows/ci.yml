@@ -46,6 +46,68 @@ jobs:
           -c jwtSecretArn=arn:aws:secretsmanager:us-east-1:111111111111:secret:ci-placeholder-AbCdEf
           -c certificateArn=arn:aws:acm:us-east-1:111111111111:certificate/ci-placeholder
 
+  # Levanta CONECTA completo con el centro de demostración, entra con cada usuario de demostración
+  # (dirección, coordinación, secretaría, maestro, familia, alumna y superadmin) y abre todas las
+  # pantallas de su menú. Queda en rojo si alguna responde con error, sale en blanco o tiene un error
+  # de JavaScript. Ver scripts/pantallas/levantar.sh y apps/web/e2e/pantallas.spec.ts.
+  pantallas:
+    name: Pantallas con los usuarios de demostración
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        # Desde public.ecr.aws: Docker Hub limita las descargas sin cuenta.
+        image: public.ecr.aws/docker/library/postgres:16-alpine
+        env:
+          POSTGRES_USER: escolar
+          POSTGRES_PASSWORD: escolar
+          POSTGRES_DB: escolar_identity
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U escolar"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Navegador para las pruebas
+        run: pnpm --filter @escolar/web exec playwright install --with-deps chromium
+      - name: Contraseñas de esta prueba (al azar y ocultas en el registro)
+        run: |
+          demo="Demo$(openssl rand -hex 8)A1"
+          super="Super$(openssl rand -hex 8)B2"
+          echo "::add-mask::$demo"
+          echo "::add-mask::$super"
+          echo "SEED_DEMO_PASSWORD=$demo" >> "$GITHUB_ENV"
+          echo "SEED_SUPERADMIN_PASSWORD=$super" >> "$GITHUB_ENV"
+      - name: Levantar CONECTA con el centro de demostración
+        run: bash scripts/pantallas/levantar.sh
+      - name: Abrir las pantallas de cada usuario
+        run: pnpm --filter @escolar/web test:pantallas
+      - name: Últimas líneas de los registros
+        if: failure()
+        run: tail -n 60 .pantallas/identity.log .pantallas/academic.log .pantallas/web.log || true
+      - name: Guardar capturas e informe
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pantallas
+          retention-days: 7
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+            .pantallas/*.log
+
   imagenes:
     name: Imagen Docker (${{ matrix.name }})
     runs-on: ubuntu-latest

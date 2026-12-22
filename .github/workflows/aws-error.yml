@@ -1,7 +1,8 @@
 name: Buscar un error
 
-# Cuando CONECTA muestra «Ocurrió un error inesperado. Referencia: …», este flujo busca esa referencia
-# en los registros de identity y academic (CloudWatch, últimos 30 días) y muestra qué pasó: el
+# Cuando CONECTA muestra «Ocurrió un error inesperado. Referencia: …» o «No se pudo cargar esta
+# pantalla. Ref: …», o cuando llega un correo del vigía de errores, este flujo busca esa referencia en
+# los registros de identity, academic y la web (CloudWatch, últimos 30 días) y muestra qué pasó: el
 # mensaje, el error y dónde ocurrió. Este registro es público: solo muestra lo técnico (nada del
 # cuerpo de las peticiones; correos y números de identidad salen tapados).
 
@@ -14,7 +15,7 @@ on:
         options: [prod, dev]
         default: prod
       referencia:
-        description: La referencia del error (el código que sale después de «Referencia:»)
+        description: La referencia del error (el código que sale después de «Referencia:» o «Ref:»)
         type: string
         required: true
 
@@ -35,9 +36,12 @@ jobs:
       - name: Revisar la referencia
         run: |
           set -euo pipefail
-          REF=$(printf '%s' "$REFERENCIA" | tr -d '[:space:].' | tr 'A-F' 'a-f')
-          if ! [[ "$REF" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
-            echo "::error::La referencia tiene esta forma: 5fe765bc-0650-43e1-94a1-31e56ff030ac. Cópiala completa del mensaje de error."
+          # Sirve pegada con o sin «Referencia:» / «Ref:» delante.
+          REF=$(printf '%s' "$REFERENCIA" | sed -E 's/^.*Ref(erencia)?://I' | tr -d '[:space:].' | tr 'A-Z' 'a-z')
+          # Dos formas: la de los servicios y el navegador (5fe765bc-0650-43e1-94a1-31e56ff030ac) y la
+          # de una pantalla que falló en el servidor de la web (solo números, por ejemplo 2843271910).
+          if ! [[ "$REF" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ || "$REF" =~ ^[0-9]{5,20}(@[0-9a-z]+)?$ ]]; then
+            echo "::error::La referencia tiene esta forma: 5fe765bc-0650-43e1-94a1-31e56ff030ac (o solo números si salió como «Ref:»). Cópiala completa del mensaje de error."
             exit 1
           fi
           echo "REF=$REF" >> "$GITHUB_ENV"
@@ -64,11 +68,16 @@ jobs:
           }
           DESDE=$(( ($(date +%s) - 30 * 86400) * 1000 ))
           ENCONTRADO=""
-          for servicio in Identity Academic; do
-            DEFINICION=$(salida "${servicio}TaskDefinition")
-            [ -z "$DEFINICION" ] || [ "$DEFINICION" = "None" ] && continue
-            GRUPO=$(aws ecs describe-task-definition --task-definition "$DEFINICION" \
-              --query "taskDefinition.containerDefinitions[0].logConfiguration.options.\"awslogs-group\"" --output text)
+          for servicio in Identity Academic Web; do
+            GRUPO=$(salida "Logs${servicio}")
+            if [ -z "$GRUPO" ] || [ "$GRUPO" = "None" ]; then
+              # Un stack desplegado antes de tener la salida Logs…: se busca por la tarea.
+              [ "$servicio" = "Web" ] && continue
+              DEFINICION=$(salida "${servicio}TaskDefinition")
+              [ -z "$DEFINICION" ] || [ "$DEFINICION" = "None" ] && continue
+              GRUPO=$(aws ecs describe-task-definition --task-definition "$DEFINICION" \
+                --query "taskDefinition.containerDefinitions[0].logConfiguration.options.\"awslogs-group\"" --output text)
+            fi
             aws logs filter-log-events --log-group-name "$GRUPO" --start-time "$DESDE" \
               --filter-pattern "\"$REF\"" --query "events[].message" --output json > lineas.json
             [ "$(jq length lineas.json)" = "0" ] && continue
@@ -79,6 +88,9 @@ jobs:
                 "Nivel: \({"30": "información", "40": "aviso", "50": "error", "60": "grave"}[(.level | tostring)] // (.level | tostring))",
                 "Qué: \(.msg // "")",
                 (if .req then "Petición: \(.req.method // "") \((.req.url // "") | split("?")[0])" else empty end),
+                (if .ruta then "Ruta: \(.ruta)" else empty end),
+                (if .origen == "navegador" then "En el navegador: \(.navegador // "")" else empty end),
+                (if .cargo then "Cargo: \(.cargo)" else empty end),
                 (if .res.statusCode then "Respuesta: \(.res.statusCode)" else empty end),
                 (if .reason then "Motivo: \(.reason)" else empty end),
                 (if .detail then "Detalle: \(.detail | tostring | .[0:500])" else empty end),

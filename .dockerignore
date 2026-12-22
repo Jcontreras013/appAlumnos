@@ -9,3 +9,7 @@
 infra/cdk.out
 .git
 .github
+# Pruebas de pantallas: registros y llaves temporales, capturas e informes.
+.pantallas
+**/test-results
+**/playwright-report

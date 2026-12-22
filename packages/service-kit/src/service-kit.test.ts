@@ -132,6 +132,43 @@ describe("errores", () => {
     expect(res.json().error.message).toContain("ref-777");
   });
 
+  it("registra el error inesperado con huella, ruta, centro y cargo para el vigía", async () => {
+    const lines: Record<string, unknown>[] = [];
+    const logged = await createService({
+      name: "registro",
+      logger: { level: "error", stream: { write: (line: string) => lines.push(JSON.parse(line)) } },
+    });
+    await logged.register(authPlugin, {
+      verifier: await createAccessTokenVerifier({ publicKeyPem: await exportSPKI(keys.publicKey) }),
+    });
+    logged.get("/alumnos/:id", { preHandler: [logged.authenticate] }, async (req) => {
+      throw new Error(`No se encontró la matrícula ${(req.params as { id: string }).id}`);
+    });
+    logged.get("/publica", async () => {
+      throw new Error("falló");
+    });
+    const bearer = await token({ role: "secretaria", school_id: "colegio-9" });
+    for (const id of ["11111111-2222-4333-8444-555555555555", "99999999-2222-4333-8444-555555555555"]) {
+      await logged.inject({ url: `/alumnos/${id}`, headers: { authorization: `Bearer ${bearer}` } });
+    }
+    await logged.inject({ url: "/publica" });
+    await logged.close();
+
+    const [first, second, anonymous] = lines;
+    expect(first).toMatchObject({
+      level: 50,
+      ruta: "GET /alumnos/:id",
+      origen: "servidor",
+      centro: "colegio-9",
+      cargo: "secretaria",
+    });
+    // Mismo error con otro id: misma huella, para juntar las repeticiones en un solo aviso.
+    expect(first?.huella).toMatch(/^[0-9a-f]{12}$/);
+    expect(second?.huella).toBe(first?.huella);
+    expect(anonymous).toMatchObject({ ruta: "GET /publica", centro: null, cargo: null });
+    expect(anonymous?.huella).not.toBe(first?.huella);
+  });
+
   it("agrega headers de seguridad", async () => {
     const res = await get("/health");
     expect(res.headers["x-content-type-options"]).toBe("nosniff");

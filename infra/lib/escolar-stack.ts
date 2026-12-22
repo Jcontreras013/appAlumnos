@@ -8,6 +8,10 @@ import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as ecs from "aws-cdk-lib/aws-ecs";
 import * as ecsPatterns from "aws-cdk-lib/aws-ecs-patterns";
 import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
+import * as events from "aws-cdk-lib/aws-events";
+import * as eventTargets from "aws-cdk-lib/aws-events-targets";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as rds from "aws-cdk-lib/aws-rds";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -17,6 +21,12 @@ import * as wafv2 from "aws-cdk-lib/aws-wafv2";
 import type { Construct } from "constructs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+/** El grupo de logs que creó el driver al agregarse al contenedor. */
+function boundLogGroup(driver: ecs.AwsLogDriver, name: string): logs.ILogGroup {
+  if (!driver.logGroup) throw new Error(`El contenedor ${name} no creó su grupo de logs`);
+  return driver.logGroup;
+}
 
 /** Lo que no debe viajar al contexto de `docker build` (el Dockerfile instala y compila todo). */
 const ASSET_EXCLUDE = [
@@ -225,6 +235,11 @@ export class EscolarStack extends Stack {
           operatingSystemFamily: ecs.OperatingSystemFamily.LINUX,
         },
       });
+      // El mismo driver que antes (mismo grupo de logs); se guarda para que el vigía lea el grupo.
+      const logDriver = new ecs.AwsLogDriver({
+        streamPrefix: name,
+        logRetention: isProd ? logs.RetentionDays.SIX_MONTHS : logs.RetentionDays.ONE_MONTH,
+      });
       task.addContainer(name, {
         image: ecs.ContainerImage.fromAsset(REPO_ROOT, {
           file: `services/${name}/Dockerfile`,
@@ -233,10 +248,7 @@ export class EscolarStack extends Stack {
         // HTTP (no TCP): Service Connect solo acepta el tiempo por petición (requestTimeout) en
         // conexiones HTTP; con TCP, ECS rechaza el servicio.
         portMappings: [{ name, containerPort: options.port, appProtocol: ecs.AppProtocol.http }],
-        logging: ecs.LogDrivers.awsLogs({
-          streamPrefix: name,
-          logRetention: isProd ? logs.RetentionDays.SIX_MONTHS : logs.RetentionDays.ONE_MONTH,
-        }),
+        logging: logDriver,
         environment: {
           PORT: String(options.port),
           LOG_LEVEL: "info",
@@ -286,7 +298,7 @@ export class EscolarStack extends Stack {
       });
       database.connections.allowDefaultPortFrom(service, `${name} to Postgres`);
       if (isProd) autoscale(service);
-      return { task, service };
+      return { task, service, logGroup: boundLogGroup(logDriver, name) };
     };
 
     const pushSecret = props.pushSecretArn
@@ -447,6 +459,10 @@ export class EscolarStack extends Stack {
       ? acm.Certificate.fromCertificateArn(this, "Certificado", props.certificateArn)
       : undefined;
 
+    const webLogDriver = new ecs.AwsLogDriver({
+      streamPrefix: "web",
+      logRetention: isProd ? logs.RetentionDays.SIX_MONTHS : logs.RetentionDays.ONE_MONTH,
+    });
     const web = new ecsPatterns.ApplicationLoadBalancedFargateService(this, "Web", {
       cluster,
       cpu: isProd ? 512 : 256,
@@ -483,12 +499,10 @@ export class EscolarStack extends Stack {
           // ya cerrada y el usuario ve un «502» suelto. El servidor debe esperar más que el balanceador.
           KEEP_ALIVE_TIMEOUT: String(185_000),
         },
-        logDriver: ecs.LogDrivers.awsLogs({
-          streamPrefix: "web",
-          logRetention: isProd ? logs.RetentionDays.SIX_MONTHS : logs.RetentionDays.ONE_MONTH,
-        }),
+        logDriver: webLogDriver,
       },
     });
+    const webLogGroup = boundLogGroup(webLogDriver, "web");
     // Dos respuestas buenas seguidas cada 15 s (no 5 cada 30 s): una tarea nueva del panel recibe
     // tráfico en 30 s en vez de 2,5 min al desplegar o reiniciar.
     web.targetGroup.configureHealthCheck({
@@ -665,11 +679,93 @@ export class EscolarStack extends Stack {
       comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
     }).addAlarmAction(new cwActions.SnsAction(alerts));
 
+    // ───────────────────────────── Vigía de errores ─────────────────────────────
+    /*
+     * Las alarmas de arriba avisan si el panel completo falla. El vigía avisa de cada error nuevo
+     * (aunque sea uno solo), con el detalle: qué pasó, dónde, a qué cargo y la referencia para
+     * «Buscar un error». Los servicios y la web escriben cada error como una línea JSON con
+     * `level` >= 50 y una huella (ver packages/shared/src/errors-log.ts).
+     */
+    const errorLogGroups = [identity.logGroup, academic.logGroup, webLogGroup];
+    const errorNamespace = `Conecta/${props.stage}`;
+    for (const [id, group] of [
+      ["Identity", identity.logGroup],
+      ["Academic", academic.logGroup],
+      ["Web", webLogGroup],
+    ] as const) {
+      // Gratis: cuenta los errores, así el vigía no consulta los logs cuando no hubo ninguno.
+      group.addMetricFilter(`FiltroErrores${id}`, {
+        metricNamespace: errorNamespace,
+        metricName: "Errores",
+        filterPattern: logs.FilterPattern.numberValue("$.level", ">=", 50),
+        metricValue: "1",
+      });
+    }
+    const vigia = new lambda.Function(this, "VigiaErrores", {
+      description: "Avisa por correo de cada error nuevo de CONECTA y manda un resumen cada mañana",
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: "index.handler",
+      code: lambda.Code.fromAsset(resolve(REPO_ROOT, "infra/lambda/vigia-errores")),
+      memorySize: 256,
+      timeout: Duration.seconds(90),
+      environment: {
+        STAGE: props.stage,
+        TOPIC_ARN: alerts.topicArn,
+        LOG_GROUPS: errorLogGroups.map((group) => group.logGroupName).join(","),
+        METRIC_NAMESPACE: errorNamespace,
+      },
+      logGroup: new logs.LogGroup(this, "VigiaErroresLogs", {
+        retention: logs.RetentionDays.ONE_MONTH,
+        removalPolicy: RemovalPolicy.DESTROY,
+      }),
+    });
+    alerts.grantPublish(vigia);
+    vigia.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["logs:StartQuery"],
+        resources: errorLogGroups.map((group) => group.logGroupArn),
+      }),
+    );
+    // Estas dos acciones de AWS no aceptan un recurso concreto.
+    vigia.addToRolePolicy(
+      new iam.PolicyStatement({
+        actions: ["logs:GetQueryResults", "cloudwatch:GetMetricData"],
+        resources: ["*"],
+      }),
+    );
+    new events.Rule(this, "VigiaCada5Minutos", {
+      description: "Vigía de errores: revisa los errores nuevos",
+      schedule: events.Schedule.rate(Duration.minutes(5)),
+      targets: [new eventTargets.LambdaFunction(vigia)],
+    });
+    new events.Rule(this, "VigiaResumenDiario", {
+      description: "Vigía de errores: resumen de las últimas 24 horas (7 a. m. de Honduras)",
+      // Honduras está en UTC-6 todo el año.
+      schedule: events.Schedule.cron({ minute: "0", hour: "13" }),
+      targets: [
+        new eventTargets.LambdaFunction(vigia, {
+          event: events.RuleTargetInput.fromObject({ tipo: "resumen", time: events.EventField.time }),
+        }),
+      ],
+    });
+    alarm(
+      "AlarmaVigiaErrores",
+      "El vigía de errores está fallando: no podrá avisar de errores nuevos",
+      vigia.metricErrors({ period: fiveMinutes }),
+      1,
+      3,
+    );
+
     // ───────────────────────────── Salidas ─────────────────────────────
     new CfnOutput(this, "UrlPanel", {
       value: `${certificate ? "https" : "http"}://${web.loadBalancer.loadBalancerDnsName}`,
     });
     new CfnOutput(this, "NombreCluster", { value: cluster.clusterName });
+    // Para «Buscar un error» (GitHub Actions).
+    new CfnOutput(this, "LogsIdentity", { value: identity.logGroup.logGroupName });
+    new CfnOutput(this, "LogsAcademic", { value: academic.logGroup.logGroupName });
+    new CfnOutput(this, "LogsWeb", { value: webLogGroup.logGroupName });
     new CfnOutput(this, "TemaAlertas", { value: alerts.topicArn });
     new CfnOutput(this, "BaseDeDatos", { value: database.instanceIdentifier });
     new CfnOutput(this, "IdentityTaskDefinition", { value: identity.task.family });

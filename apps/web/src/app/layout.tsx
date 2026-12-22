@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { ErrorReporter } from "@/components/error-reporter";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { getLocale } from "@/lib/i18n/server";
@@ -16,6 +17,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale} suppressHydrationWarning>
       <body className="min-h-dvh">
+        <ErrorReporter />
         <LocaleProvider locale={locale}>{children}</LocaleProvider>
       </body>
     </html>

@@ -45,6 +45,13 @@ esta revisión y qué queda pendiente o se acepta conscientemente.
   centro: no aparece en su personal ni recibe sus avisos, y los mensajes quedan cerrados. Todo lo que
   hace queda en la bitácora del centro marcado como «Soporte CONECTA» con su nombre, desde que entra
   hasta que sale (por su cuenta, por tiempo, por inactividad o al cerrar sesión).
+- Vigía de errores: a cada error de los registros se le agrega una huella (para agruparlo), la ruta,
+  el id del centro y el cargo; no se agrega el nombre ni el correo de quien lo vio. El mensaje del
+  error queda tal cual en los registros de AWS (6 meses en producción, como hasta ahora), pero el correo de aviso
+  quita los correos electrónicos, los números de identidad y los valores de las consultas a la base.
+- Errores del navegador: `/api/errores` solo acepta reportes del mismo sitio (`Sec-Fetch-Site`),
+  de hasta 16 KB, con un formato fijo y un límite de 20 por minuto por IP; ignora los errores de
+  extensiones del navegador y de scripts de otros sitios.
 
 ## Pendiente o aceptado
 

@@ -1,7 +1,11 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    // La lógica del vigía de errores (lambda/vigia-errores/logic.mjs) es JavaScript con tipos en
+    // JSDoc: Lambda la corre tal cual, sin compilar. Las pruebas la importan y tsc la revisa.
+    "allowJs": true,
+    "checkJs": true
   },
   "include": ["bin", "lib", "test", "vitest.config.ts"]
 }

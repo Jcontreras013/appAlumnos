@@ -10,6 +10,7 @@ export * from "./csv";
 export * from "./demo";
 export * from "./documents";
 export * from "./enrollment";
+export * from "./errors-log";
 export * from "./evaluation";
 export * from "./excuses";
 export * from "./exports";

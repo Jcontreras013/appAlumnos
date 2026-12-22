@@ -1,6 +1,7 @@
-import type { ApiErrorDto } from "@escolar/shared";
+import { type ApiErrorDto, type ErrorLogContext, errorFingerprint, routePattern } from "@escolar/shared";
 import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
 import { ZodError, type z } from "zod";
+import type { AccessClaims } from "./auth";
 
 /** Error de negocio con código estable. El `message` se muestra al usuario final, en español. */
 export class ApiError extends Error {
@@ -89,9 +90,28 @@ function body(code: string, message: string, details?: unknown): ApiErrorDto {
   return { error: details === undefined ? { code, message } : { code, message, details } };
 }
 
+/**
+ * Contexto que acompaña a un error en los logs: la huella para que el vigía junte las repeticiones,
+ * la ruta como patrón y el centro y cargo de quien lo vio (sin nombre ni correo).
+ */
+export function errorLogContext(error: Error, request: FastifyRequest): ErrorLogContext {
+  const ruta = `${request.method} ${request.routeOptions?.url ?? routePattern(request.url)}`;
+  // `auth` solo existe en rutas con sesión; en las demás queda en null.
+  const auth = request.auth as AccessClaims | null;
+  return {
+    huella: errorFingerprint(ruta, error.name, error.message),
+    ruta,
+    origen: "servidor",
+    centro: auth?.schoolId ?? null,
+    cargo: auth?.role ?? null,
+  };
+}
+
 export function errorHandler(error: FastifyError | Error, request: FastifyRequest, reply: FastifyReply) {
   if (error instanceof ApiError) {
-    if (error.statusCode >= 500) request.log.error({ err: error }, error.message);
+    if (error.statusCode >= 500) {
+      request.log.error({ err: error, ...errorLogContext(error, request) }, error.message);
+    }
     return reply.status(error.statusCode).send(body(error.code, error.message, error.details));
   }
   if (error instanceof ZodError) {
@@ -119,7 +139,7 @@ export function errorHandler(error: FastifyError | Error, request: FastifyReques
   }
   // Errores inesperados: se registran completos pero al cliente solo le llega un mensaje genérico
   // con el id de la petición, para poder rastrearlo en los logs (CloudWatch) sin filtrar detalles.
-  request.log.error({ err: error }, "Error no controlado");
+  request.log.error({ err: error, ...errorLogContext(error, request) }, "Error no controlado");
   return reply
     .status(500)
     .send(body("internal_error", `Ocurrió un error inesperado. Referencia: ${request.id}`));
