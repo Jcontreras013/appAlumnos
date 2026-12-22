@@ -1745,6 +1745,8 @@ export const classDiscussions = pgTable(
     dueAt: timestamp("due_at", { withTimezone: true }),
     /** Cada alumno ve las respuestas de sus compañeros hasta que publica la suya. */
     replyFirst: boolean("reply_first").notNull().default(false),
+    /** Qué debe tener una buena participación (solo lo ve el maestro; la IA lo usa para sugerir notas). */
+    gradingGuide: text("grading_guide").notNull().default(""),
     pinned: boolean("pinned").notNull().default(false),
     closedAt: timestamp("closed_at", { withTimezone: true }),
     createdByUserId: uuid("created_by_user_id").notNull(),

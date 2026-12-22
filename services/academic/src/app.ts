@@ -11,6 +11,7 @@ import { todayInHonduras } from "@escolar/shared";
 import type { FastifyServerOptions } from "fastify";
 import { type Db, ping } from "./db/client";
 import type { AcademicDeps } from "./deps";
+import type { ForumAssistant } from "./lib/forum-assistant";
 import type { IdentityClient } from "./lib/identity-client";
 import type { PlanDrafter } from "./lib/plan-assistant";
 import type { QuizAssistant } from "./lib/quiz-assistant";
@@ -65,6 +66,8 @@ export interface BuildAppOptions {
   planDrafter?: PlanDrafter | null;
   /** Asistente de exámenes (mismos proveedores que el de planificación). */
   quizAssistant?: QuizAssistant | null;
+  /** Asistente del foro: sugiere notas de participación (mismos proveedores). */
+  forumAssistant?: ForumAssistant | null;
   /** Asistente de observaciones de la boleta (mismos proveedores). */
   reportAssistant?: ReportAssistant | null;
   /** Archivos de la biblioteca; por defecto, la carpeta .biblioteca (desarrollo). */
@@ -91,6 +94,7 @@ export async function buildApp(options: BuildAppOptions) {
     today: options.today ?? (() => todayInHonduras()),
     planDrafter: options.planDrafter ?? null,
     quizAssistant: options.quizAssistant ?? null,
+    forumAssistant: options.forumAssistant ?? null,
     reportAssistant: options.reportAssistant ?? null,
     files: options.files ?? localFileStore(defaultFilesDir(".biblioteca")),
     paymentsKey: options.paymentsKey ?? null,

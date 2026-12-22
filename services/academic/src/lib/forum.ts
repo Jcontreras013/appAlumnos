@@ -53,13 +53,13 @@ export async function discussionPoints(
 }
 
 /**
- * Las discusiones listas para mostrar. Para quien da la clase, cuántos participaron y cuántos tienen
- * nota; para el alumno (studentId), cómo va y su nota.
+ * Las discusiones listas para mostrar. Para quien da la clase (staff), cuántos participaron, cuántos
+ * tienen nota y los criterios para calificar; para el alumno (studentId), cómo va y su nota.
  */
 export async function discussionDtos(
   db: DbOrTx,
   discussions: ClassDiscussion[],
-  options: { now: Date; rosterSize?: number; studentId?: string },
+  options: { now: Date; rosterSize?: number; studentId?: string; staff: boolean },
 ): Promise<ClassDiscussionDto[]> {
   if (!discussions.length) return [];
   const ids = discussions.map((d) => d.id);
@@ -128,6 +128,7 @@ export async function discussionDtos(
       dueDate: due?.date ?? null,
       dueTime: due?.time ?? null,
       replyFirst: d.replyFirst,
+      gradingGuide: options.staff ? d.gradingGuide : null,
       pinned: d.pinned,
       closed,
       closedByTeacher: d.closedAt !== null,
@@ -157,10 +158,13 @@ export function replyThreads(
   rows: DiscussionReply[],
   me: string,
   visible: (reply: DiscussionReply) => boolean = () => true,
+  /** Quien da la clase ve de qué alumno es cada respuesta (para calificar); el alumno no. */
+  staff = false,
 ): DiscussionReplyDto[] {
   const toDto = (r: DiscussionReply): DiscussionReplyDto => ({
     id: r.id,
     parentId: r.parentId,
+    studentId: staff ? r.studentId : null,
     authorName: r.authorName,
     authorRole: r.authorRole as DiscussionReplyDto["authorRole"],
     mine: r.authorUserId === me,

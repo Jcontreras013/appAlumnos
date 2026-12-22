@@ -10,6 +10,14 @@ import type { ClassViewer } from "./classroom";
 
 export const DISCUSSION_REPLY_MAX_LENGTH = 3000;
 
+/**
+ * Sugerir notas con IA: cada pedido califica de una vez a todos los que participaron y no tienen
+ * nota. Usos por maestro y por día.
+ */
+export const FORUM_AI_GRADES_PER_DAY = 30;
+/** Hasta cuántos alumnos se califican en un solo pedido (una sección grande se parte en varios). */
+export const FORUM_AI_BATCH = 12;
+
 const optionalDate = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
   z
@@ -53,6 +61,11 @@ export const classDiscussionInputSchema = z
     replyFirst: checkbox,
     points: optionalPoints,
     periodId: z.preprocess((v) => (v === "" || v === null ? undefined : v), z.uuid().optional()),
+    /** Qué debe tener una buena participación: solo lo ve el maestro (y la IA, para sugerir notas). */
+    gradingGuide: z.preprocess(
+      (v) => (v === null || v === undefined ? "" : v),
+      z.string().trim().max(2000, { error: "Máximo 2,000 caracteres" }),
+    ),
   })
   .refine((v) => v.points === undefined || v.periodId, {
     error: "Elige en qué parcial cuenta",
@@ -91,6 +104,42 @@ export const discussionGradeInputSchema = z.object({
 });
 export type DiscussionGradeInput = z.infer<typeof discussionGradeInputSchema>;
 
+/** Varias notas de una vez (las que sugirió la IA, ya revisadas por el maestro). */
+export const discussionGradesInputSchema = z.object({
+  grades: z
+    .array(
+      z.object({
+        studentId: z.uuid(),
+        points: z.number({ error: "Escribe un número" }).min(0, { error: "No puede ser negativa" }),
+        feedback: z.string().trim().max(2000, { error: "Máximo 2,000 caracteres" }).optional(),
+      }),
+    )
+    .min(1, { error: "No hay notas para guardar" })
+    .max(200),
+});
+export type DiscussionGradesInput = z.infer<typeof discussionGradesInputSchema>;
+
+/** Nota y comentario que sugiere la IA para un alumno; el maestro los revisa antes de guardar. */
+export interface DiscussionAiGradeDto {
+  studentId: string;
+  points: number;
+  feedback: string;
+}
+
+export interface DiscussionAiGradesDto {
+  suggestions: DiscussionAiGradeDto[];
+  /** Cuántos no se pudieron sugerir (una parte de la sección falló): esos los califica el maestro. */
+  missing: number;
+  remainingToday: number;
+}
+
+/** Para quien califica: si puede pedir sugerencias de notas a la IA. */
+export interface DiscussionAssistantStatusDto {
+  /** Si la instalación tiene el asistente configurado. */
+  enabled: boolean;
+  leftToday: number;
+}
+
 /** Cómo va un alumno en una discusión. */
 export type DiscussionStatus = "pendiente" | "participo" | "calificada" | "no_participo";
 export const DISCUSSION_STATUS_LABELS: Record<DiscussionStatus, string> = {
@@ -126,6 +175,8 @@ export interface ClassDiscussionDto {
   createdAt: string;
   /** Para quien da la clase: cuántos alumnos participaron y cuántos ya tienen nota. */
   stats: { total: number; participated: number; graded: number } | null;
+  /** Qué debe tener una buena participación. Solo para quien da la clase (null para el alumno). */
+  gradingGuide: string | null;
   /** Para el alumno: cómo va. */
   status: DiscussionStatus | null;
   myPoints: number | null;
@@ -134,6 +185,8 @@ export interface ClassDiscussionDto {
 export interface DiscussionReplyDto {
   id: string;
   parentId: string | null;
+  /** De qué alumno es (solo para quien da la clase; null para el alumno o si la escribió el maestro). */
+  studentId: string | null;
   authorName: string;
   authorRole: "maestro" | "alumno";
   /** Lo escribió quien mira. */
@@ -180,4 +233,6 @@ export interface ClassDiscussionDetailDto {
   participants: DiscussionParticipantDto[] | null;
   /** Para el alumno: el comentario del maestro sobre su participación. */
   myFeedback: string | null;
+  /** Para quien califica una discusión con nota: sugerir notas con IA. */
+  assistant: DiscussionAssistantStatusDto | null;
 }

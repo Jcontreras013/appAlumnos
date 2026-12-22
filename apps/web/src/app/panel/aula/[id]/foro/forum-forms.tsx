@@ -138,6 +138,16 @@ export function DiscussionForm({
           options={periods.map((p) => ({ value: p.id, label: p.name }))}
         />
       </div>
+      <TextAreaField
+        idPrefix={id}
+        name="gradingGuide"
+        label="Qué debe tener una buena participación (opcional, solo lo ves tú)"
+        rows={3}
+        placeholder="Un ejemplo de la vida diaria, explicar por qué y contestarle a un compañero."
+        defaultValue={v?.gradingGuide ?? discussion?.gradingGuide ?? ""}
+        state={state}
+        hint="Te sirve para calificar parejo y la IA lo usa cuando le pides sugerir notas."
+      />
       <Submit pending="Guardando…">{discussion ? "Guardar cambios" : "Abrir la discusión"}</Submit>
     </form>
   );

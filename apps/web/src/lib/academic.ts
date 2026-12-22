@@ -53,7 +53,9 @@ import type {
   CreateStudentInput,
   DayOffDto,
   DayOffInput,
+  DiscussionAiGradesDto,
   DiscussionGradeInput,
+  DiscussionGradesInput,
   DiscussionParticipantDto,
   DiscussionReplyDto,
   DiscussionReplyInput,
@@ -749,6 +751,16 @@ export const academic = {
     call<void>(`/discussion-replies/${replyId}`, { method: "DELETE", token }),
   gradeDiscussion: (token: string, discussionId: string, studentId: string, input: DiscussionGradeInput) =>
     call<DiscussionParticipantDto>(`/class-discussions/${discussionId}/grades/${studentId}`, {
+      method: "PUT",
+      token,
+      body: input,
+    }),
+  /** Sugerencias de la IA para los que participaron y no tienen nota (no guarda nada). */
+  discussionAiGrades: (token: string, discussionId: string) =>
+    call<DiscussionAiGradesDto>(`/class-discussions/${discussionId}/ai-grades`, { method: "POST", token }),
+  /** Varias notas de una vez (las sugeridas, ya revisadas). */
+  saveDiscussionGrades: (token: string, discussionId: string, input: DiscussionGradesInput) =>
+    call<{ saved: number }>(`/class-discussions/${discussionId}/grades`, {
       method: "PUT",
       token,
       body: input,

@@ -90,6 +90,8 @@ const CLASSROOM: HelpSection = {
     "«Responde primero» (al abrir la discusión): cada alumno ve las respuestas de sus compañeros hasta que publica la suya. Así nadie copia y todos piensan su propia respuesta.",
     "En la discusión, tus alumnos responden y se contestan entre ellos con «Responder». Tú también puedes contestarle a cualquiera. Con «📌 Fijar arriba» la dejas primero en la lista; con «🔒 Cerrar», ya nadie responde (y «Reabrir» la abre otra vez). «Borrar» debajo de una respuesta la quita: queda «Respuesta borrada».",
     "«Participación» (a la derecha, o «Ver quién falta» en el teléfono) muestra cuántos participaron y quiénes faltan. Si la discusión vale puntos, toca el nombre de un alumno para ponerle la nota y un comentario: la nota cae en la libreta, como en las tareas.",
+    "«Qué debe tener una buena participación» (al abrir o editar la discusión): escribe lo que esperas, por ejemplo «un ejemplo de la vida diaria y contestarle a un compañero». Solo lo ves tú y te ayuda a calificar parejo.",
+    "«✨ Sugerir notas con IA» (en «Participación»): la IA lee lo que escribió cada alumno que participó y todavía no tiene nota, y propone la nota y un comentario según lo que pediste. Se abre una ventana para revisarlas: cambia lo que quieras, quita la marca a quien no quieras calificar todavía y toca «Guardar». A la IA no le llegan los nombres de los alumnos.",
   ],
   tip: "Los videos van por enlace de YouTube (súbelos como «no listado»): así no gastan espacio del centro. Una tarea sin valor es solo para entregar. Cuando un alumno ya empezó un examen, sus preguntas no se pueden cambiar.",
 };

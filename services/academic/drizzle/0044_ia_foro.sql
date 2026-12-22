@@ -1,0 +1,1 @@
+ALTER TABLE "class_discussions" ADD COLUMN "grading_guide" text DEFAULT '' NOT NULL;

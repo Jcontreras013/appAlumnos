@@ -7,7 +7,9 @@ import {
   classQuizInputSchema,
   classSettingsInputSchema,
   classTaskInputSchema,
+  type DiscussionAiGradesDto,
   discussionGradeInputSchema,
+  discussionGradesInputSchema,
   discussionReplyInputSchema,
   type QuizAiQuestionDto,
   type QuizAiSuggestionDto,
@@ -517,7 +519,15 @@ export async function setClassChatAction(assignmentId: string, enabled: boolean)
 
 const forumPath = (assignmentId: string, discussionId: string) =>
   `/panel/aula/${assignmentId}/foro/${discussionId}` as const;
-const DISCUSSION_FIELDS = ["title", "body", "dueDate", "dueTime", "points", "periodId"] as const;
+const DISCUSSION_FIELDS = [
+  "title",
+  "body",
+  "dueDate",
+  "dueTime",
+  "points",
+  "periodId",
+  "gradingGuide",
+] as const;
 
 /** Abrir una discusión nueva (el maestro) o corregirla (si viene discussionId). */
 export async function saveDiscussionAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -617,4 +627,39 @@ export async function gradeDiscussionAction(_prev: GradeState, formData: FormDat
   refresh(assignmentId);
   revalidatePath(forumPath(assignmentId, discussionId));
   return { ok: true, message: "Guardada.", savedAt: Date.now() };
+}
+
+/** Notas y comentarios que sugiere la IA para los que participaron y no tienen nota (no guarda nada). */
+export async function suggestDiscussionGradesAction(
+  discussionId: string,
+): Promise<{ ok: true; result: DiscussionAiGradesDto } | { ok: false; error: string }> {
+  const { accessToken } = await editor();
+  try {
+    return { ok: true, result: await academic.discussionAiGrades(accessToken, z.uuid().parse(discussionId)) };
+  } catch (err) {
+    return { ok: false, error: fromServiceError(err).error ?? "La IA no respondió. Intenta de nuevo." };
+  }
+}
+
+/** Guarda de una vez las notas que el maestro revisó (las que sugirió la IA, cambiadas o no). */
+export async function saveDiscussionGradesAction(
+  assignmentId: string,
+  discussionId: string,
+  grades: Array<{ studentId: string; points: number; feedback: string }>,
+): Promise<{ ok: true; saved: number } | { ok: false; error: string }> {
+  const { accessToken } = await editor();
+  const parsed = discussionGradesInputSchema.safeParse({
+    grades: grades.map((g) => ({ ...g, feedback: g.feedback.trim() || undefined })),
+  });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Revisa las notas" };
+  const classIdValue = z.uuid().parse(assignmentId);
+  const id = z.uuid().parse(discussionId);
+  try {
+    const { saved } = await academic.saveDiscussionGrades(accessToken, id, parsed.data);
+    refresh(classIdValue);
+    revalidatePath(forumPath(classIdValue, id));
+    return { ok: true, saved };
+  } catch (err) {
+    return { ok: false, error: fromServiceError(err).error ?? "No se pudieron guardar. Intenta de nuevo." };
+  }
 }

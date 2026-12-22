@@ -290,6 +290,9 @@ async function demoSchedule(director: string, sectionIds: string[]) {
 }
 
 const FORUM_DEBATE = "¿Dónde usas las fracciones en tu casa?";
+/** Lo que la maestra pide en la discusión: lo ve solo ella y la IA lo usa para sugerir notas. */
+const FORUM_GUIDE =
+  "Un ejemplo de la vida diaria, decir qué fracción es y por qué, y contestarle a un compañero.";
 
 /**
  * El foro de Matemáticas de 7.º: una discusión con «responde primero» que vale 5 puntos (Valeria
@@ -304,7 +307,23 @@ async function demoForum(
   students: StudentListItemDto[],
 ) {
   const room = await ac<ClassroomDto>(lucia, `/classes/${classId}`);
-  if (room.discussions.some((d) => d.title === FORUM_DEBATE)) return;
+  const existing = room.discussions.find((d) => d.title === FORUM_DEBATE);
+  if (existing) {
+    // Los centros cargados antes de los criterios para calificar los reciben ahora.
+    if (!existing.gradingGuide) {
+      await ac(lucia, `/class-discussions/${existing.id}`, "PUT", {
+        title: existing.title,
+        body: existing.body,
+        dueDate: existing.dueDate ?? undefined,
+        dueTime: existing.dueTime ?? undefined,
+        replyFirst: existing.replyFirst,
+        points: existing.points ?? undefined,
+        periodId: existing.periodId ?? undefined,
+        gradingGuide: FORUM_GUIDE,
+      });
+    }
+    return;
+  }
   const reply = async (name: string, discussionId: string, body: string, parentId?: string) => {
     const token = name === "Lucía" ? lucia : tokens[name];
     if (!token) return undefined;
@@ -321,6 +340,7 @@ async function demoForum(
     replyFirst: true,
     points: 5,
     periodId,
+    gradingGuide: FORUM_GUIDE,
   });
   const diego = await reply(
     "Diego Alejandro",

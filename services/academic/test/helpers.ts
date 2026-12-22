@@ -22,6 +22,7 @@ import { generateKeyPair, SignJWT } from "jose";
 import { buildApp } from "../src/app";
 import { type Db, migrationsFolder } from "../src/db/client";
 import * as schema from "../src/db/schema";
+import type { ForumAssistant } from "../src/lib/forum-assistant";
 import type { IdentityClient } from "../src/lib/identity-client";
 import type { PlanDrafter } from "../src/lib/plan-assistant";
 import type { QuizAssistant } from "../src/lib/quiz-assistant";
@@ -45,6 +46,7 @@ export async function setupAcademic(
     today?: string;
     planDrafter?: PlanDrafter | null;
     quizAssistant?: QuizAssistant | null;
+    forumAssistant?: ForumAssistant | null;
     reportAssistant?: ReportAssistant | null;
     files?: FileStore;
     paymentsKey?: string | null;
@@ -165,6 +167,7 @@ export async function setupAcademic(
     logger: false,
     planDrafter: options.planDrafter ?? null,
     quizAssistant: options.quizAssistant ?? null,
+    forumAssistant: options.forumAssistant ?? null,
     reportAssistant: options.reportAssistant ?? null,
     // Los archivos (la biblioteca) quedan en memoria: las pruebas no escriben en disco.
     files: options.files ?? memoryFileStore(),

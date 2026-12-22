@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  ApiError,
   badRequest,
   conflict,
   forbidden,
@@ -12,21 +13,27 @@ import {
   type ClassDiscussionDetailDto,
   type ClassDiscussionDto,
   classDiscussionInputSchema,
+  type DiscussionAiGradesDto,
+  type DiscussionAssistantStatusDto,
   type DiscussionParticipantDto,
   type DiscussionReplyDto,
   discussionGradeInputSchema,
+  discussionGradesInputSchema,
   discussionReplyInputSchema,
   discussionStatusSchema,
+  FORUM_AI_BATCH,
+  FORUM_AI_GRADES_PER_DAY,
   hondurasInstant,
   MAX_NOTICE_TARGETS,
   personName,
 } from "@escolar/shared";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, gte } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { DbOrTx } from "../db/client";
 import {
   activities,
+  auditEvents,
   type ClassDiscussion,
   classDiscussions,
   type DiscussionReply,
@@ -36,6 +43,7 @@ import {
   scores,
 } from "../db/schema";
 import type { AcademicDeps } from "../deps";
+import { causeChain, PlanDraftError } from "../lib/ai-assistant-errors";
 import { audit } from "../lib/audit";
 import { type ClassAccess, classAccess } from "../lib/classroom";
 import { rosterOf, saveActivity } from "../lib/evaluation";
@@ -46,6 +54,7 @@ import {
   replyThreads,
   sortDiscussions,
 } from "../lib/forum";
+import type { ForumGradeRequest } from "../lib/forum-assistant";
 import { bearerOf } from "../lib/identity-client";
 import { photoVersionOf } from "../lib/student-photos";
 
@@ -69,7 +78,16 @@ const writes = (access: ClassAccess, auth: FastifyRequest["auth"]) =>
  * Si la discusión vale puntos, queda como actividad del parcial y la nota de participación cae en la
  * libreta.
  */
-export async function forumRoutes(app: FastifyInstance, { db, identity, today }: AcademicDeps) {
+/** Lo que ve el maestro cuando la IA no responde lo pedido (el detalle queda en los registros). */
+const AI_MESSAGES = {
+  refused: "La IA no pudo revisar estas participaciones. Califícalas tú.",
+  incomplete: "Las sugerencias salieron incompletas. Intenta de nuevo.",
+} as const;
+
+export async function forumRoutes(
+  app: FastifyInstance,
+  { db, identity, today, forumAssistant }: AcademicDeps,
+) {
   const readers = { preHandler: [app.authenticate, requireRole(...READERS)] };
 
   async function forumAccess(request: FastifyRequest, assignmentId: string) {
@@ -116,6 +134,7 @@ export async function forumRoutes(app: FastifyInstance, { db, identity, today }:
         ? undefined
         : (await rosterOf(db, discussion.schoolId, [access.assignment.sectionId])).length,
       studentId: portal ? access.studentIds[0] : undefined,
+      staff: !portal,
     });
     if (!dto) throw notFound("Discusión no encontrada");
     return dto;
@@ -154,6 +173,7 @@ export async function forumRoutes(app: FastifyInstance, { db, identity, today }:
           body: input.body,
           dueAt: input.dueDate ? hondurasInstant(input.dueDate, input.dueTime) : null,
           replyFirst: input.replyFirst,
+          gradingGuide: input.gradingGuide,
           createdByUserId: request.auth.userId,
           authorName: request.auth.name,
         })
@@ -212,6 +232,7 @@ export async function forumRoutes(app: FastifyInstance, { db, identity, today }:
           body: input.body,
           dueAt: input.dueDate ? hondurasInstant(input.dueDate, input.dueTime) : null,
           replyFirst: input.replyFirst,
+          gradingGuide: input.gradingGuide,
           updatedAt: new Date(),
         })
         .where(eq(classDiscussions.id, id))
@@ -274,50 +295,76 @@ export async function forumRoutes(app: FastifyInstance, { db, identity, today }:
     return oneDto(updated, access);
   });
 
-  app.put(
-    "/class-discussions/:id/grades/:studentId",
-    readers,
-    async (request): Promise<DiscussionParticipantDto> => {
-      const schoolId = tenantOf(request);
-      const { id, studentId } = parseOrThrow(gradeParams, request.params);
-      const { discussion, access } = await editableDiscussion(request, id);
-      if (!discussion.activityId) throw conflict("Esta discusión no lleva nota");
-      const input = parseOrThrow(discussionGradeInputSchema, request.body);
-      const roster = await rosterOf(db, schoolId, [access.assignment.sectionId]);
-      const student = roster.find((r) => r.studentId === studentId);
-      if (!student) throw badRequest("Ese alumno no está en la sección");
-      const [activity] = await db.select().from(activities).where(eq(activities.id, discussion.activityId));
-      if (!activity) throw conflict("Esta discusión no lleva nota");
-      if (input.points !== null && input.points > activity.maxPoints) {
-        throw badRequest(`La nota máxima de esta discusión es ${activity.maxPoints}`, {
-          fields: [{ path: "points", message: `Máximo ${activity.maxPoints}` }],
-        });
-      }
-      const now = new Date();
-      const userId = request.auth.userId;
-      await db.transaction(async (tx) => {
+  /** La columna de la libreta de una discusión con nota (si no lleva nota, no se califica). */
+  async function gradedActivity(discussion: ClassDiscussion) {
+    const [activity] = discussion.activityId
+      ? await db.select().from(activities).where(eq(activities.id, discussion.activityId))
+      : [];
+    if (!activity) throw conflict("Esta discusión no lleva nota");
+    return activity;
+  }
+
+  /** Guarda la nota (en la libreta) y el comentario de cada alumno. */
+  async function writeGrades(
+    request: FastifyRequest,
+    discussion: ClassDiscussion,
+    activityId: string,
+    grades: Array<{ studentId: string; points: number | null; feedback?: string }>,
+  ) {
+    const now = new Date();
+    const userId = request.auth.userId;
+    const schoolId = discussion.schoolId;
+    await db.transaction(async (tx) => {
+      for (const grade of grades) {
         await tx
           .insert(scores)
           .values({
             schoolId,
-            activityId: activity.id,
-            studentId,
-            points: input.points,
+            activityId,
+            studentId: grade.studentId,
+            points: grade.points,
             updatedByUserId: userId,
           })
           .onConflictDoUpdate({
             target: [scores.activityId, scores.studentId],
-            set: { points: input.points, updatedByUserId: userId, updatedAt: now },
+            set: { points: grade.points, updatedByUserId: userId, updatedAt: now },
           });
-        const feedback = input.feedback ?? null;
+        const feedback = grade.feedback ?? null;
         await tx
           .insert(discussionFeedback)
-          .values({ schoolId, discussionId: id, studentId, feedback, updatedByUserId: userId })
+          .values({
+            schoolId,
+            discussionId: discussion.id,
+            studentId: grade.studentId,
+            feedback,
+            updatedByUserId: userId,
+          })
           .onConflictDoUpdate({
             target: [discussionFeedback.discussionId, discussionFeedback.studentId],
             set: { feedback, updatedByUserId: userId, updatedAt: now },
           });
-      });
+      }
+    });
+  }
+
+  const tooHigh = (max: number) =>
+    badRequest(`La nota máxima de esta discusión es ${max}`, {
+      fields: [{ path: "points", message: `Máximo ${max}` }],
+    });
+
+  app.put(
+    "/class-discussions/:id/grades/:studentId",
+    readers,
+    async (request): Promise<DiscussionParticipantDto> => {
+      const { id, studentId } = parseOrThrow(gradeParams, request.params);
+      const { discussion, access } = await editableDiscussion(request, id);
+      const activity = await gradedActivity(discussion);
+      const input = parseOrThrow(discussionGradeInputSchema, request.body);
+      const roster = await rosterOf(db, discussion.schoolId, [access.assignment.sectionId]);
+      const student = roster.find((r) => r.studentId === studentId);
+      if (!student) throw badRequest("Ese alumno no está en la sección");
+      if (input.points !== null && input.points > activity.maxPoints) throw tooHigh(activity.maxPoints);
+      await writeGrades(request, discussion, activity.id, [{ studentId, ...input }]);
       const replies = await repliesOf(id);
       const [participant] = participantsOf([student], replies, () => input.points, [
         { studentId, feedback: input.feedback ?? null },
@@ -326,6 +373,159 @@ export async function forumRoutes(app: FastifyInstance, { db, identity, today }:
       return participant;
     },
   );
+
+  /** Varias notas de una vez: las que sugirió la IA, ya revisadas por el maestro. */
+  app.put("/class-discussions/:id/grades", readers, async (request) => {
+    const { id } = parseOrThrow(idParams, request.params);
+    const { discussion, access } = await editableDiscussion(request, id);
+    const activity = await gradedActivity(discussion);
+    const input = parseOrThrow(discussionGradesInputSchema, request.body);
+    const roster = new Set(
+      (await rosterOf(db, discussion.schoolId, [access.assignment.sectionId])).map((r) => r.studentId),
+    );
+    if (input.grades.some((g) => !roster.has(g.studentId)))
+      throw badRequest("Un alumno no está en la sección");
+    if (new Set(input.grades.map((g) => g.studentId)).size !== input.grades.length) {
+      throw badRequest("Un alumno viene dos veces");
+    }
+    if (input.grades.some((g) => g.points > activity.maxPoints)) throw tooHigh(activity.maxPoints);
+    await writeGrades(request, discussion, activity.id, input.grades);
+    return { saved: input.grades.length };
+  });
+
+  // ── Sugerir notas con IA ──
+  async function aiUsedToday(userId: string) {
+    const [row] = await db
+      .select({ n: count() })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.actorUserId, userId),
+          eq(auditEvents.action, "class_discussion.ai_grades"),
+          // El día empieza a medianoche de Honduras (UTC-6).
+          gte(auditEvents.createdAt, new Date(`${today()}T06:00:00Z`)),
+        ),
+      );
+    return row?.n ?? 0;
+  }
+
+  async function assistantStatus(userId: string): Promise<DiscussionAssistantStatusDto> {
+    return {
+      enabled: forumAssistant !== null,
+      leftToday: Math.max(0, FORUM_AI_GRADES_PER_DAY - (await aiUsedToday(userId))),
+    };
+  }
+
+  /**
+   * Sugiere la nota y un comentario para cada alumno que participó y todavía no tiene nota. No guarda
+   * nada: el maestro revisa y guarda (con PUT /grades). Al modelo no van los nombres: cada alumno va
+   * como «A1», «A2»… Una sección grande se manda por partes; si una parte falla, se devuelven las
+   * demás y se dice cuántos faltaron.
+   */
+  app.post("/class-discussions/:id/ai-grades", readers, async (request): Promise<DiscussionAiGradesDto> => {
+    const { id } = parseOrThrow(idParams, request.params);
+    const { discussion, access } = await editableDiscussion(request, id);
+    const activity = await gradedActivity(discussion);
+    if (!forumAssistant) {
+      throw new ApiError(503, "assistant_disabled", "La IA no está activada en esta instalación.");
+    }
+    const [roster, rows, points] = await Promise.all([
+      rosterOf(db, discussion.schoolId, [access.assignment.sectionId]),
+      repliesOf(id),
+      discussionPoints(db, [discussion]),
+    ]);
+    const live = rows
+      .filter((r) => !r.deletedAt)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const pending = roster.filter(
+      (r) => live.some((x) => x.studentId === r.studentId) && points(id, r.studentId) === null,
+    );
+    if (pending.length === 0) {
+      throw badRequest(
+        live.some((x) => x.studentId)
+          ? "Todos los que participaron ya tienen nota"
+          : "Todavía nadie ha participado",
+      );
+    }
+    const used = await aiUsedToday(request.auth.userId);
+    if (used >= FORUM_AI_GRADES_PER_DAY) {
+      throw new ApiError(
+        429,
+        "assistant_limit",
+        `Ya pediste sugerencias ${FORUM_AI_GRADES_PER_DAY} veces hoy. Mañana puedes pedir más.`,
+      );
+    }
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const students = pending.map((r, i) => ({
+      anonymousId: `A${i + 1}`,
+      studentId: r.studentId,
+      replies: live
+        .filter((x) => x.studentId === r.studentId)
+        .slice(0, 10)
+        .map((x) => {
+          const parent = x.parentId ? byId.get(x.parentId) : undefined;
+          return {
+            text: x.body ?? "",
+            inReplyTo: parent
+              ? {
+                  to: parent.authorRole === "maestro" ? ("maestro" as const) : ("compañero" as const),
+                  text: parent.body ? parent.body.slice(0, 300) : "(respuesta borrada)",
+                }
+              : undefined,
+          };
+        }),
+    }));
+    const base: Omit<ForumGradeRequest, "students"> = {
+      subjectName: access.assignment.subjectName,
+      sectionLabel: access.assignment.sectionLabel,
+      language: access.assignment.subjectLanguage,
+      title: discussion.title,
+      question: discussion.body,
+      guide: discussion.gradingGuide,
+      maxPoints: activity.maxPoints,
+    };
+    const batches: Array<typeof students> = [];
+    for (let i = 0; i < students.length; i += FORUM_AI_BATCH)
+      batches.push(students.slice(i, i + FORUM_AI_BATCH));
+    const results = await Promise.allSettled(
+      batches.map((batch) =>
+        forumAssistant.grade({
+          ...base,
+          students: batch.map((s) => ({ id: s.anonymousId, replies: s.replies })),
+        }),
+      ),
+    );
+    const graded = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const failure = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failure) {
+      const err = failure.reason;
+      request.log.warn(
+        { reason: err instanceof PlanDraftError ? err.reason : undefined, detail: causeChain(err) },
+        "La IA del foro falló",
+      );
+      if (graded.length === 0) {
+        if (!(err instanceof PlanDraftError)) throw err;
+        const status = err.reason === "refused" ? 422 : err.reason === "incomplete" ? 502 : 503;
+        const message = err.reason === "unavailable" ? err.message : AI_MESSAGES[err.reason];
+        throw new ApiError(status, `assistant_${err.reason}`, message);
+      }
+    }
+    await audit(db, request, {
+      action: "class_discussion.ai_grades",
+      entityType: "class_discussion",
+      entityId: id,
+      data: { students: students.length, suggested: graded.length },
+    });
+    const suggestions = graded.flatMap((g) => {
+      const student = students.find((s) => s.anonymousId === g.id);
+      return student ? [{ studentId: student.studentId, points: g.points, feedback: g.feedback }] : [];
+    });
+    return {
+      suggestions,
+      missing: students.length - suggestions.length,
+      remainingToday: Math.max(0, FORUM_AI_GRADES_PER_DAY - used - 1),
+    };
+  });
 
   // ── Ver una discusión ──
   async function repliesOf(discussionId: string) {
@@ -356,10 +556,12 @@ export async function forumRoutes(app: FastifyInstance, { db, identity, today }:
       ]);
       return {
         ...base,
-        replies: replyThreads(rows, me),
+        replies: replyThreads(rows, me, undefined, true),
         hiddenCount: 0,
         participants: participantsOf(roster, rows, (studentId) => points(id, studentId), feedbacks),
         myFeedback: null,
+        assistant:
+          access.canEdit && discussion.activityId ? await assistantStatus(request.auth.userId) : null,
       };
     }
     // «Responde primero»: hasta que el alumno escriba, solo ve lo suyo.
@@ -377,6 +579,7 @@ export async function forumRoutes(app: FastifyInstance, { db, identity, today }:
       hiddenCount: locked ? rows.filter((r) => !r.deletedAt && r.authorUserId !== me).length : 0,
       participants: null,
       myFeedback: feedback?.feedback ?? null,
+      assistant: null,
     };
   });
 
@@ -502,5 +705,6 @@ export async function classDiscussionsFor(
     now: new Date(),
     rosterSize: portal ? undefined : (await rosterOf(db, schoolId, [access.assignment.sectionId])).length,
     studentId: portal ? access.studentIds[0] : undefined,
+    staff: !portal,
   });
 }

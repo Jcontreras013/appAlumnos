@@ -19,6 +19,7 @@ import {
   setDiscussionStatusAction,
 } from "../../../actions";
 import { ConfirmButton } from "../../class-editor";
+import { AiGrades } from "../ai-grades";
 import { DiscussionBadges, DiscussionStatusBadge, when } from "../discussion-badges";
 import { DiscussionGradeForm, EditDiscussion, ReplyForm, ReplyToButton } from "../forum-forms";
 
@@ -87,6 +88,11 @@ export default async function DiscussionPage({ params }: PageProps<"/panel/aula/
         </div>
         <div className="space-y-4 px-4 py-4 sm:px-5">
           <Linkify text={d.body} className="text-base leading-relaxed text-slate-800" />
+          {d.gradingGuide && (
+            <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              <span className="font-semibold">🔒 Para calificar (solo tú lo ves):</span> {d.gradingGuide}
+            </p>
+          )}
           {data.canEdit && (
             <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
               <EditDiscussion
@@ -356,6 +362,26 @@ function Participation({
           </p>
         )}
       </div>
+
+      {graded && d.points !== null && ctx.data.assistant?.enabled && (
+        <AiGrades
+          assignmentId={ctx.assignmentId}
+          discussionId={ctx.discussionId}
+          max={d.points}
+          leftToday={ctx.data.assistant.leftToday}
+          hasGuide={Boolean(d.gradingGuide)}
+          students={active
+            .filter((p) => p.points === null)
+            .map((p) => ({
+              studentId: p.studentId,
+              studentName: p.studentName,
+              // Primero lo que respondió a la pregunta y después lo que les contestó a sus compañeros.
+              said: [...ctx.data.replies, ...ctx.data.replies.flatMap((r) => r.replies)]
+                .filter((r) => r.studentId === p.studentId && r.body !== null)
+                .map((r) => r.body as string),
+            }))}
+        />
+      )}
 
       {missing.length > 0 && (
         <div>
