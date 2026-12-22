@@ -225,6 +225,7 @@ describe("asistencia", () => {
       justificada: 1,
       sin_registro: 0,
     });
+    expect((await sheet(ana)).body.streak).toBeTypeOf("number");
   });
 
   it("no se registra un día futuro ni fuera del año", async () => {

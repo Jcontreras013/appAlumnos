@@ -34,6 +34,8 @@ import {
   type LibraryItemDto,
   passwordSchema,
   type QuizQuestionDto,
+  type ScheduleBlockDto,
+  type ScheduleDto,
   type SchoolYearDto,
   type SectionDto,
   type SectionStudentAccessDto,
@@ -242,6 +244,48 @@ function stableId(key: string): string {
 
 const ANNOUNCEMENT = "Reunión de padres de familia";
 
+/** Las horas de clase de la demo (jornada única): seis horas con recreo de 9:15 a 9:45. */
+const DEMO_BLOCKS = [
+  { startsAt: "07:00", endsAt: "07:45" },
+  { startsAt: "07:45", endsAt: "08:30" },
+  { startsAt: "08:30", endsAt: "09:15" },
+  { startsAt: "09:45", endsAt: "10:30" },
+  { startsAt: "10:30", endsAt: "11:15" },
+  { startsAt: "11:15", endsAt: "12:00" },
+];
+/** Qué materia va en cada hora, de lunes a viernes (null = hora libre). Cada materia, una vez al día. */
+const DEMO_WEEK: Array<Array<string | null>> = [
+  ["Ciencias Sociales", "Matemáticas", "Español", "Ciencias Naturales", "Inglés", null],
+  ["Matemáticas", "Ciencias Sociales", "Ciencias Naturales", "Español", null, "Inglés"],
+  ["Español", "Matemáticas", "Inglés", "Ciencias Naturales", "Ciencias Sociales", null],
+  ["Ciencias Naturales", "Español", "Matemáticas", "Inglés", null, "Ciencias Sociales"],
+  ["Inglés", "Ciencias Naturales", "Español", "Matemáticas", "Ciencias Sociales", null],
+];
+
+/**
+ * El horario de la demo, para que el inicio del maestro muestre la clase que toca ahora. Solo se pone
+ * si el centro todavía no tiene horas de clase, y solo en las secciones con el horario vacío.
+ */
+async function demoSchedule(director: string, sectionIds: string[]) {
+  const blocks = await ac<ScheduleBlockDto[]>(director, "/schedule/blocks");
+  if (blocks.length === 0) await ac(director, "/schedule/blocks", "PUT", { blocks: DEMO_BLOCKS });
+  const assignments = await ac<AssignmentDto[]>(director, "/assignments");
+  for (const sectionId of sectionIds) {
+    const current = await ac<ScheduleDto>(director, `/schedule/sections/${sectionId}`);
+    if (current.slots.length > 0) continue;
+    const bySubject = new Map(
+      assignments.filter((a) => a.sectionId === sectionId).map((a) => [a.subjectName, a.id]),
+    );
+    const slots = DEMO_WEEK.flatMap((day, i) =>
+      day.flatMap((subject, b) => {
+        const assignmentId = subject ? bySubject.get(subject) : undefined;
+        return assignmentId ? [{ weekday: i + 1, block: b + 1, assignmentId }] : [];
+      }),
+    );
+    await ac(director, `/schedule/sections/${sectionId}`, "PUT", { slots });
+  }
+}
+
 async function main() {
   console.log(`Cargando «${CENTRO_DEMO.name}»…`);
   // La misma regla de las pantallas: si la contraseña no sirve, se avisa antes de tocar nada.
@@ -300,7 +344,17 @@ async function main() {
       (s) => s.gradeName === "Séptimo grado" && s.name === "A",
     );
     if (seventh) await accounts(seventh.id, await list(seventh.id));
-    console.log("El centro de demostración ya está cargado: solo se pusieron al día las contraseñas.");
+    // Los centros de demostración cargados antes del horario lo reciben ahora.
+    const demoSections = (await ac<SectionDto[]>(director, "/sections")).filter(
+      (s) => s.name === "A" && (s.gradeName === "Séptimo grado" || s.gradeName === "Primer grado"),
+    );
+    await demoSchedule(
+      director,
+      demoSections.map((s) => s.id),
+    );
+    console.log(
+      "El centro de demostración ya está cargado: se pusieron al día las contraseñas (y el horario, si faltaba).",
+    );
     return;
   }
   // Si una carga anterior se quedó a medias, cada paso revisa lo que ya existe y sigue desde ahí.
@@ -388,7 +442,8 @@ async function main() {
   const firstClasses: Record<string, { id: string }> = {};
   for (const subject of Object.keys(subjectIds))
     firstClasses[subject] = await assign(first.id, subject, primaryEmail);
-  console.log("  ✓ año, parciales, grados, materias y maestros");
+  await demoSchedule(director, [seventh.id, first.id]);
+  console.log("  ✓ año, parciales, grados, materias, maestros y horario");
 
   // ── Alumnos y familias ──
   if ((await list(seventh.id)).length === 0 && (await list(first.id)).length === 0) {

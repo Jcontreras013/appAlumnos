@@ -11,6 +11,7 @@ import {
 } from "@escolar/shared";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { SyncStatus } from "@/components/offline";
+import { StudentPhoto } from "@/components/student-photo";
 import { localToday, newId } from "@/lib/offline/ids";
 import type { SyncOp } from "@/lib/offline/outbox";
 import { pendingFor, record, startSync } from "@/lib/offline/sync";
@@ -20,6 +21,23 @@ type Scores = Record<string, Record<string, number | null>>;
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 const cellKey = (studentId: string, activityId: string) => `${studentId}:${activityId}`;
 const clamp = (date: string, min: string, max: string) => (date < min ? min : date > max ? max : date);
+
+/** El color de una nota según cuánto sacó de lo que valía: verde bien, ámbar justo, rojo por debajo. */
+function tint(points: number, maxPoints: number, passingGrade: number) {
+  const share = maxPoints > 0 ? points / maxPoints : 0;
+  if (share >= 0.8) return "border-emerald-200 bg-emerald-50 text-emerald-800";
+  if (share * 100 >= passingGrade) return "border-amber-200 bg-amber-50 text-amber-800";
+  return "border-red-200 bg-red-50 text-red-700";
+}
+
+/** Los tramos de la gráfica «Cómo va el grupo» (nota del parcial o la proyección). */
+const BUCKETS = [
+  { label: "Menos de 60", short: "<60", min: 0, color: "bg-red-400" },
+  { label: "De 60 a 69", short: "60–69", min: 60, color: "bg-orange-400" },
+  { label: "De 70 a 79", short: "70–79", min: 70, color: "bg-amber-400" },
+  { label: "De 80 a 89", short: "80–89", min: 80, color: "bg-emerald-400" },
+  { label: "De 90 a 100", short: "90+", min: 90, color: "bg-emerald-600" },
+] as const;
 
 /** Aplica sobre los datos del servidor los cambios que siguen guardados en el dispositivo. */
 function applyOps(book: GradebookDto, ops: SyncOp[]) {
@@ -96,6 +114,9 @@ export function Gradebook({ owner, book }: { owner: string; book: GradebookDto }
   const missing = rows.reduce((acc, r) => acc + r.missing, 0);
   const atRisk = rows.filter((r) => r.atRisk).length;
   const pendingStudents = rows.filter((r) => r.missing > 0).length;
+  // La nota de cada alumno (o su proyección si todavía no se reparten los 100 puntos), para el promedio y la gráfica.
+  const marks = rows.map((r) => r.grade ?? r.projected).filter((g): g is number => g !== null);
+  const average = marks.length ? Math.round(marks.reduce((a, b) => a + b, 0) / marks.length) : null;
   const trimmed = query.trim();
   const visible = rows.filter((r) => {
     if (view === "pendientes" && r.missing === 0) return false;
@@ -148,8 +169,8 @@ export function Gradebook({ owner, book }: { owner: string; book: GradebookDto }
     );
   }
 
-  function focusBelow(row: number, col: number) {
-    const next = document.querySelector<HTMLInputElement>(`[data-cell="${row + 1}:${col}"]`);
+  function focusCell(row: number, col: number) {
+    const next = document.querySelector<HTMLInputElement>(`[data-cell="${row}:${col}"]`);
     next?.focus();
     next?.select();
   }
@@ -165,18 +186,25 @@ export function Gradebook({ owner, book }: { owner: string; book: GradebookDto }
         )}
       </div>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Summary label="Puntos repartidos" value={`${possible} / 100`}>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className={`h-full ${possible >= 100 ? "bg-brand-500" : "bg-amber-400"}`}
-              style={{ width: `${Math.min(possible, 100)}%` }}
-            />
-          </div>
-        </Summary>
-        <Summary label="Notas sin poner" value={missing} tone={missing > 0 ? "warn" : "ok"} />
-        <Summary label="Van reprobando" value={atRisk} tone={atRisk > 0 ? "alert" : "ok"} />
-        <Summary label="Cierre de notas" value={formatDay(book.period.closesOn)} />
+      <section className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
+          <Summary
+            label="Promedio del grupo"
+            value={average ?? "—"}
+            tone={average === null ? "neutral" : average < book.passingGrade ? "alert" : "ok"}
+          />
+          <Summary label="Puntos repartidos" value={`${possible} / 100`}>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className={`h-full ${possible >= 100 ? "bg-brand-500" : "bg-amber-400"}`}
+                style={{ width: `${Math.min(possible, 100)}%` }}
+              />
+            </div>
+          </Summary>
+          <Summary label="Notas sin poner" value={missing} tone={missing > 0 ? "warn" : "ok"} />
+          <Summary label="Van reprobando" value={atRisk} tone={atRisk > 0 ? "alert" : "ok"} />
+        </div>
+        <GroupChart marks={marks} closesOn={book.period.closesOn} />
       </section>
 
       {editing && (
@@ -308,21 +336,45 @@ export function Gradebook({ owner, book }: { owner: string; book: GradebookDto }
                 {visible.map((r, row) => (
                   <tr key={r.studentId} className={r.atRisk ? "bg-red-50/50" : undefined}>
                     <td className="sticky left-0 z-10 border-b border-slate-100 bg-white px-3 py-2">
-                      <span className="mr-2 tabular-nums text-slate-400">{r.number}.</span>
-                      <span className="font-medium text-slate-900">{r.name}</span>
-                      {r.atRisk && (
-                        <span className="ml-2 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">
-                          En riesgo
+                      <span className="flex items-center gap-2">
+                        <span className="w-5 shrink-0 text-right tabular-nums text-slate-400">
+                          {r.number}.
                         </span>
-                      )}
+                        <StudentPhoto
+                          id={r.studentId}
+                          name={r.name}
+                          photoVersion={r.photoVersion}
+                          size="xs"
+                        />
+                        <span className="min-w-36">
+                          <span className="block font-medium text-slate-900">{r.name}</span>
+                          {r.atRisk && (
+                            <span className="mt-0.5 inline-block rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">
+                              En riesgo
+                            </span>
+                          )}
+                        </span>
+                      </span>
                     </td>
                     {activities.map((a, col) => {
                       const key = cellKey(r.studentId, a.id);
                       const value = r.scores[a.id];
                       if (!canEdit) {
                         return (
-                          <td key={a.id} className="border-b border-slate-100 px-2 py-2 tabular-nums">
-                            {value ?? <span className="text-slate-300">—</span>}
+                          <td key={a.id} className="border-b border-slate-100 px-1 py-1 tabular-nums">
+                            {value === null || value === undefined ? (
+                              <span className="px-2 text-slate-300">—</span>
+                            ) : (
+                              <span
+                                className={`inline-block w-20 rounded-md border px-2 py-1.5 text-right font-semibold ${tint(
+                                  value,
+                                  a.maxPoints,
+                                  book.passingGrade,
+                                )}`}
+                              >
+                                {value}
+                              </span>
+                            )}
                           </td>
                         );
                       }
@@ -339,16 +391,21 @@ export function Gradebook({ owner, book }: { owner: string; book: GradebookDto }
                             onChange={(e) => setDrafts((d) => ({ ...d, [key]: e.target.value }))}
                             onBlur={(e) => commitScore(r.studentId, a, e.target.value)}
                             onKeyDown={(e) => {
-                              if (e.key === "Enter") {
+                              // Enter o ↓ bajan al siguiente alumno, ↑ sube (como en una hoja de cálculo).
+                              if (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp") {
                                 e.preventDefault();
                                 commitScore(r.studentId, a, e.currentTarget.value);
-                                focusBelow(row, col);
+                                focusCell(e.key === "ArrowUp" ? row - 1 : row + 1, col);
                               } else if (e.key === "Escape") {
                                 setDrafts(({ [key]: _, ...rest }) => rest);
                               }
                             }}
-                            className={`w-20 rounded-md border px-2 py-1.5 text-right tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 ${
-                              errors[key] ? "border-red-400 bg-red-50" : "border-slate-200"
+                            className={`w-20 rounded-md border px-2 py-1.5 text-right font-semibold tabular-nums outline-none focus:border-brand-500 focus:bg-white focus:text-slate-900 focus:ring-2 focus:ring-brand-100 ${
+                              errors[key]
+                                ? "border-red-400 bg-red-50"
+                                : value === null || value === undefined || key in drafts
+                                  ? "border-slate-200 font-normal"
+                                  : tint(value, a.maxPoints, book.passingGrade)
                             }`}
                           />
                         </td>
@@ -390,7 +447,10 @@ export function Gradebook({ owner, book }: { owner: string; book: GradebookDto }
       <p className="text-xs text-slate-500">
         Nota mínima para aprobar: {book.passingGrade}. «≈» es la proyección en base 100 con lo evaluado hasta
         ahora; la nota del parcial queda cuando se reparten los 100 puntos.
-        {canEdit && " Las notas se guardan solas al salir de cada casilla (Enter pasa al siguiente alumno)."}
+        {canEdit &&
+          " Las notas se guardan solas al salir de cada casilla (Enter o ↓ pasan al siguiente alumno, ↑ al anterior)."}{" "}
+        Colores: verde, 80 % o más de lo que vale la actividad; ámbar, aprobada; rojo, por debajo de la nota
+        mínima.
       </p>
     </div>
   );
@@ -406,6 +466,48 @@ function ActivityHead({ activity }: { activity: ActivityDto }) {
         {activity.maxPoints} pts · {formatDay(activity.date).replace(/ de \d{4}$/, "")}
       </span>
     </>
+  );
+}
+
+/** «Cómo va el grupo»: cuántos alumnos hay en cada tramo de nota, en barras de color. */
+function GroupChart({ marks, closesOn }: { marks: number[]; closesOn: string }) {
+  const counts = BUCKETS.map(
+    (b, i) =>
+      marks.filter((m) => m >= b.min && (i === BUCKETS.length - 1 || m < (BUCKETS[i + 1]?.min ?? 101)))
+        .length,
+  );
+  const top = Math.max(1, ...counts);
+  return (
+    <div className="card flex flex-col p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Cómo va el grupo</p>
+        <p className="text-xs text-slate-500">Cierre de notas: {formatDay(closesOn)}</p>
+      </div>
+      {marks.length === 0 ? (
+        <p className="mt-4 flex-1 text-sm text-slate-500">
+          Cuando pongas las primeras notas, aquí verás cuántos alumnos van en cada tramo.
+        </p>
+      ) : (
+        <ul className="mt-3 flex flex-1 items-end gap-2" aria-label="Alumnos por tramo de nota">
+          {BUCKETS.map((b, i) => (
+            <li key={b.short} className="flex flex-1 flex-col items-center gap-1">
+              <span className="text-xs font-semibold tabular-nums text-slate-700">{counts[i]}</span>
+              <span
+                aria-hidden="true"
+                className={`block w-full rounded-t-md ${counts[i] ? b.color : "bg-slate-100"}`}
+                style={{ height: `${8 + ((counts[i] ?? 0) / top) * 64}px` }}
+              />
+              <span className="text-[10px] tabular-nums text-slate-500">
+                <span aria-hidden="true">{b.short}</span>
+                <span className="sr-only">
+                  {b.label}: {counts[i]} {counts[i] === 1 ? "alumno" : "alumnos"}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
