@@ -56,7 +56,7 @@ export type ReportObservationsDraftInput = z.infer<typeof reportObservationsDraf
 
 export interface ReportObservationRowDto {
   studentId: string;
-  /** "Apellidos, Nombres" */
+  /** "Nombres Apellidos" */
   name: string;
   text: string | null;
   authorName: string | null;

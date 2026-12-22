@@ -3,6 +3,7 @@ import {
   finalResult,
   type PromotionDecision,
   periodGrade,
+  personName,
   type SectionFinalsDto,
 } from "@escolar/shared";
 import { and, eq, inArray } from "drizzle-orm";
@@ -92,7 +93,7 @@ export async function sectionFinals(
         : "promovido";
     return {
       studentId: kid.studentId,
-      name: `${kid.lastNames}, ${kid.firstNames}`,
+      name: personName(kid),
       nationalId: kid.nationalId,
       subjects,
       proposal,

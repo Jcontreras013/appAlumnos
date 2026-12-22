@@ -43,3 +43,11 @@ export function formatDay(isoDate: string | null | undefined): string {
   if (!isoDate) return "—";
   return formatDate(`${isoDate}T12:00:00Z`);
 }
+
+/**
+ * El nombre de una persona como se lee en pantalla: primero los nombres y después los apellidos
+ * («María Fernanda Aguilar Reyes»). Las listas se siguen ordenando por apellido.
+ */
+export function personName(p: { firstNames: string; lastNames: string }): string {
+  return `${p.firstNames} ${p.lastNames}`.replace(/\s+/g, " ").trim();
+}

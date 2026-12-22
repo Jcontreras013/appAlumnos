@@ -18,6 +18,7 @@ import {
   isIsoDate,
   periodGrade,
   periodsInputSchema,
+  personName,
   type SchoolFollowUpDto,
   scoresInputSchema,
   type TeacherClassDto,
@@ -397,7 +398,7 @@ export async function evaluationRoutes(app: FastifyInstance, { db, today }: Acad
       })),
       students: roster.map((r) => ({
         studentId: r.studentId,
-        name: `${r.lastNames}, ${r.firstNames}`,
+        name: personName(r),
         nationalId: r.nationalId,
         grades: Object.fromEntries(
           assignments.map((a) => {

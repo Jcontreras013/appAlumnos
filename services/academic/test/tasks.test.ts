@@ -212,8 +212,8 @@ describe("tareas con entrega", () => {
   it("la maestra ve la lista de la sección con lo entregado y califica; la nota cae en la libreta", async () => {
     const detail = await ctx.call<ClassTaskDetailDto>(ana, "GET", `/class-tasks/${task.id}`);
     expect(detail.body.submissions?.map((s) => [s.studentName, s.status])).toEqual([
-      ["López, Luis", "entregada"],
-      ["López, Sofía", "pendiente"],
+      ["Luis López", "entregada"],
+      ["Sofía López", "pendiente"],
     ]);
     expect((await fileGet(ana, luisFile)).statusCode).toBe(200);
 

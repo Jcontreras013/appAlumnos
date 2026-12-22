@@ -16,6 +16,7 @@ import {
   type GradingPeriodDto,
   mondayOf,
   periodGrade,
+  personName,
   RISK_RULES,
   type SchoolFollowUpDto,
   type SectionDto,
@@ -246,7 +247,7 @@ export async function gradebook(
       const result = periodGrade(activityDtos, own);
       return {
         studentId: r.studentId,
-        name: `${r.lastNames}, ${r.firstNames}`,
+        name: personName(r),
         nationalId: r.nationalId,
         photoVersion: photoVersionOf(r),
         scores: own,
@@ -325,7 +326,7 @@ export async function attendanceSheet(
     totals[status ?? "sin_registro"]++;
     return {
       studentId: r.studentId,
-      name: `${r.lastNames}, ${r.firstNames}`,
+      name: personName(r),
       photoVersion: photoVersionOf(r),
       status,
       suspendedUntil: suspendedUntil.get(r.studentId) ?? null,
@@ -540,7 +541,7 @@ export async function followUp(db: DbOrTx, schoolId: string, date: string): Prom
     if (attendanceRisk || failing.length) {
       studentsAtRisk.push({
         studentId: kid.studentId,
-        name: `${kid.lastNames}, ${kid.firstNames}`,
+        name: personName(kid),
         sectionId: kid.sectionId,
         sectionLabel: sectionList.find((s) => s.id === kid.sectionId)?.label ?? "",
         attendanceRate: rate,

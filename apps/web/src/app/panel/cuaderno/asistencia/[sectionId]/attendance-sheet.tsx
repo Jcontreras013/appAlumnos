@@ -11,7 +11,7 @@ import {
 } from "@escolar/shared";
 import { useEffect, useRef, useState } from "react";
 import { SyncStatus } from "@/components/offline";
-import { StudentPhoto } from "@/components/student-photo";
+import { StudentPhoto, shortStudentName } from "@/components/student-photo";
 import { localToday } from "@/lib/offline/ids";
 import { pendingFor, record, startSync } from "@/lib/offline/sync";
 import { AttendanceDone } from "./attendance-done";
@@ -60,13 +60,6 @@ const LAYOUT_KEY = "conecta:asistencia-vista";
 
 /** Una copia guardada sin internet de más de 10 minutos puede ser de otro día. */
 const STALE_MS = 10 * 60 * 1000;
-
-/** «Gómez Ramírez, Valeria Sofía» → «Valeria Gómez». */
-function shortName(name: string) {
-  const [last, first] = name.split(",").map((part) => part.trim());
-  if (!first) return name;
-  return `${first.split(/\s+/)[0]} ${last?.split(/\s+/)[0] ?? ""}`.trim();
-}
 
 /** Un toque corto en el teléfono (si lo permite); en la computadora no hace nada. */
 function buzz(pattern: number | number[]) {
@@ -379,7 +372,7 @@ export function AttendanceSheet({
                   className={`sm:size-20 ${current === "ausente" ? "opacity-60 grayscale" : ""}`}
                 />
                 <span className="mt-1.5 line-clamp-2 text-xs font-semibold leading-tight text-slate-900">
-                  {shortName(s.name)}
+                  {shortStudentName(s.name)}
                 </span>
                 {s.suspendedUntil && (
                   <span className="mt-0.5 text-[10px] font-semibold text-amber-800">Suspendido</span>
@@ -497,7 +490,7 @@ export function AttendanceSheet({
           totals={totals}
           absent={sheet.students
             .filter((s) => statuses[s.studentId] === "ausente")
-            .map((s) => shortName(s.name))}
+            .map((s) => shortStudentName(s.name))}
           streak={date === serverToday ? sheet.streak + 1 : null}
           onClose={() => setDone(null)}
         />

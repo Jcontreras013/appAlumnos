@@ -15,6 +15,7 @@ import {
   type ClassTaskDto,
   classTaskInputSchema,
   hondurasInstant,
+  personName,
   SUBMISSION_FILE_MAX_BYTES,
   SUBMISSION_FILES_MAX,
   type TaskSubmissionDto,
@@ -325,7 +326,7 @@ export async function taskRoutes(app: FastifyInstance, { db, files, today }: Aca
         submissions: roster.map((r) =>
           submissionDto(
             task,
-            { studentId: r.studentId, name: `${r.lastNames}, ${r.firstNames}`, userId: r.userId },
+            { studentId: r.studentId, name: personName(r), userId: r.userId },
             subs.find((s) => s.studentId === r.studentId),
             filesOf,
             points(id, r.studentId),

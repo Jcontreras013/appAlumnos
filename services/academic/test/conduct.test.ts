@@ -89,7 +89,7 @@ describe("reportar incidentes", () => {
     expect(ok.status).toBe(201);
     expect(ok.body).toMatchObject({
       studentId: luis.id,
-      studentName: "López, Luis",
+      studentName: "Luis López",
       severity: "grave",
       reportedByName: "Prof. Britney Mejía",
       measures: [],
@@ -188,7 +188,7 @@ describe("medidas", () => {
     expect(acta.status).toBe(200);
     expect(acta.body).toMatchObject({
       measure: { id: suspension.id, kind: "suspension", endsOn: "2026-11-11" },
-      incident: { id: incident.id, studentName: "López, Luis" },
+      incident: { id: incident.id, studentName: "Luis López" },
     });
     expect(acta.body.guardianName).toEqual(expect.any(String));
     expect((await ctx.call(teacher, "GET", url)).status).toBe(200);
@@ -277,7 +277,7 @@ describe("medidas", () => {
       await ctx.call<RegionalSchoolDetailDto>(departmental, "GET", `/regional/schools/${schoolId}`)
     ).body;
     expect(detail.conduct).toMatchObject({ suspensions: 1, expulsions: 1 });
-    expect(detail.conduct.measures.map((m) => m.studentName)).toEqual(["López, Luis", "López, Luis"]);
+    expect(detail.conduct.measures.map((m) => m.studentName)).toEqual(["Luis López", "Luis López"]);
     expect(JSON.stringify(detail.conduct)).not.toContain("Empujó");
   });
 });
