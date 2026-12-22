@@ -302,6 +302,13 @@
       "when": 1797354407217,
       "tag": "0042_fotos_alumnos",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797971228875,
+      "tag": "0043_foro",
+      "breakpoints": true
     }
   ]
 }

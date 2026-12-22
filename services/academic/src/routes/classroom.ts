@@ -39,6 +39,7 @@ import { classAccess, classesOfStudent } from "../lib/classroom";
 import { teacherClasses } from "../lib/evaluation";
 import { childrenOf, studentOf } from "../lib/family";
 import { findCurrentYear, listAssignments } from "../lib/queries";
+import { classDiscussionsFor } from "./forum";
 import { classQuizzesFor } from "./quizzes";
 import { classTasksFor } from "./tasks";
 
@@ -210,6 +211,7 @@ export async function classroomRoutes(app: FastifyInstance, { db, files, today }
       announcements: await postDtos(db, announcements),
       tasks: await classTasksFor(db, tenantOf(request), access),
       quizzes: await classQuizzesFor(db, tenantOf(request), access),
+      discussions: await classDiscussionsFor(db, tenantOf(request), access),
       chatEnabled: settings?.chatEnabled ?? false,
       classDays: assignment.classDays,
     };

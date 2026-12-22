@@ -1,11 +1,14 @@
 "use server";
 
 import {
+  classDiscussionInputSchema,
   classLinkInputSchema,
   classPostInputSchema,
   classQuizInputSchema,
   classSettingsInputSchema,
   classTaskInputSchema,
+  discussionGradeInputSchema,
+  discussionReplyInputSchema,
   type QuizAiQuestionDto,
   type QuizAiSuggestionDto,
   type QuizAttemptDto,
@@ -508,4 +511,110 @@ export async function setClassChatAction(assignmentId: string, enabled: boolean)
   }
   refresh(assignmentId);
   return { ok: true };
+}
+
+// ───────────────────────────── Foro de discusión ─────────────────────────────
+
+const forumPath = (assignmentId: string, discussionId: string) =>
+  `/panel/aula/${assignmentId}/foro/${discussionId}` as const;
+const DISCUSSION_FIELDS = ["title", "body", "dueDate", "dueTime", "points", "periodId"] as const;
+
+/** Abrir una discusión nueva (el maestro) o corregirla (si viene discussionId). */
+export async function saveDiscussionAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { accessToken } = await editor();
+  const assignmentId = classId(formData);
+  const discussionId = String(formData.get("discussionId") ?? "");
+  const values = formValues(formData, DISCUSSION_FIELDS);
+  const replyFirst = formData.get("replyFirst") === "on";
+  const keep = { ...values, replyFirst: replyFirst ? "on" : "" };
+  const parsed = classDiscussionInputSchema.safeParse({ ...values, replyFirst });
+  if (!parsed.success) return { ...fromZodError(parsed.error), values: keep };
+  let created: string | null = null;
+  try {
+    if (discussionId) await academic.updateDiscussion(accessToken, z.uuid().parse(discussionId), parsed.data);
+    else created = (await academic.createDiscussion(accessToken, assignmentId, parsed.data)).id;
+  } catch (err) {
+    return { ...fromServiceError(err), values: keep };
+  }
+  refresh(assignmentId);
+  if (created) redirect(forumPath(assignmentId, created));
+  revalidatePath(forumPath(assignmentId, discussionId));
+  return { ok: true, message: "Cambios guardados." };
+}
+
+export async function deleteDiscussionAction(formData: FormData): Promise<void> {
+  const { accessToken } = await editor();
+  const assignmentId = classId(formData);
+  await academic.deleteDiscussion(accessToken, z.uuid().parse(formData.get("discussionId")));
+  refresh(assignmentId);
+  redirect(`/panel/aula/${assignmentId}`);
+}
+
+/** Fijar arriba / quitar de arriba, cerrar / reabrir. */
+export async function setDiscussionStatusAction(formData: FormData): Promise<void> {
+  const { accessToken } = await editor();
+  const assignmentId = classId(formData);
+  const discussionId = z.uuid().parse(formData.get("discussionId"));
+  const flag = (name: string) => {
+    const value = formData.get(name);
+    return value === null ? undefined : value === "true";
+  };
+  await academic.setDiscussionStatus(accessToken, discussionId, {
+    pinned: flag("pinned"),
+    closed: flag("closed"),
+  });
+  refresh(assignmentId);
+  revalidatePath(forumPath(assignmentId, discussionId));
+}
+
+export interface ReplyState extends FormState {
+  /** Cambia con cada respuesta publicada: el formulario se limpia. */
+  sentAt?: number;
+}
+
+/** Responder la discusión o a una respuesta (el maestro o un alumno de la sección). */
+export async function replyDiscussionAction(_prev: ReplyState, formData: FormData): Promise<ReplyState> {
+  const { accessToken } = await requireRole("docente", "admin", "coordinador", "estudiante");
+  const assignmentId = classId(formData);
+  const discussionId = z.uuid().parse(formData.get("discussionId"));
+  const values = formValues(formData, ["body", "parentId"]);
+  const parsed = discussionReplyInputSchema.safeParse(values);
+  if (!parsed.success) return { ...fromZodError(parsed.error), values };
+  try {
+    await academic.replyDiscussion(accessToken, discussionId, parsed.data);
+  } catch (err) {
+    return { ...fromServiceError(err), values };
+  }
+  refresh(assignmentId);
+  revalidatePath(forumPath(assignmentId, discussionId));
+  return { ok: true, sentAt: Date.now() };
+}
+
+/** Borrar una respuesta: la propia, o cualquiera si modera. */
+export async function deleteDiscussionReplyAction(formData: FormData): Promise<void> {
+  const { accessToken } = await requireRole("docente", "admin", "coordinador", "estudiante");
+  const assignmentId = classId(formData);
+  const discussionId = z.uuid().parse(formData.get("discussionId"));
+  await academic.deleteDiscussionReply(accessToken, z.uuid().parse(formData.get("replyId")));
+  refresh(assignmentId);
+  revalidatePath(forumPath(assignmentId, discussionId));
+}
+
+/** Calificar la participación de un alumno: la nota va a la libreta. */
+export async function gradeDiscussionAction(_prev: GradeState, formData: FormData): Promise<GradeState> {
+  const { accessToken } = await editor();
+  const assignmentId = classId(formData);
+  const discussionId = z.uuid().parse(formData.get("discussionId"));
+  const studentId = z.uuid().parse(formData.get("studentId"));
+  const values = formValues(formData, ["points", "feedback"]);
+  const parsed = discussionGradeInputSchema.safeParse(values);
+  if (!parsed.success) return { ...fromZodError(parsed.error), values };
+  try {
+    await academic.gradeDiscussion(accessToken, discussionId, studentId, parsed.data);
+  } catch (err) {
+    return { ...fromServiceError(err), values };
+  }
+  refresh(assignmentId);
+  revalidatePath(forumPath(assignmentId, discussionId));
+  return { ok: true, message: "Guardada.", savedAt: Date.now() };
 }

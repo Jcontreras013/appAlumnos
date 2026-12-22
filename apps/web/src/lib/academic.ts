@@ -24,6 +24,9 @@ import type {
   ClassChatDto,
   ClassChatMessageDto,
   ClassChatSummaryDto,
+  ClassDiscussionDetailDto,
+  ClassDiscussionDto,
+  ClassDiscussionInput,
   ClassLinkInput,
   ClassMaterialDto,
   ClassPostDto,
@@ -50,6 +53,11 @@ import type {
   CreateStudentInput,
   DayOffDto,
   DayOffInput,
+  DiscussionGradeInput,
+  DiscussionParticipantDto,
+  DiscussionReplyDto,
+  DiscussionReplyInput,
+  DiscussionStatusInput,
   DocumentDto,
   DocumentSummaryDto,
   EnrollmentSettingsDto,
@@ -716,6 +724,35 @@ export const academic = {
     call<ChangeRequestDto>(`/change-requests/${id}/approve`, { method: "POST", token, body: {} }),
   rejectChangeRequest: (token: string, id: string, note?: string) =>
     call<ChangeRequestDto>(`/change-requests/${id}/reject`, { method: "POST", token, body: { note } }),
+  // Aula virtual: foro de discusión
+  createDiscussion: (token: string, assignmentId: string, input: ClassDiscussionInput) =>
+    call<ClassDiscussionDto>(`/classes/${assignmentId}/discussions`, { method: "POST", token, body: input }),
+  updateDiscussion: (token: string, discussionId: string, input: ClassDiscussionInput) =>
+    call<ClassDiscussionDto>(`/class-discussions/${discussionId}`, { method: "PUT", token, body: input }),
+  deleteDiscussion: (token: string, discussionId: string) =>
+    call<void>(`/class-discussions/${discussionId}`, { method: "DELETE", token }),
+  setDiscussionStatus: (token: string, discussionId: string, input: DiscussionStatusInput) =>
+    call<ClassDiscussionDto>(`/class-discussions/${discussionId}/estado`, {
+      method: "PUT",
+      token,
+      body: input,
+    }),
+  discussion: (token: string, discussionId: string) =>
+    call<ClassDiscussionDetailDto>(`/class-discussions/${discussionId}`, { token }),
+  replyDiscussion: (token: string, discussionId: string, input: DiscussionReplyInput) =>
+    call<DiscussionReplyDto>(`/class-discussions/${discussionId}/replies`, {
+      method: "POST",
+      token,
+      body: input,
+    }),
+  deleteDiscussionReply: (token: string, replyId: string) =>
+    call<void>(`/discussion-replies/${replyId}`, { method: "DELETE", token }),
+  gradeDiscussion: (token: string, discussionId: string, studentId: string, input: DiscussionGradeInput) =>
+    call<DiscussionParticipantDto>(`/class-discussions/${discussionId}/grades/${studentId}`, {
+      method: "PUT",
+      token,
+      body: input,
+    }),
   classChats: (token: string) => call<ClassChatSummaryDto[]>("/class-chats", { token }),
   classChat: (token: string, assignmentId: string) =>
     call<ClassChatDto>(`/classes/${assignmentId}/chat`, { token }),

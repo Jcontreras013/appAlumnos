@@ -169,6 +169,13 @@
       "when": 1797277494636,
       "tag": "0023_modo_soporte",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797971397867,
+      "tag": "0024_aviso_foro",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,14 @@ async function login(page: Page, email: string, password: string) {
   await page.waitForURL(/\/panel/);
 }
 
+/** Los enlaces de la pantalla que empiezan así (los que no están en el menú: las clases, las discusiones). */
+async function linksTo(page: Page, prefix: string): Promise<string[]> {
+  const hrefs = await page
+    .locator(`main a[href^="${prefix}"]`)
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+  return [...new Set(hrefs.map((href) => href.split("#")[0] ?? "").filter(Boolean))];
+}
+
 /** Las pantallas del menú (también las de los grupos cerrados: están en la página, escondidas). */
 async function menuLinks(page: Page): Promise<string[]> {
   const hrefs = await page
@@ -74,7 +82,7 @@ for (const user of USERS) {
       .info()
       .annotations.push({ type: "pantallas", description: `${screens.length}: ${screens.join(" ")}` });
 
-    for (const href of screens) {
+    const check = async (href: string) => {
       await test.step(href, async () => {
         const response = await page.goto(href);
         expect.soft(response?.status() ?? 0, `${href} respondió con error`).toBeLessThan(400);
@@ -98,6 +106,24 @@ for (const user of USERS) {
           .toBe(true);
         await expect.soft(page.getByText(BROKEN_SCREEN), `${href} muestra un error`).toHaveCount(0);
       });
+    };
+    for (const href of screens) await check(href);
+
+    // Con aula virtual: también cada clase y la primera discusión de un foro (no están en el menú).
+    if (screens.includes("/panel/aula")) {
+      await page.goto("/panel/aula");
+      await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+      const rooms = (await linksTo(page, "/panel/aula/")).filter((href) => href.split("/").length === 4);
+      let discussion: string | undefined;
+      for (const room of rooms) {
+        await check(room);
+        discussion ??= (await linksTo(page, `${room}/foro/`))[0];
+      }
+      if (discussion) await check(discussion);
+      // La demo deja discusiones en Matemáticas de 7.º: la maestra y la alumna las tienen que ver.
+      if (user.cargo === "Maestro" || user.cargo === "Alumna") {
+        expect.soft(discussion, "no aparece ninguna discusión del foro").toBeTruthy();
+      }
     }
     expect(problems, "errores mientras se abrían las pantallas").toEqual([]);
   });

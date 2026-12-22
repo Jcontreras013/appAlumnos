@@ -1728,6 +1728,117 @@ export const taskFiles = pgTable(
   ],
 );
 
+/**
+ * Foro de discusión de una clase: solo el maestro abre una discusión. Si vale puntos, tiene su
+ * actividad en la libreta (como las tareas). Sin fecha límite, queda abierta hasta que el maestro la
+ * cierre.
+ */
+export const classDiscussions = pgTable(
+  "class_discussions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    assignmentId: uuid("assignment_id").notNull(),
+    activityId: uuid("activity_id").references(() => activities.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    dueAt: timestamp("due_at", { withTimezone: true }),
+    /** Cada alumno ve las respuestas de sus compañeros hasta que publica la suya. */
+    replyFirst: boolean("reply_first").notNull().default(false),
+    pinned: boolean("pinned").notNull().default(false),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdByUserId: uuid("created_by_user_id").notNull(),
+    authorName: text("author_name").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("class_discussions_tenant_key").on(t.schoolId, t.id),
+    index("class_discussions_assignment_idx").on(t.assignmentId, t.createdAt),
+    foreignKey({
+      name: "class_discussions_assignment_fk",
+      columns: [t.schoolId, t.assignmentId],
+      foreignColumns: [teachingAssignments.schoolId, teachingAssignments.id],
+    }).onDelete("cascade"),
+  ],
+);
+export type ClassDiscussion = typeof classDiscussions.$inferSelect;
+
+/**
+ * Respuestas de una discusión: del maestro o de un alumno (con su ficha, para contar quién
+ * participó). Una respuesta a otra lleva `parentId` (un solo nivel). Borrada, queda sin el texto.
+ */
+export const discussionReplies = pgTable(
+  "discussion_replies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    discussionId: uuid("discussion_id").notNull(),
+    parentId: uuid("parent_id"),
+    authorUserId: uuid("author_user_id").notNull(),
+    authorName: text("author_name").notNull(),
+    /** maestro o alumno */
+    authorRole: text("author_role").notNull(),
+    studentId: uuid("student_id"),
+    body: text("body"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedByUserId: uuid("deleted_by_user_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("discussion_replies_tenant_key").on(t.schoolId, t.id),
+    index("discussion_replies_discussion_idx").on(t.discussionId, t.createdAt),
+    check("discussion_replies_role", sql`${t.authorRole} in ('maestro', 'alumno')`),
+    check("discussion_replies_student", sql`(${t.authorRole} = 'alumno') = (${t.studentId} is not null)`),
+    foreignKey({
+      name: "discussion_replies_discussion_fk",
+      columns: [t.schoolId, t.discussionId],
+      foreignColumns: [classDiscussions.schoolId, classDiscussions.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "discussion_replies_parent_fk",
+      columns: [t.schoolId, t.parentId],
+      foreignColumns: [t.schoolId, t.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "discussion_replies_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+export type DiscussionReply = typeof discussionReplies.$inferSelect;
+
+/**
+ * El comentario del maestro sobre la participación de un alumno. La nota está en la libreta (la
+ * actividad de la discusión), como en las tareas.
+ */
+export const discussionFeedback = pgTable(
+  "discussion_feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    discussionId: uuid("discussion_id").notNull(),
+    studentId: uuid("student_id").notNull(),
+    feedback: text("feedback"),
+    updatedByUserId: uuid("updated_by_user_id").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("discussion_feedback_one_per_student").on(t.discussionId, t.studentId),
+    foreignKey({
+      name: "discussion_feedback_discussion_fk",
+      columns: [t.schoolId, t.discussionId],
+      foreignColumns: [classDiscussions.schoolId, classDiscussions.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "discussion_feedback_student_fk",
+      columns: [t.schoolId, t.studentId],
+      foreignColumns: [students.schoolId, students.id],
+    }).onDelete("cascade"),
+  ],
+);
+
 /** Exámenes en línea. Como las tareas, si llevan nota tienen su actividad en la libreta. */
 export const classQuizzes = pgTable(
   "class_quizzes",

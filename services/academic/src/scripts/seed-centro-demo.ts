@@ -23,12 +23,15 @@ import {
   type AttendanceStatus,
   addDays,
   CENTRO_DEMO,
+  type ClassDiscussionDetailDto,
+  type ClassDiscussionDto,
   type ClassPostDto,
   type ClassQuizDetailDto,
   type ClassQuizDto,
   type ClassroomDto,
   type ClassTaskDetailDto,
   type ClassTaskDto,
+  type DiscussionReplyDto,
   type FamilyAccountDto,
   type GradeDto,
   type LibraryItemDto,
@@ -286,6 +289,88 @@ async function demoSchedule(director: string, sectionIds: string[]) {
   }
 }
 
+const FORUM_DEBATE = "¿Dónde usas las fracciones en tu casa?";
+
+/**
+ * El foro de Matemáticas de 7.º: una discusión con «responde primero» que vale 5 puntos (Valeria
+ * todavía no responde, así ve cómo se esconden las respuestas) y otra fijada para dudas. Si ya está,
+ * no se repite.
+ */
+async function demoForum(
+  lucia: string,
+  classId: string,
+  periodId: string,
+  tokens: Record<string, string | undefined>,
+  students: StudentListItemDto[],
+) {
+  const room = await ac<ClassroomDto>(lucia, `/classes/${classId}`);
+  if (room.discussions.some((d) => d.title === FORUM_DEBATE)) return;
+  const reply = async (name: string, discussionId: string, body: string, parentId?: string) => {
+    const token = name === "Lucía" ? lucia : tokens[name];
+    if (!token) return undefined;
+    return ac<DiscussionReplyDto>(token, `/class-discussions/${discussionId}/replies`, "POST", {
+      body,
+      parentId,
+    });
+  };
+  const debate = await ac<ClassDiscussionDto>(lucia, `/classes/${classId}/discussions`, "POST", {
+    title: FORUM_DEBATE,
+    body: "Piensa en algo de todos los días donde uses fracciones (cocinando, repartiendo, midiendo…). Escribe tu ejemplo y explica qué fracción es. Después lee lo de tus compañeros y contéstale a uno.",
+    dueDate: addDays(today, 4),
+    dueTime: "23:59",
+    replyFirst: true,
+    points: 5,
+    periodId,
+  });
+  const diego = await reply(
+    "Diego Alejandro",
+    debate.id,
+    "Cuando partimos una pizza en 8 pedazos: si me como 2, me comí 2/8, que es lo mismo que 1/4 de la pizza.",
+  );
+  await reply(
+    "Sofía Isabel",
+    debate.id,
+    "En la cocina: mi mamá usa 1/2 taza de azúcar y 1/4 de taza de leche para el pastel. Si hacemos dos pasteles, es 1 taza de azúcar.",
+  );
+  if (diego) {
+    await reply(
+      "Lucía",
+      debate.id,
+      "¡Muy bien, Diego! Fíjate que simplificaste 2/8 a 1/4: esas son fracciones equivalentes, como en la unidad 3.",
+      diego.id,
+    );
+    await reply("Sofía Isabel", debate.id, "Yo también lo pensé con la pizza 🍕", diego.id);
+  }
+  const diegoId = students.find((s) => s.firstNames === "Diego Alejandro")?.id;
+  if (diegoId) {
+    await ac(lucia, `/class-discussions/${debate.id}/grades/${diegoId}`, "PUT", {
+      points: 5,
+      feedback: "Excelente ejemplo y bien explicado.",
+    });
+  }
+
+  const doubts = await ac<ClassDiscussionDto>(lucia, `/classes/${classId}/discussions`, "POST", {
+    title: "Dudas para la prueba de fracciones",
+    body: "Escriban aquí lo que no les quedó claro antes de la prueba. Si saben la respuesta de un compañero, ¡contéstenle!",
+  });
+  const question = await reply(
+    "Carlos Eduardo",
+    doubts.id,
+    "¿Cómo sé si dos fracciones son equivalentes sin tener que dibujarlas?",
+  );
+  if (question) {
+    await reply(
+      "Lucía",
+      doubts.id,
+      "Multiplica en cruz: si 2 × 6 = 3 × 4, entonces 2/3 y 4/6 son equivalentes. ¡Pruébalo con otras!",
+      question.id,
+    );
+  }
+  await ac(lucia, `/class-discussions/${doubts.id}/estado`, "PUT", { pinned: true });
+  const check = await ac<ClassDiscussionDetailDto>(lucia, `/class-discussions/${debate.id}`);
+  console.log(`  ✓ foro de Matemáticas: ${check.discussion.replyCount} respuestas en «${FORUM_DEBATE}»`);
+}
+
 async function main() {
   console.log(`Cargando «${CENTRO_DEMO.name}»…`);
   // La misma regla de las pantallas: si la contraseña no sirve, se avisa antes de tocar nada.
@@ -343,7 +428,26 @@ async function main() {
     const seventh = (await ac<SectionDto[]>(director, "/sections")).find(
       (s) => s.gradeName === "Séptimo grado" && s.name === "A",
     );
-    if (seventh) await accounts(seventh.id, await list(seventh.id));
+    if (seventh) {
+      const seventhStudents = await list(seventh.id);
+      const { valeriaToken, classmates } = await accounts(seventh.id, seventhStudents);
+      // Los centros de demostración cargados antes del foro lo reciben ahora.
+      const math = (await ac<AssignmentDto[]>(director, "/assignments")).find(
+        (a) => a.sectionId === seventh.id && a.subjectName === "Matemáticas",
+      );
+      const periodIv = (
+        await ac<{ periods: Array<{ id: string; number: number }> }>(director, "/periods")
+      ).periods.find((p) => p.number === 4);
+      if (math && periodIv) {
+        await demoForum(
+          await login(mathEmail, PASSWORD),
+          math.id,
+          periodIv.id,
+          { ...classmates, [CENTRO_DEMO.student.firstNames]: valeriaToken },
+          seventhStudents,
+        );
+      }
+    }
     // Los centros de demostración cargados antes del horario lo reciben ahora.
     const demoSections = (await ac<SectionDto[]>(director, "/sections")).filter(
       (s) => s.name === "A" && (s.gradeName === "Séptimo grado" || s.gradeName === "Primer grado"),
@@ -793,6 +897,13 @@ async function main() {
     "El sistema solar está formado por el Sol y los cuerpos que giran a su alrededor: ocho planetas, sus lunas, asteroides y cometas.",
   );
   console.log("  ✓ aula virtual de Matemáticas: temas, guía, avisos, clase en línea, tareas y examen");
+  await demoForum(
+    lucia,
+    math7.id,
+    periodId(4),
+    { ...classmates, [CENTRO_DEMO.student.firstNames]: valeriaToken },
+    seventhStudents,
+  );
 
   // ── Español de 7.º y Primer grado ──
   const andres = await login(spanishEmail, PASSWORD);

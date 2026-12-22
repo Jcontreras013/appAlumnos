@@ -16,6 +16,7 @@ export * from "./excuses";
 export * from "./exports";
 export * from "./family";
 export * from "./format";
+export * from "./forum";
 export * from "./health";
 export * from "./inquiries";
 export * from "./invoicing";

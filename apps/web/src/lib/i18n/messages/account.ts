@@ -232,6 +232,11 @@ export const account = defineMessages(
           staff: "",
           family: "When a payment is about to be due or is overdue.",
         },
+        aula: {
+          label: "Virtual classroom",
+          staff: "When your teacher opens a discussion in a class forum.",
+          family: "When your teacher opens a discussion in a class forum.",
+        },
       },
     },
   },
