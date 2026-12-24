@@ -160,7 +160,11 @@ describe("acceso al portal", () => {
         periodAverage: 86,
         absences30d: 1,
         homeworkThisWeek: 1,
+        passingGrade: 70,
       });
+      expect(luisSummary?.subjects.map((s) => s.subjectName)).toContain("Matemáticas");
+      expect(luisSummary?.subjects.every((s) => s.grade === null || typeof s.grade === "number")).toBe(true);
+      expect(luisSummary?.today).toMatchObject({ grades: expect.any(Array) });
     });
 
     it("el detalle: notas por actividad, asistencia y la tarea de la semana", async () => {

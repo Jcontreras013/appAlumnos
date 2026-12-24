@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   BalanceRowDto,
   FeeDto,
+  MonthCollectionDto,
   PaymentDto,
   PaymentSettingsDto,
   PortalAccessDto,
@@ -145,6 +146,20 @@ describe("cobros", () => {
       `/payments/balances?sectionId=${structure.sectionB.id}`,
     );
     expect(onlyB.body.map((r) => r.studentId)).toEqual([pedro.id]);
+  });
+
+  it("el cobro del mes: lo que vence este mes y cuánto ya se pagó", async () => {
+    const res = await ctx.call<MonthCollectionDto>(director, "GET", "/payments/month");
+    expect(res.status).toBe(200);
+    // Hoy es 2026-11-09: vence la matrícula de los dos alumnos de Primer grado A; diciembre no cuenta.
+    expect(res.body).toEqual({
+      month: "2026-11",
+      dueCents: 300000,
+      paidCents: 0,
+      charges: 2,
+      paidCharges: 0,
+    });
+    expect((await ctx.call(teacher, "GET", "/payments/month")).status).toBe(403);
   });
 });
 

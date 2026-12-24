@@ -13,6 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
+import { TurnInDone } from "@/components/celebration";
 import { Field, FormAlert, SelectField, TextAreaField } from "@/components/form-controls";
 import type { FormState } from "@/lib/form-state";
 import {
@@ -525,6 +526,9 @@ export function QuizTaker({
   assignmentId,
   quizId,
   alumno,
+  title,
+  subject,
+  closesAt,
   questions,
   initial,
   deadline,
@@ -532,6 +536,10 @@ export function QuizTaker({
   assignmentId: string;
   quizId: string;
   alumno: string | null;
+  /** Para el festejo al entregarlo. */
+  title: string;
+  subject: string;
+  closesAt: string;
   questions: QuizQuestionDto[];
   initial: Record<string, number | boolean | string>;
   deadline: string;
@@ -544,6 +552,8 @@ export function QuizTaker({
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState(() => new Date(deadline).getTime() - Date.now());
   const finishing = useRef(false);
+  // Cuándo lo entregó: abre el festejo; al cerrarlo, la página muestra el examen entregado.
+  const [doneAt, setDoneAt] = useState<string | null>(null);
 
   const send = useCallback(
     async (batch: Record<string, number | boolean | string>, finish: boolean) => {
@@ -577,8 +587,8 @@ export function QuizTaker({
     finishing.current = true;
     const ok = await send({ ...pending }, true);
     finishing.current = false;
-    if (ok) router.refresh();
-  }, [pending, send, router]);
+    if (ok) setDoneAt(new Date().toISOString());
+  }, [pending, send]);
 
   // El reloj; al llegar a cero, lo entrega solo.
   useEffect(() => {
@@ -600,6 +610,26 @@ export function QuizTaker({
   const seconds = Math.max(0, Math.floor(left / 1000));
   const answered = questions.filter((q) => answers[q.id] !== undefined && answers[q.id] !== "").length;
 
+  if (doneAt)
+    return (
+      <TurnInDone
+        onClose={() => {
+          setDoneAt(null);
+          router.refresh();
+        }}
+        result={{
+          kind: "examen",
+          title,
+          subject,
+          dueAt: closesAt,
+          submittedAt: doneAt,
+          late: false,
+          streak: null,
+          best: null,
+          badge: null,
+        }}
+      />
+    );
   return (
     <div className="space-y-4">
       <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/95 px-4 py-2 shadow-sm backdrop-blur">

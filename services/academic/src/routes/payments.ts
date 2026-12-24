@@ -21,6 +21,7 @@ import {
   isBankMethod,
   MANUAL_REMINDER_COOLDOWN_HOURS,
   MAX_NOTICE_TARGETS,
+  type MonthCollectionDto,
   type OnlinePaymentStartDto,
   officePaymentInputSchema,
   onlinePaymentInputSchema,
@@ -592,6 +593,34 @@ export async function paymentRoutes(app: FastifyInstance, deps: AcademicDeps) {
   app.get("/students/:id/account", office, async (request): Promise<StudentAccountDto> => {
     const { id } = parseOrThrow(idParams, request.params);
     return account(db, tenantOf(request), id);
+  });
+
+  /** Lo que vence este mes (sin los anulados) y cuánto de eso ya está pagado. */
+  app.get("/payments/month", office, async (request): Promise<MonthCollectionDto> => {
+    const schoolId = tenantOf(request);
+    const month = todayIso(deps.today).slice(0, 7);
+    const [row] = await db
+      .select({
+        due: sql<number>`coalesce(sum(${studentCharges.amountCents}), 0)::int`,
+        paid: sql<number>`coalesce(sum(${studentCharges.amountCents}) filter (where ${studentCharges.status} = 'pagado'), 0)::int`,
+        charges: sql<number>`count(*)::int`,
+        paidCharges: sql<number>`(count(*) filter (where ${studentCharges.status} = 'pagado'))::int`,
+      })
+      .from(studentCharges)
+      .where(
+        and(
+          eq(studentCharges.schoolId, schoolId),
+          sql`${studentCharges.status} <> 'anulado'`,
+          sql`to_char(${studentCharges.dueOn}, 'YYYY-MM') = ${month}`,
+        ),
+      );
+    return {
+      month,
+      dueCents: row?.due ?? 0,
+      paidCents: row?.paid ?? 0,
+      charges: row?.charges ?? 0,
+      paidCharges: row?.paidCharges ?? 0,
+    };
   });
 
   app.get("/payments/balances", office, async (request): Promise<BalanceRowDto[]> => {

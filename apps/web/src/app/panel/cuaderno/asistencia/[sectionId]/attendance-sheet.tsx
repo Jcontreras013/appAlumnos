@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { SyncStatus } from "@/components/offline";
 import { StudentPhoto, shortStudentName } from "@/components/student-photo";
+import { buzz } from "@/lib/haptics";
 import { localToday } from "@/lib/offline/ids";
 import { pendingFor, record, startSync } from "@/lib/offline/sync";
 import { AttendanceDone } from "./attendance-done";
@@ -60,15 +61,6 @@ const LAYOUT_KEY = "conecta:asistencia-vista";
 
 /** Una copia guardada sin internet de más de 10 minutos puede ser de otro día. */
 const STALE_MS = 10 * 60 * 1000;
-
-/** Un toque corto en el teléfono (si lo permite); en la computadora no hace nada. */
-function buzz(pattern: number | number[]) {
-  try {
-    navigator.vibrate?.(pattern);
-  } catch {
-    // Sin vibración.
-  }
-}
 
 export function AttendanceSheet({
   owner,
@@ -166,12 +158,12 @@ export function AttendanceSheet({
 
   function cycle(s: Student) {
     const next = NEXT[statuses[s.studentId] ?? "none"];
-    buzz(next === "presente" ? 8 : 18);
+    // Un toque corto confirma cada marca sin mirar la pantalla (también en la app de Android).
+    buzz("toque");
     mark([{ studentId: s.studentId, status: next }]);
   }
 
   function finish() {
-    buzz([15, 40, 25]);
     const seconds = startedAt.current ? Math.round((Date.now() - startedAt.current) / 1000) : null;
     // Solo si la pasó de una vez: después de diez minutos ya no es «en cuántos segundos».
     setDone({ seconds: seconds !== null && seconds <= 600 ? seconds : null });
@@ -412,7 +404,10 @@ export function AttendanceSheet({
                       aria-pressed={current === status}
                       aria-label={`${s.name}: ${ATTENDANCE_LABELS[status]}`}
                       title={ATTENDANCE_LABELS[status]}
-                      onClick={() => mark([{ studentId: s.studentId, status }])}
+                      onClick={() => {
+                        buzz("toque");
+                        mark([{ studentId: s.studentId, status }]);
+                      }}
                       className={`size-10 rounded-lg border text-sm font-bold transition disabled:cursor-default ${
                         current === status
                           ? ACTIVE[status]
@@ -464,7 +459,7 @@ export function AttendanceSheet({
                   type="button"
                   className="shrink-0 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-bold text-[#fff] shadow-sm transition hover:bg-brand-600 active:scale-95"
                   onClick={() => {
-                    buzz(12);
+                    buzz("toque");
                     mark(unmarked.map((s) => ({ studentId: s.studentId, status: "presente" })));
                   }}
                 >

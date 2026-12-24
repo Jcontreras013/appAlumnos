@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.HapticFeedbackConstants;
 import android.webkit.CookieManager;
 import android.webkit.MimeTypeMap;
 import android.webkit.URLUtil;
@@ -50,6 +51,25 @@ public class ConectaAppPlugin extends Plugin {
     private static final Pattern FILENAME = Pattern.compile("filename\\s*=\\s*\"?([^\";]+)\"?", Pattern.CASE_INSENSITIVE);
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
+
+    /**
+     * Una vibración corta al marcar algo («toque») o al terminar («exito»). Es la del sistema: no pide
+     * permiso y respeta si la persona apagó la vibración al tocar.
+     */
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        final boolean success = "exito".equals(call.getString("kind", "toque"));
+        main.post(() -> {
+            int effect = HapticFeedbackConstants.CONTEXT_CLICK;
+            if (success) {
+                effect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? HapticFeedbackConstants.CONFIRM
+                    : HapticFeedbackConstants.LONG_PRESS;
+            }
+            getBridge().getWebView().performHapticFeedback(effect);
+            call.resolve();
+        });
+    }
 
     @Override
     public void load() {

@@ -335,6 +335,9 @@ export default async function TaskPage({
                 alumno={detail.viewer === "familia" ? (alumno ?? detail.students[0]?.id ?? null) : null}
                 mine={detail.mine}
                 canSubmit={detail.canSubmit}
+                title={task.title}
+                subject={detail.subjectName}
+                dueAt={task.dueAt}
               />
             </div>
           </Card>

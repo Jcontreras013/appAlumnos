@@ -381,6 +381,45 @@ export interface ClassTaskDto {
   myPoints: number | null;
 }
 
+/** Lo que sigue para el alumno: una tarea por entregar o un examen por presentar. */
+export interface StudentUpcomingDto {
+  kind: "tarea" | "examen";
+  id: string;
+  assignmentId: string;
+  subjectName: string;
+  title: string;
+  /** Cuándo vence la tarea o cierra el examen. */
+  dueAt: string;
+  /** El examen que todavía no abre: desde cuándo se puede presentar (null si ya abrió, o es tarea). */
+  opensAt: string | null;
+  /** Ya la empezó: la tarea guardada sin entregar o el examen comenzado. */
+  started: boolean;
+}
+
+export const STUDENT_ACHIEVEMENTS = ["puntual", "asistencia", "subiste", "aprobado"] as const;
+export type StudentAchievementKey = (typeof STUDENT_ACHIEVEMENTS)[number];
+
+/** Un logro que el alumno ganó con lo que ya hizo (nadie lo otorga a mano). La web pone el texto. */
+export interface StudentAchievementDto {
+  key: StudentAchievementKey;
+  /** Puntual: cuántas tareas seguidas; subiste: cuántos puntos. */
+  count: number | null;
+  /** Subiste: en qué materia. */
+  subject: string | null;
+  /** Subiste: el parcial de antes; aprobado: el parcial vigente. */
+  period: string | null;
+}
+
+/** El avance del alumno para su inicio: lo que sigue, su racha de tareas a tiempo y sus logros. */
+export interface StudentProgressDto {
+  upcoming: StudentUpcomingDto[];
+  /** Tareas seguidas entregadas a tiempo, de la más reciente hacia atrás. */
+  onTimeStreak: number;
+  /** Su mejor racha del año. */
+  bestStreak: number;
+  achievements: StudentAchievementDto[];
+}
+
 export interface TaskSubmissionDto {
   studentId: string;
   studentName: string;

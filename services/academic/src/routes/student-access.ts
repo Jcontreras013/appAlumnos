@@ -14,6 +14,7 @@ import {
   portalAccessInputSchema,
   type SectionStudentAccessDto,
   type StudentAccessDto,
+  type StudentProgressDto,
 } from "@escolar/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -25,6 +26,7 @@ import { audit } from "../lib/audit";
 import { familyChild, studentOf } from "../lib/family";
 import { bearerOf, createPortalAccount } from "../lib/identity-client";
 import { findCurrentYear, getSection, sectionLabel } from "../lib/queries";
+import { studentProgress } from "../lib/student-progress";
 import { assertAccessSection, assertAccessStudent, enrollScope } from "../lib/teacher-enrollment";
 
 const idParams = z.object({ id: z.uuid() });
@@ -232,5 +234,14 @@ export async function studentAccessRoutes(app: FastifyInstance, { db, identity, 
     const studentId = await studentOf(db, schoolId, request.auth.userId);
     if (!studentId) throw notFound("Tu cuenta no está ligada a un alumno del centro");
     return familyChild(db, schoolId, studentId, today());
+  });
+
+  /** Para su inicio: lo próximo que vence, su racha de tareas a tiempo y sus logros. */
+  app.get("/student/me/progress", student, async (request): Promise<StudentProgressDto> => {
+    const schoolId = tenantOf(request);
+    const studentId = await studentOf(db, schoolId, request.auth.userId);
+    if (!studentId) throw notFound("Tu cuenta no está ligada a un alumno del centro");
+    const child = await familyChild(db, schoolId, studentId, today());
+    return studentProgress(db, schoolId, studentId, child, new Date());
   });
 }

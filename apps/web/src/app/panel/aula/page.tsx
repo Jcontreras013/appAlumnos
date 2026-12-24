@@ -1,13 +1,25 @@
-import { type ClassSummaryDto, todayInHonduras } from "@escolar/shared";
+import {
+  type ClassSummaryDto,
+  type ScheduleBlockDto,
+  type ScheduleSlotDto,
+  todayInHonduras,
+} from "@escolar/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CountUp } from "@/components/count-up";
 import { EmptyState } from "@/components/empty-state";
 import { type BannerAction, type BannerChip, HomeBanner, HomeSectionTitle } from "@/components/home-banner";
+import { Icon } from "@/components/icons";
+import { ProgressRing } from "@/components/progress-ring";
 import { groupBySection, SectionHeading, SectionJump } from "@/components/section-groups";
+import { StudentNextUp } from "@/components/student-next-up";
 import { StudentPhoto } from "@/components/student-photo";
 import { SubjectIcon } from "@/components/subject-icon";
 import { academic } from "@/lib/academic";
+import { achievementText, BADGE_STYLE } from "@/lib/achievements";
+import { formatHour, minutesNow, toMinutes } from "@/lib/class-time";
 import { requireRole } from "@/lib/dal";
+import { gradeTone } from "@/lib/grade-tone";
 import { getPanelLocale, getPanelT } from "@/lib/i18n/server";
 import { subjectStyle } from "@/lib/subject-style";
 
@@ -92,8 +104,9 @@ export default async function ClassesPage({ searchParams }: PageProps<"/panel/au
 }
 
 /**
- * El inicio del alumno: la bienvenida con el color del centro (sus clases de hoy y si va bajo en algo)
- * y debajo sus materias.
+ * El inicio del alumno: la bienvenida con el color del centro y «Lo próximo» (la tarea o el examen que
+ * vence primero, con cuenta regresiva); sus clases de hoy; cada materia en un anillo con su nota; los
+ * logros que ya ganó, y abajo todas sus clases.
  */
 async function StudentHome({
   token,
@@ -104,7 +117,7 @@ async function StudentHome({
   school: Parameters<typeof HomeBanner>[0]["school"];
   name: string;
 }) {
-  const [messages, locale, classes, me, schedule, ownPayments] = await Promise.all([
+  const [messages, locale, classes, me, schedule, ownPayments, progress] = await Promise.all([
     getPanelT(),
     getPanelLocale(),
     academic.classes(token, { todas: false }),
@@ -115,15 +128,18 @@ async function StudentHome({
       (r) => Boolean(r),
       () => false,
     ),
+    academic.studentProgress(token).catch(() => null),
   ]);
   const b = messages.family.banner;
+  const t = messages.family.student;
   // 1 = lunes … 7 = domingo, como el horario.
   const weekday = new Date(`${todayInHonduras()}T12:00:00Z`).getUTCDay() || 7;
-  const today = schedule?.slots.filter((s) => s.weekday === weekday).length ?? 0;
+  const todaySlots = (schedule?.slots ?? [])
+    .filter((s) => s.weekday === weekday)
+    .sort((x, y) => x.block - y.block);
   const low = me?.subjects.filter((s) => s.atRisk).length ?? 0;
   const absences = me?.attendance.absences30d ?? 0;
   const summary: BannerChip[] = [];
-  if (today) summary.push({ text: b.classesToday(today), tone: "none" });
   if (low) summary.push({ text: b.lowSubjects(low), tone: "warn" });
   if (absences >= 5) summary.push({ text: b.missed(absences), tone: "warn" });
   if (me && !low && absences < 5) summary.push({ text: b.onTrack, tone: "ok" });
@@ -134,6 +150,13 @@ async function StudentHome({
   if (ownPayments) actions.push({ href: "/panel/pagos/mis-pagos", label: b.myPayments, icon: "wallet" });
   actions.push({ href: "/panel/biblioteca", label: b.library, icon: "library" });
 
+  const period = me?.period ?? null;
+  const subjects = (me?.subjects ?? []).map((s) => {
+    const g = period ? s.grades[period.id] : undefined;
+    const value = g?.grade ?? g?.projected ?? null;
+    return { id: s.assignmentId, name: s.subjectName, value: value === null ? null : Math.round(value) };
+  });
+
   return (
     <div className="space-y-6">
       <HomeBanner
@@ -143,7 +166,92 @@ async function StudentHome({
         summary={summary}
         actions={actions}
         locale={locale}
-      />
+        highlightFirst={!progress}
+      >
+        {progress && (
+          <StudentNextUp
+            item={progress.upcoming[0] ?? null}
+            more={Math.max(0, progress.upcoming.length - 1)}
+            serverNow={Date.now()}
+          />
+        )}
+      </HomeBanner>
+
+      {todaySlots.length > 0 && (
+        <section className="space-y-3" aria-labelledby="hoy-alumno">
+          <HomeSectionTitle id="hoy-alumno">{t.today(todaySlots.length)}</HomeSectionTitle>
+          <TodayStrip slots={todaySlots} blocks={schedule?.blocks ?? []} />
+        </section>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+        {subjects.length > 0 && me && (
+          <section className="space-y-3" aria-labelledby="mis-materias">
+            <div className="flex items-baseline justify-between gap-3">
+              <HomeSectionTitle id="mis-materias">
+                {t.mySubjects}
+                {period ? ` · ${period.name}` : ""}
+              </HomeSectionTitle>
+              <Link href="/panel/mis-notas" className="text-sm font-semibold text-brand-700 hover:underline">
+                {t.seeGrades}
+              </Link>
+            </div>
+            <ul className="card grid grid-cols-3 gap-x-2 gap-y-4 p-4 sm:grid-cols-4 xl:grid-cols-5">
+              {subjects.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href="/panel/mis-notas"
+                    className="group flex flex-col items-center gap-1.5 text-center"
+                  >
+                    <ProgressRing
+                      value={(s.value ?? 0) / 100}
+                      tone={gradeTone(s.value, me.passingGrade)}
+                      size={64}
+                      stroke={7}
+                      label={`${s.name}: ${s.value ?? t.noGrade}`}
+                    >
+                      {s.value === null ? "—" : <CountUp value={s.value} />}
+                    </ProgressRing>
+                    <span className="line-clamp-2 text-xs font-semibold text-slate-700 group-hover:underline">
+                      {s.name}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {progress && (
+          <section className="space-y-3" aria-labelledby="mis-logros">
+            <HomeSectionTitle id="mis-logros">{t.myAchievements}</HomeSectionTitle>
+            {progress.achievements.length === 0 ? (
+              <p className="card flex items-center gap-3 p-4 text-sm text-slate-600">
+                <span aria-hidden="true" className="text-2xl grayscale">
+                  🏅
+                </span>
+                {t.noAchievements}
+              </p>
+            ) : (
+              <ul className="grid grid-cols-2 gap-3">
+                {progress.achievements.map((a) => {
+                  const text = achievementText(t, a);
+                  const style = BADGE_STYLE[a.key];
+                  return (
+                    <li key={a.key} className={`sello rounded-2xl p-3 text-center ring-1 ${style.className}`}>
+                      <span aria-hidden="true" className="block text-3xl">
+                        {style.emoji}
+                      </span>
+                      <span className="mt-1 block text-sm font-bold">{text.title}</span>
+                      <span className="block text-xs opacity-80">{text.detail}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+      </div>
+
       <section className="space-y-3">
         <HomeSectionTitle>{b.myClasses}</HomeSectionTitle>
         {classes.length === 0 ? (
@@ -153,6 +261,61 @@ async function StudentHome({
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * Las clases de hoy en una fila: las que ya pasaron, tachadas en gris; la de ahora, resaltada con el
+ * color de la materia; las que siguen, con su hora. Cada una lleva a su aula.
+ */
+function TodayStrip({ slots, blocks }: { slots: ScheduleSlotDto[]; blocks: ScheduleBlockDto[] }) {
+  const now = minutesNow();
+  return (
+    <ol className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+      {slots.map((s) => {
+        const block = blocks.find((x) => x.number === s.block);
+        const start = block ? toMinutes(block.startsAt) : null;
+        const end = block ? toMinutes(block.endsAt) : null;
+        const done = end !== null && end <= now;
+        const current = start !== null && end !== null && start <= now && now < end;
+        const style = subjectStyle(s.subjectName);
+        return (
+          <li key={`${s.block}-${s.assignmentId}`} className="shrink-0">
+            <Link
+              href={`/panel/aula/${s.assignmentId}`}
+              aria-current={current ? "true" : undefined}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition ${
+                done
+                  ? "border-slate-200 bg-slate-50 text-slate-400"
+                  : current
+                    ? `border-transparent ${style.solid} shadow-sm`
+                    : `border-slate-200 bg-white hover:border-slate-300`
+              }`}
+            >
+              {done ? (
+                <Icon name="check" className="size-4" />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`size-2.5 rounded-full ${current ? "bg-[#fff]" : ""}`}
+                  style={current ? undefined : { background: style.hex }}
+                />
+              )}
+              <span className="flex flex-col leading-tight">
+                {block && (
+                  <span className={`text-[11px] font-semibold ${current ? "opacity-90" : "text-slate-500"}`}>
+                    {formatHour(block.startsAt)}
+                  </span>
+                )}
+                <span className={`font-semibold ${done ? "line-through decoration-slate-300" : ""}`}>
+                  {s.subjectName}
+                </span>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

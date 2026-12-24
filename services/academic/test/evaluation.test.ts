@@ -9,7 +9,7 @@ import type {
   StudentDetailDto,
   TeacherClassDto,
 } from "@escolar/shared";
-import { addDays } from "@escolar/shared";
+import { addDays, mondayOf } from "@escolar/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type AcademicTestContext, guardian, setupAcademic, type TestUser } from "./helpers";
 
@@ -258,6 +258,18 @@ describe("seguimiento y alerta temprana", () => {
     expect(beto?.failing).toEqual([{ subjectName: "Matemáticas", projected: 40 }]);
     expect(res.body.studentsAtRisk.map((s) => s.studentId)).not.toContain(kids[0]);
     expect(res.body.attendance.sectionsRecordedToday).toBe(1);
+    // El mapa de calor: de lunes a hoy, cada día con su asistencia; los días que vienen, vacíos.
+    const { week, todayRate } = res.body.attendance;
+    expect(todayRate).not.toBeNull();
+    expect(week.days).toHaveLength(5);
+    expect(week.days[0]).toBe(mondayOf(TODAY));
+    const rowA = week.sections.find((s) => s.sectionId === structure.sectionA.id);
+    const todayIndex = week.days.indexOf(TODAY);
+    expect(rowA?.rates[todayIndex]).toBe(todayRate);
+    for (const [i, day] of week.days.entries()) {
+      if (day > TODAY) expect(rowA?.rates[i]).toBeNull();
+      else if (day < TODAY) expect(rowA?.rates[i]).toBeCloseTo(2 / 3);
+    }
   });
 
   it("una clase está completa cuando repartió 100 puntos y todos tienen nota", async () => {

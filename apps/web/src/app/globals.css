@@ -359,6 +359,16 @@
 .anillo {
   animation: anillo-llena 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+/* Las barras de notas crecen desde la izquierda al aparecer. */
+@keyframes barra-crece {
+  from {
+    transform: scaleX(0);
+  }
+}
+.barra {
+  transform-origin: left center;
+  animation: barra-crece 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 @keyframes confeti-cae {
   0% {
     transform: translate3d(0, -10vh, 0) rotate(0deg);
@@ -413,6 +423,7 @@
   .toast--saliendo,
   .esqueleto,
   .anillo,
+  .barra,
   .festejo,
   .sello,
   .en-vivo {

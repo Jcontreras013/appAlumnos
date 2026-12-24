@@ -314,6 +314,9 @@ function StudentView({
           assignmentId={assignmentId}
           quizId={quiz.id}
           alumno={familyStudent}
+          title={quiz.title}
+          subject={detail.subjectName}
+          closesAt={quiz.closesAt}
           questions={detail.questions}
           initial={Object.fromEntries(
             mine.answers

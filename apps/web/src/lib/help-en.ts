@@ -42,7 +42,9 @@ export const FAMILY_GUIDE_EN: HelpGuide = {
     {
       title: "Seeing your children",
       steps: [
-        'In "My children", tap each child\'s name.',
+        'In "My children", each child has a card with their photo, whether they are "Doing well" or need support, two rings (the term average and attendance over the last 30 days) and their grades as colored bars: the gray line is the passing grade. With several children, their photos at the top take you to each card.',
+        '"Today at school" tells you what happened today: how each child was marked in the attendance list, the grades they got today and new notices (those that ask for "Got it" say "To confirm").',
+        'Tap each child\'s name or "See all".',
         "You'll see their grades by subject and term, their attendance, recent absences and this week's homework.",
         'If you see "It would help to talk with the teachers", visit the school: it is an early warning, and there is still time to help.',
         '"View report card" opens the report card, ready to print.',

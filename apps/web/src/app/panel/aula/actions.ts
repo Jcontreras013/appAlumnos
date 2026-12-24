@@ -16,6 +16,8 @@ import {
   type QuizAttemptDto,
   quizAiQuestionsInputSchema,
   quizQuestionInputSchema,
+  type StudentAchievementDto,
+  type TaskSubmissionDto,
   taskGradeInputSchema,
   taskSubmissionInputSchema,
 } from "@escolar/shared";
@@ -172,9 +174,27 @@ export async function gradeTaskAction(_prev: GradeState, formData: FormData): Pr
   return { ok: true, message: "Guardada.", savedAt: Date.now() };
 }
 
+/** Lo que vuelve al entregar: el estado del formulario y, al entregar de verdad, lo del festejo. */
+export type SubmissionState = FormState & {
+  turnedIn?: {
+    submittedAt: string | null;
+    late: boolean;
+    /** La racha de tareas a tiempo después de esta (solo con la cuenta del alumno). */
+    streak: number | null;
+    best: number | null;
+    /** El logro «Puntual» si esta entrega lo completó. */
+    badge: StudentAchievementDto | null;
+    /** Para que el festejo salga cada vez que entrega, aunque sea la misma tarea. */
+    at: number;
+  };
+};
+
 /** El alumno (o su familia): guardar sin entregar, entregar o anular la entrega para corregirla. */
-export async function saveSubmissionAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { accessToken } = await requireRole("estudiante", "padre");
+export async function saveSubmissionAction(
+  _prev: SubmissionState,
+  formData: FormData,
+): Promise<SubmissionState> {
+  const { accessToken, user } = await requireRole("estudiante", "padre");
   const assignmentId = classId(formData);
   const taskId = z.uuid().parse(formData.get("taskId"));
   const alumno = String(formData.get("alumno") ?? "") || undefined;
@@ -182,21 +202,39 @@ export async function saveSubmissionAction(_prev: FormState, formData: FormData)
   const values = formValues(formData, ["text"]);
   const parsed = taskSubmissionInputSchema.safeParse({ text: values.text, turnIn: intent === "entregar" });
   if (!parsed.success) return { ...fromZodError(parsed.error), values };
+  let saved: TaskSubmissionDto;
   try {
-    await academic.saveSubmission(accessToken, taskId, parsed.data, alumno);
+    saved = await academic.saveSubmission(accessToken, taskId, parsed.data, alumno);
   } catch (err) {
     return { ...fromServiceError(err), values };
   }
   refresh(assignmentId);
   revalidatePath(`/panel/aula/${assignmentId}/tareas/${taskId}`);
+  if (intent === "entregar") {
+    // La racha es del alumno con su cuenta: a la familia que entrega por él solo se le festeja la entrega.
+    const progress =
+      user.role === "estudiante" ? await academic.studentProgress(accessToken).catch(() => null) : null;
+    const streak = progress?.onTimeStreak ?? null;
+    return {
+      ok: true,
+      message: "¡Entregada! Tu maestro ya la puede ver.",
+      turnedIn: {
+        submittedAt: saved.submittedAt,
+        late: saved.late,
+        streak,
+        best: progress?.bestStreak ?? null,
+        // «Puntual» se gana al llegar a 3 seguidas: esta entrega es la que lo completó.
+        badge: streak === 3 ? (progress?.achievements.find((a) => a.key === "puntual") ?? null) : null,
+        at: Date.now(),
+      },
+    };
+  }
   return {
     ok: true,
     message:
-      intent === "entregar"
-        ? "¡Entregada! Tu maestro ya la puede ver."
-        : intent === "anular"
-          ? "Anulaste la entrega: corrígela y vuelve a entregarla."
-          : "Guardada (todavía no la entregas).",
+      intent === "anular"
+        ? "Anulaste la entrega: corrígela y vuelve a entregarla."
+        : "Guardada (todavía no la entregas).",
   };
 }
 
