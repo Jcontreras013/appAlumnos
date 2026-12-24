@@ -41,10 +41,16 @@ export function PortalAccess({
   studentId,
   guardian,
   schoolName,
+  byTeacher = false,
 }: {
   studentId: string;
   guardian: GuardianLinkDto;
   schoolName: string;
+  /**
+   * Un maestro con la entrega de credenciales delegada: crea el acceso con la identidad o el correo de
+   * la ficha (no los escribe) y no da nuevas contraseñas ni quita accesos.
+   */
+  byTeacher?: boolean;
 }) {
   const [state, action] = useActionState<PortalAccessState, FormData>(portalAccessAction, {});
   const access = state.access;
@@ -84,7 +90,27 @@ export function PortalAccess({
         </div>
       )}
 
-      {guardian.hasPortalAccess ? (
+      {byTeacher ? (
+        <TeacherGrant
+          action={action}
+          hasAccess={guardian.hasPortalAccess}
+          granted={Boolean(access)}
+          login={
+            guardian.nationalId
+              ? `su identidad ${formatNationalId(guardian.nationalId)}`
+              : guardian.email
+                ? `su correo ${guardian.email}`
+                : null
+          }
+          hidden={{ studentId, guardianId: guardian.id }}
+          labels={{
+            has: "Con acceso al portal",
+            give: "Dar acceso al portal de familias",
+            missing:
+              "Sin identidad ni correo en la ficha: pídele a la secretaría que la complete para darle acceso al portal.",
+          }}
+        />
+      ) : guardian.hasPortalAccess ? (
         <form action={action} className="flex flex-wrap items-center gap-2 text-xs">
           <input type="hidden" name="studentId" value={studentId} />
           <input type="hidden" name="guardianId" value={guardian.id} />
@@ -145,6 +171,49 @@ export function PortalAccess({
         )
       )}
     </div>
+  );
+}
+
+/**
+ * Lo que ve un maestro: crear el acceso con los datos de la ficha, o el aviso de que falta completarla.
+ * Las nuevas contraseñas y quitar accesos quedan en la secretaría.
+ */
+export function TeacherGrant({
+  action,
+  hasAccess,
+  granted,
+  login,
+  hidden,
+  labels,
+}: {
+  action: (formData: FormData) => void;
+  hasAccess: boolean;
+  granted: boolean;
+  login: string | null;
+  hidden: Record<string, string>;
+  labels: { has: string; give: string; missing: string };
+}) {
+  if (hasAccess)
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+        <span className="rounded-full bg-brand-50 px-2 py-0.5 font-semibold text-brand-700">
+          {labels.has}
+        </span>
+        Si olvidó la contraseña, la secretaría le da una nueva.
+      </p>
+    );
+  if (granted) return null;
+  if (!login) return <p className="text-xs text-amber-800">{labels.missing}</p>;
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3 text-xs">
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <IntentButton intent="dar" className="btn-primary px-3 py-1.5">
+        {labels.give}
+      </IntentButton>
+      <span className="text-slate-500">Entrará con {login}.</span>
+    </form>
   );
 }
 

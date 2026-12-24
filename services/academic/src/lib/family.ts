@@ -342,5 +342,24 @@ export function summarize(child: FamilyChildDto, today: string): FamilyChildSumm
     absences30d: child.attendance.absences30d,
     subjectsAtRisk: child.subjects.filter((s) => s.atRisk).map((s) => s.subjectName),
     homeworkThisWeek: child.homework.filter((h) => h.weekStart === mondayOf(today) && h.homework).length,
+    passingGrade: child.passingGrade,
+    subjects: child.subjects.map((s) => {
+      const g = child.period ? s.grades[child.period.id] : undefined;
+      const grade = g?.grade ?? g?.projected ?? null;
+      return { subjectName: s.subjectName, grade: grade === null ? null : roundGrade(grade) };
+    }),
+    today: {
+      attendance: child.attendance.days.find((d) => d.date === today)?.status ?? null,
+      grades: child.subjects.flatMap((s) =>
+        s.activities
+          .filter((a) => a.date === today && a.points !== null)
+          .map((a) => ({
+            subjectName: s.subjectName,
+            activity: a.name,
+            points: a.points ?? 0,
+            maxPoints: a.maxPoints,
+          })),
+      ),
+    },
   };
 }

@@ -287,3 +287,45 @@ export async function unlinkAccountAction(formData: FormData) {
   await identity.unlinkAccount(accessToken, oidcProviderSchema.parse(formData.get("provider")));
   revalidatePath("/panel/cuenta");
 }
+
+export type RemindTeachersState = { ok?: boolean; sent?: number; error?: string; at?: number };
+
+/**
+ * «Recordar a los atrasados»: un mensaje a cada maestro con clases sin las notas completas del parcial,
+ * con la lista de sus clases y los días que faltan para el cierre. Solo la dirección (la que escribe
+ * mensajes al personal).
+ */
+export async function remindLateTeachersAction(_prev: RemindTeachersState): Promise<RemindTeachersState> {
+  const { accessToken } = await requireRole("admin");
+  try {
+    const follow = await academic.followUp(accessToken);
+    const late = new Map<string, { name: string; classes: string[] }>();
+    for (const item of follow.gradeProgress.items) {
+      if (item.complete) continue;
+      const a = item.assignment;
+      const entry = late.get(a.teacherUserId) ?? { name: a.teacherName, classes: [] };
+      entry.classes.push(`${a.subjectName} · ${a.sectionLabel}`);
+      late.set(a.teacherUserId, entry);
+    }
+    const period = follow.period?.name ?? "parcial";
+    const days =
+      follow.daysToClose === null || follow.daysToClose < 0
+        ? ""
+        : follow.daysToClose === 0
+          ? " El cierre es hoy."
+          : ` Faltan ${follow.daysToClose} ${follow.daysToClose === 1 ? "día" : "días"} para el cierre.`;
+    let sent = 0;
+    for (const [userId, t] of late) {
+      const body = `Hola, ${t.name.split(" ")[0]}. Te recuerdo completar las notas del ${period} en: ${t.classes.join(
+        "; ",
+      )}.${days} ¡Gracias!`;
+      const { id } = await identity.startConversation(accessToken, userId);
+      await identity.sendMessage(accessToken, id, body);
+      sent++;
+    }
+    return { ok: true, sent, at: Date.now() };
+  } catch (err) {
+    const state = fromServiceError(err);
+    return { ok: false, error: state.error ?? "No se pudieron enviar los recordatorios", at: Date.now() };
+  }
+}

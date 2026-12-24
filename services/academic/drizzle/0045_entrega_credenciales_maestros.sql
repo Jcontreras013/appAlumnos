@@ -1,0 +1,1 @@
+ALTER TABLE "evaluation_settings" ADD COLUMN "teachers_give_access" boolean DEFAULT false NOT NULL;

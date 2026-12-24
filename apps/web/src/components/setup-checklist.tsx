@@ -97,68 +97,74 @@ export function SetupChecklist({ steps }: { steps: SetupStep[] }) {
   const percent = Math.round((done / required.length) * 100);
   const next = steps.find((s) => !s.done && !s.optional) ?? steps.find((s) => !s.done);
   return (
-    <section className="card space-y-4 border-brand-100 p-5" aria-labelledby="arranque-titulo">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="arranque-titulo" className="text-lg font-semibold text-slate-900">
-            Para empezar con CONECTA
-          </h2>
-          <p className="text-sm text-slate-500">
-            {done} de {required.length} pasos listos. Cuando termines, esta lista desaparece.
-          </p>
+    // Plegada en una línea (con su avance) para no tapar el pulso del centro; abierta si no hay nada listo.
+    <details className="card group border-brand-100" open={done === 0}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span id="arranque-titulo" className="block font-semibold text-slate-900">
+            Para empezar con CONECTA · {done} de {required.length} pasos
+          </span>
+          {next && <span className="block text-xs text-slate-500">Sigue: {next.title}</span>}
+        </span>
+        <span
+          className="h-2 w-24 overflow-hidden rounded-full bg-slate-100 sm:w-40"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          aria-label="Avance de la puesta en marcha"
+        >
+          <span className="block h-full rounded-full bg-brand-600" style={{ width: `${percent}%` }} />
+        </span>
+        <span aria-hidden="true" className="text-slate-400 transition group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="space-y-2 border-t border-slate-100 px-5 pb-4 pt-2">
+        <div className="flex justify-end">
+          <form action={hideSetupChecklistAction}>
+            <button type="submit" className="text-xs font-semibold text-slate-500 hover:text-slate-900">
+              Ocultar la lista
+            </button>
+          </form>
         </div>
-        <form action={hideSetupChecklistAction}>
-          <button type="submit" className="text-xs font-semibold text-slate-500 hover:text-slate-900">
-            Ocultar
-          </button>
-        </form>
-      </div>
-      <div
-        className="h-2 overflow-hidden rounded-full bg-slate-100"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-label="Avance de la puesta en marcha"
-      >
-        <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${percent}%` }} />
-      </div>
-      <ol className="divide-y divide-slate-100">
-        {steps.map((s) => (
-          <li key={s.key} className="flex items-start gap-3 py-3">
-            <span
-              aria-hidden="true"
-              className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
-                s.done ? "bg-brand-600 text-white" : "ring-2 ring-slate-200"
-              }`}
-            >
-              {s.done ? "✓" : ""}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p
-                className={`text-sm font-semibold ${s.done ? "text-slate-500 line-through" : "text-slate-900"}`}
+        <ol className="divide-y divide-slate-100">
+          {steps.map((s) => (
+            <li key={s.key} className="flex items-start gap-3 py-3">
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                  s.done ? "bg-brand-600 text-white" : "ring-2 ring-slate-200"
+                }`}
               >
-                {s.title}
-                {s.optional && <span className="ml-1 font-normal text-slate-400">(opcional)</span>}
-                <span className="sr-only">{s.done ? " (listo)" : " (pendiente)"}</span>
-              </p>
-              <p className="text-xs text-slate-500">{s.detail}</p>
-            </div>
-            {!s.done && (
-              <Link
-                href={s.href}
-                className={
-                  s === next
-                    ? "btn-primary shrink-0 px-3 py-1.5 text-sm"
-                    : "shrink-0 text-sm font-semibold text-brand-700 hover:underline"
-                }
-              >
-                {s === next ? "Empezar" : "Ir"}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
+                {s.done ? "✓" : ""}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p
+                  className={`text-sm font-semibold ${s.done ? "text-slate-500 line-through" : "text-slate-900"}`}
+                >
+                  {s.title}
+                  {s.optional && <span className="ml-1 font-normal text-slate-400">(opcional)</span>}
+                  <span className="sr-only">{s.done ? " (listo)" : " (pendiente)"}</span>
+                </p>
+                <p className="text-xs text-slate-500">{s.detail}</p>
+              </div>
+              {!s.done && (
+                <Link
+                  href={s.href}
+                  className={
+                    s === next
+                      ? "btn-primary shrink-0 px-3 py-1.5 text-sm"
+                      : "shrink-0 text-sm font-semibold text-brand-700 hover:underline"
+                  }
+                >
+                  {s === next ? "Empezar" : "Ir"}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </details>
   );
 }

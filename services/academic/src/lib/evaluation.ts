@@ -3,6 +3,7 @@ import {
   type AssignmentDto,
   type AttendanceSheetDto,
   type AttendanceStatus,
+  type AttendanceWeekDto,
   addDays,
   attendanceRate,
   attendanceRiskRules,
@@ -458,7 +459,14 @@ export async function followUp(db: DbOrTx, schoolId: string, date: string): Prom
     passingGrade: DEFAULT_PASSING_GRADE,
     daysToClose: null,
     gradeProgress: { complete: 0, total: 0, items: [] },
-    attendance: { rate7d: null, sectionsRecordedToday: 0, sections: 0, dayOff: null },
+    attendance: {
+      rate7d: null,
+      sectionsRecordedToday: 0,
+      sections: 0,
+      dayOff: null,
+      todayRate: null,
+      week: { days: [], sections: [] },
+    },
     studentsAtRisk: [],
     plans: {
       weekStart: mondayOf(date),
@@ -503,6 +511,8 @@ export async function followUp(db: DbOrTx, schoolId: string, date: string): Prom
   const last7 = addDays(date, -6);
   const rate7d = attendanceRate(records.filter((r) => r.date >= last7).map((r) => r.status));
   const sectionsRecordedToday = new Set(records.filter((r) => r.date === date).map((r) => r.sectionId)).size;
+  const todayRate = attendanceRate(records.filter((r) => r.date === date).map((r) => r.status));
+  const week = attendanceWeek(records, sectionList, date);
   const recordsByStudent = new Map<string, AttendanceStatus[]>();
   for (const r of records) {
     const list = recordsByStudent.get(r.studentId);
@@ -590,10 +600,37 @@ export async function followUp(db: DbOrTx, schoolId: string, date: string): Prom
       sectionsRecordedToday,
       sections: sectionList.length,
       dayOff: await dayOffFor(db, schoolId, date),
+      todayRate,
+      week,
     },
     studentsAtRisk,
     plans: await plansSummary(db, schoolId, assignments, date),
   };
+}
+
+/**
+ * El mapa de calor de la semana: por sección, la asistencia de cada día de clase de lunes a `date`
+ * (los días que vienen quedan vacíos). Sábado y domingo solo salen si alguna jornada tiene clases.
+ */
+export function attendanceWeek(
+  records: Array<{ sectionId: string; date: string; status: AttendanceStatus }>,
+  sectionList: Array<{ id: string; label: string; classDays: number[] }>,
+  date: string,
+): AttendanceWeekDto {
+  const monday = mondayOf(date);
+  const weekend = [6, 7].filter((d) => sectionList.some((s) => s.classDays.includes(d)));
+  const weekdays = [1, 2, 3, 4, 5, ...weekend];
+  const days = weekdays.map((d) => addDays(monday, d - 1));
+  const sections = sectionList.map((s) => ({
+    sectionId: s.id,
+    label: s.label,
+    rates: days.map((day) =>
+      day > date
+        ? null
+        : attendanceRate(records.filter((r) => r.sectionId === s.id && r.date === day).map((r) => r.status)),
+    ),
+  }));
+  return { days, sections };
 }
 
 async function plansSummary(

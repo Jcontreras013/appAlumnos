@@ -17,7 +17,16 @@ import {
  * alumnos, cada una con su hoja para imprimir, recortar y entregar (por ejemplo, en la reunión de
  * padres). Solo se crean las que faltan: se puede volver a tocar después de completar fichas.
  */
-export function SectionAccess({ sectionId, sectionLabel }: { sectionId: string; sectionLabel: string }) {
+export function SectionAccess({
+  sectionId,
+  sectionLabel,
+  byTeacher = false,
+}: {
+  sectionId: string;
+  sectionLabel: string;
+  /** Lo usa un maestro con la entrega de credenciales delegada: las fichas las completa la secretaría. */
+  byTeacher?: boolean;
+}) {
   return (
     <section className="card space-y-4 p-4">
       <div>
@@ -27,14 +36,14 @@ export function SectionAccess({ sectionId, sectionLabel }: { sectionId: string; 
           cada uno. Entran con su número de identidad y al entrar eligen su propia contraseña.
         </p>
       </div>
-      <FamiliesBlock sectionId={sectionId} />
+      <FamiliesBlock sectionId={sectionId} byTeacher={byTeacher} />
       <div className="border-t border-slate-100" />
-      <StudentsBlock sectionId={sectionId} sectionLabel={sectionLabel} />
+      <StudentsBlock sectionId={sectionId} sectionLabel={sectionLabel} byTeacher={byTeacher} />
     </section>
   );
 }
 
-function FamiliesBlock({ sectionId }: { sectionId: string }) {
+function FamiliesBlock({ sectionId, byTeacher }: { sectionId: string; byTeacher: boolean }) {
   const [state, action] = useActionState<SectionFamilyState, FormData>(sectionFamilyAccessAction, {});
   const result = state.result;
   const fresh = result?.created.filter((c) => c.temporaryPassword) ?? [];
@@ -95,7 +104,11 @@ function FamiliesBlock({ sectionId }: { sectionId: string }) {
             />
           )}
           <SkippedList
-            title="No se pudo (completa la ficha y vuelve a tocar el botón):"
+            title={
+              byTeacher
+                ? "No se pudo (pídele a la secretaría que complete la ficha y vuelve a tocar el botón):"
+                : "No se pudo (completa la ficha y vuelve a tocar el botón):"
+            }
             items={result.skipped.map((s) => ({
               key: `${s.studentId}-${s.guardianName ?? ""}`,
               studentId: s.studentId,
@@ -110,7 +123,15 @@ function FamiliesBlock({ sectionId }: { sectionId: string }) {
   );
 }
 
-function StudentsBlock({ sectionId, sectionLabel }: { sectionId: string; sectionLabel: string }) {
+function StudentsBlock({
+  sectionId,
+  sectionLabel,
+  byTeacher,
+}: {
+  sectionId: string;
+  sectionLabel: string;
+  byTeacher: boolean;
+}) {
   const [state, action] = useActionState<SectionAccessState, FormData>(sectionStudentAccessAction, {});
   const result = state.result;
 
@@ -154,7 +175,11 @@ function StudentsBlock({ sectionId, sectionLabel }: { sectionId: string; section
             />
           )}
           <SkippedList
-            title="Sin identidad ni correo en su ficha (complétala y dale su cuenta):"
+            title={
+              byTeacher
+                ? "Sin identidad ni correo en su ficha (pídele a la secretaría que la complete):"
+                : "Sin identidad ni correo en su ficha (complétala y dale su cuenta):"
+            }
             items={result.skipped.map((s) => ({
               key: s.studentId,
               studentId: s.studentId,

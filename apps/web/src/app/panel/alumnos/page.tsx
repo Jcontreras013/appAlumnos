@@ -8,7 +8,7 @@ import { StudentPhoto } from "@/components/student-photo";
 import { academic, type StudentFilters } from "@/lib/academic";
 import { requireRole } from "@/lib/dal";
 import { SectionAccess } from "./section-access";
-import { TeachersEnrollToggle } from "./teachers-enroll";
+import { TeachersAccessToggle, TeachersEnrollToggle } from "./teachers-enroll";
 
 export const metadata: Metadata = { title: "Alumnos" };
 
@@ -24,20 +24,26 @@ const ESTADOS = [
 export default async function StudentsPage({ searchParams }: PageProps<"/panel/alumnos">) {
   const session = await requireRole("admin", "secretaria", "coordinador", "docente");
   const role = session.user.role;
-  // El maestro entra si la dirección activó la matrícula por maestros: ve sus secciones y los alumnos
-  // que todavía no tienen matrícula este año, y registra alumnos nuevos en sus secciones.
+  // El maestro entra si la dirección le delegó algo. Con la matrícula ve sus secciones y los alumnos
+  // que todavía no tienen matrícula este año, y registra alumnos nuevos en sus secciones. Con la entrega
+  // de credenciales ve los alumnos de sus secciones y crea las cuentas que faltan, sección por sección.
   const teacher = role === "docente";
   const settings =
     teacher || role === "admin" ? await academic.enrollmentSettings(session.accessToken) : null;
-  if (teacher && !settings?.teachersEnroll) notFound();
+  if (teacher && !settings?.teachersEnroll && !settings?.teachersGiveAccess) notFound();
   const canEdit = role === "admin" || role === "secretaria";
+  const teacherEnroll = teacher && Boolean(settings?.teachersEnroll);
+  const teacherAccess = teacher && Boolean(settings?.teachersGiveAccess);
+  // Retirados y sin matrícula solo le sirven a quien matricula.
+  const showEstado = !teacher || teacherEnroll;
   const params = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
   const page = Math.max(1, Number(one(params.pagina)) || 1);
-  const estado = ESTADOS.some((e) => e.value === one(params.estado))
-    ? (one(params.estado) as StudentFilters["estado"])
-    : "todos";
+  const estado =
+    showEstado && ESTADOS.some((e) => e.value === one(params.estado))
+      ? (one(params.estado) as StudentFilters["estado"])
+      : "todos";
   const filters: StudentFilters = {
     q: one(params.q) || undefined,
     sectionId: one(params.seccion) || undefined,
@@ -79,10 +85,16 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">{teacher ? "Matrícula" : "Alumnos"}</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">
+            {teacherEnroll ? "Matrícula" : teacher ? "Mis alumnos" : "Alumnos"}
+          </h1>
           {teacher && (
             <p className="mt-1 text-sm text-slate-500">
-              Alumnos de tus secciones y los que todavía no tienen matrícula este año.
+              {teacherEnroll
+                ? "Alumnos de tus secciones y los que todavía no tienen matrícula este año."
+                : "Los alumnos de tus secciones."}
+              {teacherAccess &&
+                " Elige una sección para entregar las cuentas del portal de familias y del aula virtual."}
             </p>
           )}
           <p className="mt-1 text-sm text-slate-500">
@@ -92,7 +104,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
               : " registrados"}
           </p>
         </div>
-        {(canEdit || teacher) && (
+        {(canEdit || teacherEnroll) && (
           <div className="flex gap-2">
             {canEdit && (
               <Link href="/panel/alumnos/importar" className="btn-secondary">
@@ -111,7 +123,12 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
         )}
       </div>
 
-      {role === "admin" && settings && <TeachersEnrollToggle enabled={settings.teachersEnroll} />}
+      {role === "admin" && settings && (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <TeachersEnrollToggle enabled={settings.teachersEnroll} />
+          <TeachersAccessToggle enabled={settings.teachersGiveAccess} />
+        </div>
+      )}
 
       {imported && (
         <div
@@ -126,8 +143,12 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
         <form
           className={`card grid gap-3 p-4 ${
             shifts.length
-              ? "sm:grid-cols-[1fr_12rem_14rem_12rem_auto]"
-              : "sm:grid-cols-[1fr_14rem_12rem_auto]"
+              ? showEstado
+                ? "sm:grid-cols-[1fr_12rem_14rem_12rem_auto]"
+                : "sm:grid-cols-[1fr_12rem_14rem_auto]"
+              : showEstado
+                ? "sm:grid-cols-[1fr_14rem_12rem_auto]"
+                : "sm:grid-cols-[1fr_14rem_auto]"
           }`}
         >
           <input
@@ -167,24 +188,27 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
               </option>
             ))}
           </select>
-          <select name="estado" defaultValue={estado} aria-label="Estado" className="input">
-            {ESTADOS.map((e) => (
-              <option key={e.value} value={e.value}>
-                {e.label}
-              </option>
-            ))}
-          </select>
+          {showEstado && (
+            <select name="estado" defaultValue={estado} aria-label="Estado" className="input">
+              {ESTADOS.map((e) => (
+                <option key={e.value} value={e.value}>
+                  {e.label}
+                </option>
+              ))}
+            </select>
+          )}
           <button type="submit" className="btn-secondary">
             Filtrar
           </button>
         </form>
       </search>
 
-      {canEdit && selectedSection && (
+      {(canEdit || teacherAccess) && selectedSection && (
         <SectionAccess
           key={selectedSection.id}
           sectionId={selectedSection.id}
           sectionLabel={selectedSection.label}
+          byTeacher={teacher}
         />
       )}
 

@@ -101,6 +101,7 @@ import type {
   LibraryItemDto,
   LibraryLinkInput,
   MeasureInput,
+  MonthCollectionDto,
   NurseVisitDto,
   OfficePaymentInput,
   OnlinePaymentStartDto,
@@ -171,6 +172,7 @@ import type {
   StudentFields,
   StudentListItemDto,
   StudentPhotoMatchDto,
+  StudentProgressDto,
   SubjectDto,
   SubjectInput,
   SubstitutionInput,
@@ -178,6 +180,7 @@ import type {
   TaskSubmissionDto,
   TaskSubmissionInput,
   TeacherClassDto,
+  TeacherDelegationInput,
   TeacherTodayDto,
   TransferDto,
   TransferInput,
@@ -336,8 +339,9 @@ export const academic = {
   updatePeriods: (token: string, input: PeriodsInput) =>
     call<GradingPeriodDto[]>("/periods", { method: "PUT", token, body: input }),
   enrollmentSettings: (token: string) => call<EnrollmentSettingsDto>("/enrollment-settings", { token }),
-  setTeachersEnroll: (token: string, teachersEnroll: boolean) =>
-    call<EnrollmentSettingsDto>("/enrollment-settings", { method: "PUT", token, body: { teachersEnroll } }),
+  /** Lo que la dirección delega a los maestros: la matrícula o la entrega de credenciales. */
+  setTeacherDelegation: (token: string, body: TeacherDelegationInput) =>
+    call<EnrollmentSettingsDto>("/enrollment-settings", { method: "PUT", token, body }),
   setPassingGrade: (token: string, passingGrade: number) =>
     call<{ passingGrade: number }>("/evaluation-settings", { method: "PUT", token, body: { passingGrade } }),
   teacherClasses: (token: string) => call<TeacherClassDto[]>("/teacher/classes", { token }),
@@ -613,6 +617,7 @@ export const academic = {
     call<void>(`/fees/${id}/cancel`, { method: "POST", token, body: {} }),
   studentAccount: (token: string, studentId: string) =>
     call<StudentAccountDto>(`/students/${studentId}/account`, { token }),
+  monthCollection: (token: string) => call<MonthCollectionDto>("/payments/month", { token }),
   balances: (token: string, sectionId?: string) =>
     call<BalanceRowDto[]>(`/payments/balances${sectionId ? `?sectionId=${sectionId}` : ""}`, { token }),
   recentPayments: (token: string) => call<PaymentDto[]>("/payments", { token }),
@@ -807,6 +812,8 @@ export const academic = {
       body: { allGuardians },
     }),
   studentMe: (token: string) => call<FamilyChildDto>("/student/me", { token }),
+  /** Lo próximo que vence, su racha de tareas a tiempo y sus logros (el inicio del alumno). */
+  studentProgress: (token: string) => call<StudentProgressDto>("/student/me/progress", { token }),
   studentCard: (token: string) => call<StudentCardDto>("/student/me/card", { token }),
   studentSchedule: (token: string) => call<ScheduleDto>("/student/me/schedule", { token }),
   reportObservations: (token: string, sectionId: string, periodId?: string) =>

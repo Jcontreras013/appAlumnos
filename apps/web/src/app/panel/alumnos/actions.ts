@@ -31,6 +31,11 @@ const writer = () => requireRole("admin", "secretaria");
  * matrícula por maestros (el servicio académico revisa que sea en sus secciones).
  */
 const enroller = () => requireRole("admin", "secretaria", "docente");
+/**
+ * Entregar credenciales: la oficina o un maestro (si la dirección se lo permitió; el servicio revisa el
+ * permiso y que sea de sus secciones). Restablecer y quitar accesos siguen siendo solo de la oficina.
+ */
+const accessGiver = () => requireRole("admin", "secretaria", "docente");
 
 const STUDENT_FIELDS = [
   "firstNames",
@@ -265,10 +270,10 @@ export async function portalAccessAction(
   _prev: PortalAccessState,
   formData: FormData,
 ): Promise<PortalAccessState> {
-  const { accessToken } = await requireRole("admin", "secretaria");
+  const intent = String(formData.get("intent") ?? "dar");
+  const { accessToken } = intent === "dar" ? await accessGiver() : await writer();
   const studentId = z.uuid().parse(formData.get("studentId"));
   const guardianId = z.uuid().parse(formData.get("guardianId"));
-  const intent = String(formData.get("intent") ?? "dar");
   try {
     if (intent === "quitar") {
       await academic.revokePortalAccess(accessToken, guardianId);
@@ -300,9 +305,9 @@ export async function studentAccessAction(
   _prev: StudentAccessState,
   formData: FormData,
 ): Promise<StudentAccessState> {
-  const { accessToken } = await requireRole("admin", "secretaria");
-  const studentId = z.uuid().parse(formData.get("studentId"));
   const intent = String(formData.get("intent") ?? "dar");
+  const { accessToken } = intent === "dar" ? await accessGiver() : await writer();
+  const studentId = z.uuid().parse(formData.get("studentId"));
   try {
     if (intent === "quitar") {
       await academic.revokeStudentAccess(accessToken, studentId);
@@ -334,7 +339,7 @@ export async function sectionStudentAccessAction(
   _prev: SectionAccessState,
   formData: FormData,
 ): Promise<SectionAccessState> {
-  const { accessToken } = await requireRole("admin", "secretaria");
+  const { accessToken } = await accessGiver();
   const sectionId = z.uuid().parse(formData.get("sectionId"));
   try {
     const result = await academic.sectionStudentAccess(accessToken, sectionId);
@@ -354,7 +359,7 @@ export async function sectionFamilyAccessAction(
   _prev: SectionFamilyState,
   formData: FormData,
 ): Promise<SectionFamilyState> {
-  const { accessToken } = await requireRole("admin", "secretaria");
+  const { accessToken } = await accessGiver();
   const sectionId = z.uuid().parse(formData.get("sectionId"));
   try {
     const result = await academic.sectionFamilyAccess(
@@ -372,7 +377,18 @@ export async function sectionFamilyAccessAction(
 /** La dirección activa o desactiva la matrícula por los maestros. */
 export async function setTeachersEnrollAction(formData: FormData) {
   const { accessToken } = await requireRole("admin");
-  await academic.setTeachersEnroll(accessToken, formData.get("teachersEnroll") === "si");
+  await academic.setTeacherDelegation(accessToken, {
+    teachersEnroll: formData.get("teachersEnroll") === "si",
+  });
+  revalidatePath("/panel", "layout");
+}
+
+/** La dirección activa o desactiva la entrega de credenciales por los maestros. */
+export async function setTeachersGiveAccessAction(formData: FormData) {
+  const { accessToken } = await requireRole("admin");
+  await academic.setTeacherDelegation(accessToken, {
+    teachersGiveAccess: formData.get("teachersGiveAccess") === "si",
+  });
   revalidatePath("/panel", "layout");
 }
 

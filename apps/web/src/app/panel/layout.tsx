@@ -93,7 +93,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
       : Promise.resolve(0);
   const [
     unreadMessages,
-    teachersEnroll,
+    delegation,
     pendingRequests,
     pendingTransfers,
     pendingAdmissions,
@@ -111,13 +111,14 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           () => 0,
         )
       : 0,
-    // Si la dirección activó la matrícula por maestros, el maestro ve «Matrícula» en el menú.
+    // Lo que la dirección delegó a los maestros (matrícula, entrega de credenciales): si hay algo, el
+    // maestro ve sus alumnos en el menú.
     !gated && is("docente")
       ? academic.enrollmentSettings(accessToken).then(
-          (r) => r.teachersEnroll,
-          () => false,
+          (r) => ({ enroll: r.teachersEnroll, access: r.teachersGiveAccess }),
+          () => ({ enroll: false, access: false }),
         )
-      : false,
+      : { enroll: false, access: false },
     // Solicitudes de la secretaría de antes del cambio que esperan a la dirección.
     count(is("admin"), () => academic.pendingChangeRequests(accessToken)),
     // Alumnos que otros centros trasladaron aquí y esperan que la oficina los reciba.
@@ -195,7 +196,16 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     add("Mis clases", "/panel/planificacion", "Planificación");
     add("Mis clases", "/panel/horario", "Horario");
     add("Mis clases", "/panel/chats", "Chats");
-    if (teachersEnroll) add("Mis alumnos", "/panel/alumnos", "Matrícula");
+    if (delegation.enroll || delegation.access)
+      add(
+        "Mis alumnos",
+        "/panel/alumnos",
+        delegation.enroll && delegation.access
+          ? "Matrícula y credenciales"
+          : delegation.enroll
+            ? "Matrícula"
+            : "Credenciales",
+      );
     add("Mis alumnos", "/panel/justificaciones", "Justificaciones", pendingExcuses);
     add("Mis alumnos", "/panel/consultas", "Consultas de familias", pendingInquiries);
     add("Mis alumnos", "/panel/conducta", "Conducta");
@@ -391,7 +401,9 @@ export default async function PanelLayout({ children }: { children: ReactNode })
                   items={[...items, ...settingsSearchItems(t, user.role)]}
                   people={is("admin", "secretaria", "coordinador", "docente")}
                   staff={is("admin", "secretaria")}
-                  studentPage={is("docente") && !teachersEnroll ? "asistencia" : "ficha"}
+                  studentPage={
+                    is("docente") && !delegation.enroll && !delegation.access ? "asistencia" : "ficha"
+                  }
                 />
               )}
               {others.length > 0 && (

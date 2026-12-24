@@ -315,6 +315,16 @@ export interface StudentAccountDto {
   billing: BillingDto;
 }
 
+/** El cobro del mes (el anillo del inicio de la dirección): lo que vence este mes y cuánto ya se pagó. */
+export interface MonthCollectionDto {
+  /** «2026-12». */
+  month: string;
+  dueCents: number;
+  paidCents: number;
+  charges: number;
+  paidCharges: number;
+}
+
 /** Quién debe: un renglón por alumno con cobros pendientes. */
 export interface BalanceRowDto {
   studentId: string;

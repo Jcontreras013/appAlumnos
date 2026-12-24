@@ -48,6 +48,8 @@ import {
   todayInHonduras,
   type UserDto,
 } from "@escolar/shared";
+import sharp from "sharp";
+import { demoFace } from "./demo-faces";
 
 const identityUrl = optionalEnv("IDENTITY_URL", "http://localhost:3001");
 const academicUrl = optionalEnv("ACADEMIC_URL", "http://localhost:3002");
@@ -406,6 +408,35 @@ async function main() {
       (r) => r.items,
     );
 
+  /** Caras ilustradas (dibujos, no fotos de personas) para los alumnos que todavía no tienen foto. */
+  async function demoFaces(...sectionIds: string[]) {
+    const girls = new Set([
+      "Valeria",
+      "Sofía",
+      "Gabriela",
+      "María",
+      "Daniela",
+      "Andrea",
+      "Camila",
+      "Valentina",
+    ]);
+    girls.add("Isabella").add("Abigail");
+    for (const sectionId of sectionIds)
+      for (const s of await list(sectionId)) {
+        if (s.photoVersion) continue;
+        const girl = girls.has(s.firstNames.split(" ")[0] ?? "");
+        const face = await sharp(Buffer.from(demoFace(s.id, girl)))
+          .png()
+          .toBuffer();
+        const res = await fetch(`${academicUrl}/students/${s.id}/photo`, {
+          method: "PUT",
+          headers: { authorization: `Bearer ${director}`, "content-type": "image/png" },
+          body: face,
+        });
+        if (!res.ok) throw new Error(`PUT /students/${s.id}/photo -> ${res.status}`);
+      }
+  }
+
   /**
    * Cuentas de la alumna (con su correo), de tres compañeros de 7.º y de la familia, con la contraseña
    * de la demo. Se crean si faltan y siempre reciben la contraseña actual (por si cambió DEMO_PASSWORD).
@@ -445,11 +476,13 @@ async function main() {
   // ponen al día las contraseñas de la alumna y la familia.
   const announcements = await ac<AnnouncementDto[]>(director, "/announcements");
   if (announcements.some((a) => a.title === ANNOUNCEMENT)) {
-    const seventh = (await ac<SectionDto[]>(director, "/sections")).find(
-      (s) => s.gradeName === "Séptimo grado" && s.name === "A",
-    );
+    const sections = await ac<SectionDto[]>(director, "/sections");
+    const seventh = sections.find((s) => s.gradeName === "Séptimo grado" && s.name === "A");
+    const firstA = sections.find((s) => s.gradeName === "Primer grado" && s.name === "A");
     if (seventh) {
       const seventhStudents = await list(seventh.id);
+      // Los centros cargados antes de las caras ilustradas las reciben ahora.
+      await demoFaces(seventh.id, ...(firstA ? [firstA.id] : []));
       const { valeriaToken, classmates } = await accounts(seventh.id, seventhStudents);
       // Los centros de demostración cargados antes del foro lo reciben ahora.
       const math = (await ac<AssignmentDto[]>(director, "/assignments")).find(
@@ -599,8 +632,9 @@ async function main() {
     });
     await ac(director, "/students/import", "POST", { rows, dryRun: false });
   }
+  await demoFaces(seventh.id, first.id);
   const seventhStudents = await list(seventh.id);
-  console.log("  ✓ alumnos en Primer grado A y Séptimo grado A");
+  console.log("  ✓ alumnos en Primer grado A y Séptimo grado A, con sus caras ilustradas");
 
   const { valeriaToken, classmates } = await accounts(seventh.id, seventhStudents);
   console.log("  ✓ cuentas del aula virtual (alumna y 7.º grado) y de la familia");

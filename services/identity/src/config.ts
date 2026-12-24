@@ -37,7 +37,10 @@ export interface IdentityConfig extends TokenSettings {
    * en la demo). Sin ninguna, la carpeta `.adjuntos` junto al servicio.
    */
   files: { kind: "s3"; bucket: string } | { kind: "local"; dir: string | null };
-  /** Llave entre servicios (INTERNAL_API_KEY): academic la usa para los recordatorios de pago. */
+  /**
+   * Llave entre servicios (INTERNAL_API_KEY): academic la usa para los recordatorios de pago y para las
+   * cuentas que entregan los maestros.
+   */
   internalApiKey: string | null;
 }
 

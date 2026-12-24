@@ -16,6 +16,7 @@ import {
   type StudentDetailDto,
   type StudentListItemDto,
   studentFieldsSchema,
+  teacherDelegationInputSchema,
   withdrawInputSchema,
 } from "@escolar/shared";
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, ne, or, type SQL, sql } from "drizzle-orm";
@@ -40,9 +41,9 @@ import { findOrCreateGuardian, getStudentDetail, insertStudent, studentValues } 
 import {
   assertTeacherSection,
   assertTeacherStudent,
+  delegationOf,
   enrollScope,
   teacherSectionIds,
-  teachersEnrollOf,
 } from "../lib/teacher-enrollment";
 
 const idParams = z.object({ id: z.uuid() });
@@ -75,13 +76,14 @@ export async function studentRoutes(app: FastifyInstance, { db, today }: Academi
   /** Para un maestro: 403 si no puede tocar a este alumno. */
   const checkStudent = async (request: Parameters<typeof tenantOf>[0], id: string, edit = false) => {
     const schoolId = tenantOf(request);
-    await assertTeacherStudent(db, await enrollScope(db, request.auth, schoolId), schoolId, id, { edit });
+    const scope = await enrollScope(db, request.auth, schoolId, edit ? "enroll" : "read");
+    await assertTeacherStudent(db, scope, schoolId, id, { edit });
   };
 
   app.get("/students", read, async (request): Promise<{ items: StudentListItemDto[]; total: number }> => {
     const schoolId = tenantOf(request);
     const query = parseOrThrow(listQuery, request.query);
-    const scope = await enrollScope(db, request.auth, schoolId);
+    const scope = await enrollScope(db, request.auth, schoolId, "read");
     const year = await findCurrentYear(db, schoolId);
     const primaryLink = alias(studentGuardians, "primary_link");
     const primaryGuardian = alias(guardians, "primary_guardian");
@@ -106,15 +108,13 @@ export async function studentRoutes(app: FastifyInstance, { db, today }: Academi
     if (query.estado === "desertores")
       filters.push(and(eq(enrollments.status, "retirada"), eq(enrollments.withdrawKind, "desertor")));
     if (query.estado === "sin_matricula") filters.push(isNull(enrollments.id));
-    // Un maestro ve los alumnos de sus secciones y los que todavía no tienen matrícula este año.
+    // Un maestro ve los alumnos de sus secciones y, si puede matricular, también los que todavía no
+    // tienen matrícula este año (para volver a matricularlos).
     if (scope.kind === "teacher") {
-      filters.push(
-        or(
-          and(eq(enrollments.status, "activa"), inArray(enrollments.sectionId, scope.sectionIds)),
-          isNull(enrollments.id),
-          ne(enrollments.status, "activa"),
-        ),
-      );
+      const mine = scope.sectionIds.length
+        ? and(eq(enrollments.status, "activa"), inArray(enrollments.sectionId, scope.sectionIds))
+        : sql`false`;
+      filters.push(scope.enroll ? or(mine, isNull(enrollments.id), ne(enrollments.status, "activa")) : mine);
     }
 
     const base = db
@@ -387,34 +387,50 @@ export async function studentRoutes(app: FastifyInstance, { db, today }: Academi
   });
 
   // ── Matrícula ──
-  /** ¿Matriculan los maestros? Para un maestro, también sus secciones (lo usa el menú y el formulario). */
+  /**
+   * ¿Matriculan o entregan credenciales los maestros? Para un maestro, también sus secciones (lo usan
+   * el menú, el formulario y las cuentas de la sección).
+   */
   app.get("/enrollment-settings", staffAny, async (request): Promise<EnrollmentSettingsDto> => {
     const schoolId = tenantOf(request);
-    const teachersEnroll = await teachersEnrollOf(db, schoolId);
+    const delegation = await delegationOf(db, schoolId);
     const mySectionIds =
-      teachersEnroll && request.auth.role === "docente"
+      (delegation.teachersEnroll || delegation.teachersGiveAccess) && request.auth.role === "docente"
         ? await teacherSectionIds(db, schoolId, request.auth.userId)
         : [];
-    return { teachersEnroll, mySectionIds };
+    return { ...delegation, mySectionIds };
   });
 
-  /** La dirección activa o desactiva la matrícula por los maestros. */
+  /** La dirección activa o desactiva la matrícula o la entrega de credenciales por los maestros. */
   app.put("/enrollment-settings", director, async (request): Promise<EnrollmentSettingsDto> => {
     const schoolId = tenantOf(request);
-    const { teachersEnroll } = parseOrThrow(z.object({ teachersEnroll: z.boolean() }), request.body);
+    const input = parseOrThrow(teacherDelegationInputSchema, request.body);
+    const change = {
+      ...(input.teachersEnroll === undefined ? {} : { teachersEnroll: input.teachersEnroll }),
+      ...(input.teachersGiveAccess === undefined ? {} : { teachersGiveAccess: input.teachersGiveAccess }),
+    };
     await db.transaction(async (tx) => {
       await tx
         .insert(evaluationSettings)
-        .values({ schoolId, teachersEnroll })
+        .values({ schoolId, ...change })
         .onConflictDoUpdate({
           target: evaluationSettings.schoolId,
-          set: { teachersEnroll, updatedAt: new Date() },
+          set: { ...change, updatedAt: new Date() },
         });
-      await audit(tx, request, {
-        action: teachersEnroll ? "enrollment.teachers_enabled" : "enrollment.teachers_disabled",
-      });
+      if (input.teachersEnroll !== undefined) {
+        await audit(tx, request, {
+          action: input.teachersEnroll ? "enrollment.teachers_enabled" : "enrollment.teachers_disabled",
+        });
+      }
+      if (input.teachersGiveAccess !== undefined) {
+        await audit(tx, request, {
+          action: input.teachersGiveAccess
+            ? "portal_access.teachers_enabled"
+            : "portal_access.teachers_disabled",
+        });
+      }
     });
-    return { teachersEnroll, mySectionIds: [] };
+    return { ...(await delegationOf(db, schoolId)), mySectionIds: [] };
   });
 
   app.post("/enrollments", write, async (request, reply) => {

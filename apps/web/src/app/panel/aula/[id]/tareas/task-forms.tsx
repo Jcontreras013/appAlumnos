@@ -10,11 +10,18 @@ import {
   type TaskSubmissionDto,
   todayInHonduras,
 } from "@escolar/shared";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { TurnInDone } from "@/components/celebration";
 import { Field, FormAlert, SelectField, TextAreaField } from "@/components/form-controls";
 import type { FormState } from "@/lib/form-state";
-import { type GradeState, gradeTaskAction, saveSubmissionAction, saveTaskAction } from "../../actions";
+import {
+  type GradeState,
+  gradeTaskAction,
+  type SubmissionState,
+  saveSubmissionAction,
+  saveTaskAction,
+} from "../../actions";
 import { Toggle, UploadBox } from "../class-editor";
 
 function Submit({ children, pending: pendingText }: { children: React.ReactNode; pending: string }) {
@@ -308,20 +315,51 @@ export function SubmissionForm({
   alumno,
   mine,
   canSubmit,
+  title,
+  subject,
+  dueAt,
 }: {
   assignmentId: string;
   taskId: string;
   alumno: string | null;
   mine: TaskSubmissionDto;
   canSubmit: boolean;
+  /** Para el festejo al entregar. */
+  title: string;
+  subject: string | null;
+  dueAt: string;
 }) {
   const id = useId();
-  const [state, action] = useActionState<FormState, FormData>(saveSubmissionAction, {});
+  const [state, action] = useActionState<SubmissionState, FormData>(saveSubmissionAction, {});
+  const [festejo, setFestejo] = useState<number | null>(null);
   const turnedIn = Boolean(mine.submittedAt);
   const query = alumno ? `?alumno=${alumno}` : "";
+  const done = state.turnedIn;
+  // Cada entrega nueva abre el festejo (aunque se anule y se vuelva a entregar).
+  useEffect(() => {
+    if (done) setFestejo(done.at);
+  }, [done]);
+  const close = useCallback(() => setFestejo(null), []);
   return (
     <div className="space-y-4">
-      <FormAlert state={state} />
+      {done && festejo === done.at && (
+        <TurnInDone
+          onClose={close}
+          result={{
+            kind: "tarea",
+            title,
+            subject,
+            dueAt,
+            submittedAt: done.submittedAt,
+            late: done.late,
+            streak: done.streak,
+            best: done.best,
+            badge: done.badge,
+          }}
+        />
+      )}
+      {/* Al entregar, el festejo ya lo dice: sin aviso repetido abajo. */}
+      {!done && <FormAlert state={state} />}
       {!turnedIn && canSubmit && (
         <UploadBox
           url={`/api/aula/tareas/${taskId}/entrega${query}`}

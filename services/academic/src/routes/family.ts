@@ -2,6 +2,7 @@ import {
   ApiError,
   badRequest,
   conflict,
+  forbidden,
   isUniqueViolation,
   notFound,
   parseOrThrow,
@@ -27,8 +28,9 @@ import { enrollments, feeItems, guardians, studentCharges, studentGuardians, stu
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { childrenOf, familyChild, summarize } from "../lib/family";
-import { bearerOf } from "../lib/identity-client";
-import { getSection } from "../lib/queries";
+import { bearerOf, createPortalAccount } from "../lib/identity-client";
+import { findCurrentYear, getSection } from "../lib/queries";
+import { assertAccessSection, type EnrollScope, enrollScope } from "../lib/teacher-enrollment";
 
 const idParams = z.object({ id: z.uuid() });
 
@@ -51,13 +53,38 @@ async function childrenNames(db: DbOrTx, guardianId: string) {
   return rows.map((r) => `${r.firstNames} ${r.lastNames}`);
 }
 
+/** Un maestro entrega credenciales solo a encargados de alumnos matriculados en sus secciones. */
+async function assertAccessGuardian(db: DbOrTx, scope: EnrollScope, schoolId: string, guardianId: string) {
+  if (scope.kind === "office") return;
+  const year = await findCurrentYear(db, schoolId);
+  const [mine] =
+    year && scope.sectionIds.length
+      ? await db
+          .select({ studentId: studentGuardians.studentId })
+          .from(studentGuardians)
+          .innerJoin(enrollments, eq(enrollments.studentId, studentGuardians.studentId))
+          .where(
+            and(
+              eq(studentGuardians.guardianId, guardianId),
+              eq(enrollments.schoolYearId, year.id),
+              eq(enrollments.status, "activa"),
+              inArray(enrollments.sectionId, scope.sectionIds),
+            ),
+          )
+          .limit(1)
+      : [];
+  if (!mine) throw forbidden("Solo puedes entregar credenciales a las familias de tus secciones");
+}
+
 /**
  * Portal de familias. La secretaría o la dirección le da acceso a un encargado desde la ficha del
  * alumno (identity crea la cuenta o enlaza la que ya tenga) y la familia ve notas, asistencia y
- * tareas de sus hijos, solo de los suyos.
+ * tareas de sus hijos, solo de los suyos. Si la dirección lo activa, también cada maestro a las
+ * familias de sus secciones, solo con los datos de la ficha.
  */
 export async function familyRoutes(app: FastifyInstance, { db, identity, today }: AcademicDeps) {
   const office = { preHandler: [app.authenticate, requireRole("admin", "secretaria")] };
+  const giveAccess = { preHandler: [app.authenticate, requireRole("admin", "secretaria", "docente")] };
   const staff = { preHandler: [app.authenticate, requireRole("admin", "coordinador", "secretaria")] };
   const family = { preHandler: [app.authenticate, requireRole("padre")] };
 
@@ -94,13 +121,25 @@ export async function familyRoutes(app: FastifyInstance, { db, identity, today }
   }
 
   // ── Acceso al portal (oficina) ──
-  app.post("/guardians/:id/portal-access", office, async (request): Promise<PortalAccessDto> => {
+  app.post("/guardians/:id/portal-access", giveAccess, async (request): Promise<PortalAccessDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     const input = parseOrThrow(portalAccessInputSchema, request.body ?? {});
     let guardian = await guardianOrThrow(db, schoolId, id);
+    const scope = await enrollScope(db, request.auth, schoolId, "access");
+    await assertAccessGuardian(db, scope, schoolId, guardian.id);
+    // Un maestro entrega con los datos de la ficha: con un correo ajeno, otra persona se quedaría con
+    // el acceso a las notas del niño. Escribir la identidad o el correo es de la oficina.
+    if (scope.kind === "teacher" && (input.nationalId || input.email)) {
+      throw forbidden("La identidad y el correo los escribe la secretaría en la ficha del encargado");
+    }
     const nationalId = input.nationalId ?? guardian.nationalId ?? undefined;
     const email = input.email ?? guardian.email ?? undefined;
+    if (!nationalId && !email && scope.kind === "teacher") {
+      throw badRequest(
+        "Este encargado no tiene identidad ni correo en su ficha. Pídele a la secretaría que la complete.",
+      );
+    }
     if (!nationalId && !email) {
       throw badRequest("Para darle acceso, escribe el número de identidad o el correo del encargado", {
         fields: [{ path: "nationalId", message: "Escribe la identidad o el correo" }],
@@ -120,7 +159,7 @@ export async function familyRoutes(app: FastifyInstance, { db, identity, today }
         throw err;
       }
     }
-    const account = await identity.createFamilyAccount(bearerOf(request), {
+    const account = await createPortalAccount(identity, request, "padre", {
       name: guardian.fullName,
       nationalId,
       email,
@@ -135,11 +174,12 @@ export async function familyRoutes(app: FastifyInstance, { db, identity, today }
    * encargados. Un encargado con varios hijos en la sección recibe una sola cuenta. Los que no se
    * pueden (sin identidad ni correo en su ficha) se informan para completarlos.
    */
-  app.post("/sections/:id/portal-access", office, async (request): Promise<SectionFamilyAccessDto> => {
+  app.post("/sections/:id/portal-access", giveAccess, async (request): Promise<SectionFamilyAccessDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     const { allGuardians } = parseOrThrow(sectionFamilyAccessInputSchema, request.body ?? {});
     const section = await getSection(db, schoolId, id);
+    assertAccessSection(await enrollScope(db, request.auth, schoolId, "access"), section.id);
     const rows = await db
       .select({
         studentId: students.id,
@@ -210,7 +250,7 @@ export async function familyRoutes(app: FastifyInstance, { db, identity, today }
       }
       let account: FamilyAccountDto;
       try {
-        account = await identity.createFamilyAccount(bearerOf(request), {
+        account = await createPortalAccount(identity, request, "padre", {
           name: guardian.fullName,
           nationalId: guardian.nationalId ?? undefined,
           email: guardian.email ?? undefined,

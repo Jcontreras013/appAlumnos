@@ -174,6 +174,15 @@ export interface FamilyChildSummaryDto {
   absences30d: number;
   subjectsAtRisk: string[];
   homeworkThisWeek: number;
+  /** La nota mínima para pasar (la raya de las barras de notas). */
+  passingGrade: number;
+  /** Cada materia con su nota del parcial vigente (la proyectada si todavía no se cierra). */
+  subjects: Array<{ subjectName: string; grade: number | null }>;
+  /** Lo de hoy: cómo quedó en la lista y las notas que le pusieron hoy. */
+  today: {
+    attendance: AttendanceStatus | null;
+    grades: Array<{ subjectName: string; activity: string; points: number; maxPoints: number }>;
+  };
 }
 
 // ───────────────────────────── Avisos del centro ─────────────────────────────

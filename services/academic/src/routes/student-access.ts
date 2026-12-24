@@ -1,6 +1,7 @@
 import {
   badRequest,
   conflict,
+  forbidden,
   isUniqueViolation,
   notFound,
   parseOrThrow,
@@ -13,6 +14,7 @@ import {
   portalAccessInputSchema,
   type SectionStudentAccessDto,
   type StudentAccessDto,
+  type StudentProgressDto,
 } from "@escolar/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -22,8 +24,10 @@ import { enrollments, grades, sections, students } from "../db/schema";
 import type { AcademicDeps } from "../deps";
 import { audit } from "../lib/audit";
 import { familyChild, studentOf } from "../lib/family";
-import { bearerOf } from "../lib/identity-client";
+import { bearerOf, createPortalAccount } from "../lib/identity-client";
 import { findCurrentYear, getSection, sectionLabel } from "../lib/queries";
+import { studentProgress } from "../lib/student-progress";
+import { assertAccessSection, assertAccessStudent, enrollScope } from "../lib/teacher-enrollment";
 
 const idParams = z.object({ id: z.uuid() });
 type Student = typeof students.$inferSelect;
@@ -62,10 +66,12 @@ const fullName = (s: Pick<Student, "firstNames" | "lastNames">) => `${s.firstNam
 /**
  * Cuentas de los alumnos para el aula virtual. Como con las familias, las da la secretaría o la
  * dirección desde la ficha del alumno (o a toda una sección de una vez): identity crea la cuenta y el
- * alumno entra con su identidad (o su correo) y una contraseña temporal que cambia al entrar.
+ * alumno entra con su identidad (o su correo) y una contraseña temporal que cambia al entrar. Si la
+ * dirección lo activa, también cada maestro en sus secciones, solo con los datos de la ficha.
  */
 export async function studentAccessRoutes(app: FastifyInstance, { db, identity, today }: AcademicDeps) {
   const office = { preHandler: [app.authenticate, requireRole("admin", "secretaria")] };
+  const giveAccess = { preHandler: [app.authenticate, requireRole("admin", "secretaria", "docente")] };
   const student = { preHandler: [app.authenticate, requireRole("estudiante")] };
 
   async function link(request: FastifyRequest, row: Student, account: FamilyAccountDto) {
@@ -93,14 +99,25 @@ export async function studentAccessRoutes(app: FastifyInstance, { db, identity, 
     };
   }
 
-  app.post("/students/:id/student-access", office, async (request): Promise<StudentAccessDto> => {
+  app.post("/students/:id/student-access", giveAccess, async (request): Promise<StudentAccessDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     const input = parseOrThrow(portalAccessInputSchema, request.body ?? {});
     let row = await studentOrThrow(db, schoolId, id);
+    const scope = await enrollScope(db, request.auth, schoolId, "access");
+    await assertAccessStudent(db, scope, schoolId, id);
+    // Un maestro entrega con los datos de la ficha: escribir la identidad o el correo es de la oficina.
+    if (scope.kind === "teacher" && (input.nationalId || input.email)) {
+      throw forbidden("La identidad y el correo los escribe la secretaría en la ficha del alumno");
+    }
     const nationalId = input.nationalId ?? row.nationalId ?? undefined;
     const email = input.email ?? row.email ?? undefined;
     if (!nationalId && !email) {
+      if (scope.kind === "teacher") {
+        throw badRequest(
+          "Este alumno no tiene identidad ni correo en su ficha. Pídele a la secretaría que la complete.",
+        );
+      }
       throw badRequest("Para darle su cuenta, escribe la identidad o el correo del alumno", {
         fields: [{ path: "nationalId", message: "Escribe la identidad o el correo" }],
       });
@@ -119,7 +136,7 @@ export async function studentAccessRoutes(app: FastifyInstance, { db, identity, 
         throw err;
       }
     }
-    const account = await identity.createStudentAccount(bearerOf(request), {
+    const account = await createPortalAccount(identity, request, "estudiante", {
       name: fullName(row),
       nationalId,
       email,
@@ -161,10 +178,11 @@ export async function studentAccessRoutes(app: FastifyInstance, { db, identity, 
    * Cuentas para toda una sección de una vez: a cada alumno activo que todavía no tiene. Los que no
    * tienen identidad ni correo en su ficha se informan para completarla.
    */
-  app.post("/sections/:id/student-access", office, async (request): Promise<SectionStudentAccessDto> => {
+  app.post("/sections/:id/student-access", giveAccess, async (request): Promise<SectionStudentAccessDto> => {
     const schoolId = tenantOf(request);
     const { id } = parseOrThrow(idParams, request.params);
     const section = await getSection(db, schoolId, id);
+    assertAccessSection(await enrollScope(db, request.auth, schoolId, "access"), section.id);
     const roster = await db
       .select({ student: students })
       .from(enrollments)
@@ -187,7 +205,7 @@ export async function studentAccessRoutes(app: FastifyInstance, { db, identity, 
         result.skipped.push({ studentId: row.id, studentName: fullName(row) });
         continue;
       }
-      const account = await identity.createStudentAccount(bearerOf(request), {
+      const account = await createPortalAccount(identity, request, "estudiante", {
         name: fullName(row),
         nationalId: row.nationalId ?? undefined,
         email: row.nationalId ? undefined : (row.email ?? undefined),
@@ -216,5 +234,14 @@ export async function studentAccessRoutes(app: FastifyInstance, { db, identity, 
     const studentId = await studentOf(db, schoolId, request.auth.userId);
     if (!studentId) throw notFound("Tu cuenta no está ligada a un alumno del centro");
     return familyChild(db, schoolId, studentId, today());
+  });
+
+  /** Para su inicio: lo próximo que vence, su racha de tareas a tiempo y sus logros. */
+  app.get("/student/me/progress", student, async (request): Promise<StudentProgressDto> => {
+    const schoolId = tenantOf(request);
+    const studentId = await studentOf(db, schoolId, request.auth.userId);
+    if (!studentId) throw notFound("Tu cuenta no está ligada a un alumno del centro");
+    const child = await familyChild(db, schoolId, studentId, today());
+    return studentProgress(db, schoolId, studentId, child, new Date());
   });
 }

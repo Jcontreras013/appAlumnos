@@ -232,7 +232,18 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Ahí ves a los alumnos de las secciones donde das clase y a los que todavía no tienen matrícula este año.",
           "«Nuevo alumno» registra al alumno con su responsable principal y lo matricula en una de tus secciones.",
           "Para un alumno del año pasado, búscalo, abre su ficha y usa «Matricular».",
-          "Los retiros, los traslados y los accesos de las familias los hace la secretaría.",
+          "Los retiros y los traslados los hace la secretaría.",
+        ],
+      },
+      {
+        title: "Entregar las cuentas de tus alumnos y sus familias",
+        steps: [
+          "Solo si la dirección activó la «Entrega de credenciales por los maestros»: en el menú aparece «Credenciales» (o «Matrícula y credenciales»).",
+          "Toda la sección de una vez (por ejemplo, en la reunión de padres): elige tu sección en el filtro y toca «Dar acceso a las familias» o «Dar cuentas a los alumnos». Imprime la hoja y recorta una tira para cada uno.",
+          "Uno por uno: abre la ficha del alumno y toca «Dar acceso al portal de familias» junto al encargado, o «Darle su cuenta» en «Cuenta del aula virtual».",
+          "Se usan la identidad o el correo que ya están en la ficha. Si falta, aparece en una lista: pídele a la secretaría que complete la ficha y vuelve a tocar el botón (solo crea las que faltan).",
+          "Las contraseñas temporales se ven una sola vez: imprime la hoja en ese momento.",
+          "Las nuevas contraseñas (si alguien la olvida) y quitar accesos los hace la secretaría. Cada cuenta que entregas queda en la bitácora con tu nombre.",
         ],
       },
       {
@@ -392,6 +403,16 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Entrega de credenciales por los maestros",
+        steps: [
+          "En «Alumnos y familias», «Entrega de credenciales por los maestros» → «Activar». Es aparte de la matrícula: puedes activar una, la otra o las dos.",
+          "Cada maestro crea las cuentas que faltan del portal de familias y del aula virtual, solo de los alumnos matriculados en las secciones donde da clase, e imprime la hoja para entregarlas (por ejemplo, en la reunión de padres).",
+          "El maestro no escribe la identidad ni el correo: se usan los de la ficha. Completar fichas, dar nuevas contraseñas y quitar accesos siguen en la secretaría.",
+          "Cada cuenta entregada queda en la «Bitácora» con el nombre del maestro.",
+          "Cuando terminen de entregarlas, «Desactivar».",
+        ],
+      },
+      {
         title: "Organizar el año",
         steps: [
           "En «Configuración» → «Año lectivo y jornadas»: crea el año lectivo, ajusta las fechas de los parciales y la nota mínima.",
@@ -425,7 +446,10 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Seguimiento diario",
         steps: [
-          "En «Inicio», «Hoy en el centro» muestra los indicadores del día (asistencia, alumnos en riesgo, cobros vencidos, planificaciones, cierre de notas y, si hay, maestros con licencia). Debajo, «Espera tu respuesta» junta lo que te toca a ti (planificaciones por revisar, consultas de familias, justificaciones, admisiones, traslados), cada uno con su botón para ir directo.",
+          "En «Inicio», «Pulso del centro» te da el día de un vistazo: anillos con la asistencia de hoy, el cobro del mes (lo que vence este mes y cuánto ya se pagó), las clases con las notas del parcial completas y cuántos alumnos necesitan apoyo. Toca cualquiera para ver el detalle.",
+          "Debajo, «Asistencia de la semana por sección» pinta cada sección por día en verde (95 % o más), ámbar (85 a 94 %) o rojo (menos de 85 %): así ves qué grado falta más y qué día. «Avance de notas por maestro» muestra las clases completas de cada docente; «Escribirle» abre un mensaje con él y «Recordar a los atrasados» les manda a todos los que deben notas un mensaje con sus clases pendientes y los días que faltan para el cierre.",
+          "«Hoy en el centro» junta lo demás del día (cobros vencidos, planificaciones y, si hay, maestros con licencia). Debajo, «Espera tu respuesta» junta lo que te toca a ti (planificaciones por revisar, consultas de familias, justificaciones, admisiones, traslados), cada uno con su botón para ir directo.",
+          "Mientras el centro se pone en marcha, «Para empezar con CONECTA» queda arriba en una sola línea con su avance: tócala para ver los pasos.",
           "En «Seguimiento del centro» ves el avance de notas de cada clase, la asistencia y los alumnos en riesgo por faltas o por notas bajas.",
           "Cuando faltan 7 días o menos para el cierre de notas, aparece un aviso con las clases atrasadas.",
           "Al cierre del parcial, descarga el «Cuadro de calificaciones para el SACE» de cada sección: un Excel con la identidad y la nota de cada alumno por materia.",
@@ -544,6 +568,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Notas y alumnos en riesgo",
         steps: [
+          "En «Inicio», «Pulso del centro» muestra la asistencia de hoy, el avance de notas del parcial, la asistencia de la semana por sección (en colores) y el avance de notas de cada maestro.",
           "En «Seguimiento del centro» revisa qué clases van atrasadas con las notas y qué alumnos están en riesgo.",
           "Habla con el docente a tiempo: la alerta aparece antes del cierre del parcial, cuando todavía se puede ayudar al alumno.",
         ],
@@ -754,6 +779,16 @@ export const HELP_GUIDES: HelpGuide[] = [
         ],
       },
       {
+        title: "Tu inicio: lo próximo, tus materias y tus logros",
+        steps: [
+          "Arriba, en el color del colegio, «Lo próximo» te dice qué entregar primero, con cuántos días, horas y minutos te quedan. El botón te lleva directo a la tarea o al examen. Si no tienes nada pendiente, dice «¡Estás al día!».",
+          "«Hoy» muestra tus clases del día en orden: las que ya pasaron quedan tachadas y la que está ahora sale en su color. Tócala para ir a la clase.",
+          "«Mis materias» tiene un anillo por materia con tu nota del parcial: verde si vas bien, ámbar si estás cerca de la nota mínima, rojo si estás por debajo.",
+          "«Mis logros» se ganan solos: 🔥 racha de entregas a tiempo (3 o más seguidas), ⭐ asistencia perfecta del mes, 📈 cuando subes 5 puntos o más en una materia y ✅ cuando apruebas todo.",
+          "Al entregar una tarea o un examen aparece un festejo con tu racha y, si ganaste uno, tu logro nuevo. En el teléfono vibra un poquito.",
+        ],
+      },
+      {
         title: "Tus clases",
         steps: [
           "En «Mis clases» está cada materia con su página: los temas con la explicación del maestro, videos, guías y avisos.",
@@ -879,7 +914,9 @@ export const HELP_GUIDES: HelpGuide[] = [
       {
         title: "Ver a tus hijos",
         steps: [
-          "En «Mis hijos» toca el nombre de cada hijo.",
+          "En «Mis hijos» cada hijo tiene su tarjeta con su foto, si «Va bien» o necesita apoyo, dos anillos (el promedio del parcial y la asistencia de los últimos 30 días) y sus notas en barras de color: la raya gris es la nota mínima para pasar. Con varios hijos, sus fotos arriba llevan a la tarjeta de cada uno.",
+          "«Hoy en la escuela» cuenta lo de hoy: cómo quedó cada hijo en la lista, las notas que le pusieron hoy y los avisos nuevos (los que piden «Enterado» dicen «Por confirmar»).",
+          "Toca el nombre de cada hijo o «Ver todo».",
           "Verás sus notas por materia y parcial, su asistencia, las faltas recientes y las tareas de la semana.",
           "Si aparece «Conviene hablar con sus maestros», acércate al centro: es una alerta temprana, todavía hay tiempo de ayudarlo.",
           "«Ver boleta» abre la boleta informativa para imprimir.",

@@ -68,6 +68,16 @@ export async function setupAcademic(
   const familyAccounts = new Map<string, { userId: string; password: string; active: boolean }>();
   /** Cuentas de alumnos del aula virtual, igual. */
   const studentAccounts = new Map<string, { userId: string; password: string; active: boolean }>();
+  /**
+   * Cuentas que entregó un maestro (ruta interna con la llave entre servicios): qué tipo, a quién y
+   * quién la entregó, como quedaría en la bitácora de identity.
+   */
+  const delegatedAccounts: Array<{
+    kind: "padre" | "estudiante";
+    actorUserId: string;
+    schoolId: string;
+    login: string;
+  }> = [];
   /** Lo que academic le pidió a identity sobre los avisos de fin de semana (en orden). */
   const weekendNotices: boolean[] = [];
   /** Avisos al teléfono que academic le pidió a identity (en orden). */
@@ -149,6 +159,14 @@ export async function setupAcademic(
     },
     async revokeStudentAccount(_token, userId) {
       for (const account of studentAccounts.values()) if (account.userId === userId) account.active = false;
+    },
+    async createDelegatedAccount(kind, { schoolId, actorUserId, ...input }) {
+      const account =
+        kind === "padre"
+          ? await identity.createFamilyAccount("", input)
+          : await identity.createStudentAccount("", input);
+      delegatedAccounts.push({ kind, actorUserId, schoolId, login: account.login });
+      return account;
     },
     async setWeekendNotices(_token, enabled) {
       weekendNotices.push(enabled);
@@ -328,6 +346,7 @@ export async function setupAcademic(
     call,
     familyAccounts,
     studentAccounts,
+    delegatedAccounts,
     weekendNotices,
     notices,
     activity,

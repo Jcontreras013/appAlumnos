@@ -46,7 +46,7 @@ afterAll(() => ctx.close());
 describe("matrícula por los maestros", () => {
   it("viene desactivada: el maestro no puede matricular ni ver la lista", async () => {
     const settings = await ctx.call<EnrollmentSettingsDto>(ana, "GET", "/enrollment-settings");
-    expect(settings.body).toEqual({ teachersEnroll: false, mySectionIds: [] });
+    expect(settings.body).toEqual({ teachersEnroll: false, teachersGiveAccess: false, mySectionIds: [] });
     expect((await ctx.call(ana, "GET", "/students")).status).toBe(403);
     const res = await ctx.call(ana, "POST", "/students", newStudent({ sectionId: structure.sectionA.id }));
     expect(res.status).toBe(403);
@@ -59,7 +59,11 @@ describe("matrícula por los maestros", () => {
     const res = await ctx.call<EnrollmentSettingsDto>(director, "PUT", "/enrollment-settings", body);
     expect(res.body.teachersEnroll).toBe(true);
     const mine = await ctx.call<EnrollmentSettingsDto>(ana, "GET", "/enrollment-settings");
-    expect(mine.body).toEqual({ teachersEnroll: true, mySectionIds: [structure.sectionA.id] });
+    expect(mine.body).toEqual({
+      teachersEnroll: true,
+      teachersGiveAccess: false,
+      mySectionIds: [structure.sectionA.id],
+    });
   });
 
   it("activada, el maestro registra y matricula alumnos solo en sus secciones", async () => {

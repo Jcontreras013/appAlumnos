@@ -6,12 +6,20 @@ import { useFormStatus } from "react-dom";
 import { AccessSheet } from "@/components/access-sheet";
 import { Field, FormAlert } from "@/components/form-controls";
 import { type StudentAccessState, studentAccessAction } from "../actions";
+import { TeacherGrant } from "./portal-access";
 
 /**
  * La cuenta del alumno para el aula virtual: ve sus clases, entrega tareas y presenta exámenes.
  * Entra con su identidad (o su correo) y una contraseña temporal que cambia al entrar.
  */
-export function StudentAccess({ student }: { student: StudentDetailDto }) {
+export function StudentAccess({
+  student,
+  byTeacher = false,
+}: {
+  student: StudentDetailDto;
+  /** Un maestro con la entrega de credenciales delegada: usa la identidad o el correo de la ficha. */
+  byTeacher?: boolean;
+}) {
   const [state, action] = useActionState<StudentAccessState, FormData>(studentAccessAction, {});
   const access = state.access;
 
@@ -45,7 +53,27 @@ export function StudentAccess({ student }: { student: StudentDetailDto }) {
           </p>
         ))}
 
-      {student.hasStudentAccess ? (
+      {byTeacher ? (
+        <TeacherGrant
+          action={action}
+          hasAccess={student.hasStudentAccess}
+          granted={Boolean(access)}
+          login={
+            student.nationalId
+              ? `su identidad ${formatNationalId(student.nationalId)}`
+              : student.email
+                ? `su correo ${student.email}`
+                : null
+          }
+          hidden={{ studentId: student.id }}
+          labels={{
+            has: "Tiene su cuenta",
+            give: "Darle su cuenta",
+            missing:
+              "Sin identidad ni correo en la ficha: pídele a la secretaría que la complete para darle su cuenta.",
+          }}
+        />
+      ) : student.hasStudentAccess ? (
         <form action={action} className="flex flex-wrap items-center gap-3 text-sm">
           <input type="hidden" name="studentId" value={student.id} />
           <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">

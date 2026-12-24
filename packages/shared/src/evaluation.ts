@@ -385,10 +385,21 @@ export interface SchoolFollowUpDto {
     sections: number;
     /** Hoy no hay clases: la asistencia de hoy no se espera. */
     dayOff: DayOffDto | null;
+    /** De los alumnos que ya están en la lista de hoy, cuántos vinieron (presentes o tarde). */
+    todayRate: number | null;
+    /** La semana de `date` por sección (el mapa de calor): la asistencia de cada día de clase. */
+    week: AttendanceWeekDto;
   };
   studentsAtRisk: StudentRiskDto[];
   /** Planificación semanal de la semana de `date`: entregadas = enviadas, devueltas o aprobadas. */
   plans: PlansSummaryDto;
+}
+
+export interface AttendanceWeekDto {
+  /** Los días de clase de la semana (lunes a viernes, y sábado o domingo si alguna jornada los usa). */
+  days: string[];
+  /** Cada sección con la asistencia de cada día (null: ese día no se pasó lista o no le toca clase). */
+  sections: Array<{ sectionId: string; label: string; rates: Array<number | null> }>;
 }
 
 export interface PlansSummaryDto {

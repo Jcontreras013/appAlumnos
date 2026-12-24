@@ -1,5 +1,13 @@
-import { forbidden, notFound, parseOrThrow, requireRole, tenantOf } from "@escolar/service-kit";
 import {
+  forbidden,
+  notFound,
+  parseOrThrow,
+  requireInternalKey,
+  requireRole,
+  tenantOf,
+} from "@escolar/service-kit";
+import {
+  delegatedAccountInputSchema,
   type FamilyAccountDto,
   familyAccountInputSchema,
   formatNationalId,
@@ -63,10 +71,56 @@ const KINDS: PortalKind[] = [
  * cuenta (por ejemplo, es maestra en otra escuela o tiene hijos en otro centro) solo se le agrega
  * este acceso.
  */
-export async function familyRoutes(app: FastifyInstance, { db, tokens }: IdentityDeps) {
+export async function familyRoutes(app: FastifyInstance, { db, tokens, internalApiKey }: IdentityDeps) {
   const guard = { preHandler: [app.authenticate, requireRole("admin", "secretaria")] };
+  const internal = { preHandler: requireInternalKey(internalApiKey) };
 
   for (const kind of KINDS) {
+    /**
+     * Entrega delegada: un maestro da la cuenta a una familia o a un alumno de sus secciones, si la
+     * dirección lo activó. Academic ya revisó el permiso, la sección y que los datos salgan de la ficha;
+     * llega aquí con la llave entre servicios y el maestro queda en la bitácora. Solo crea o enlaza:
+     * restablecer y quitar siguen siendo de la secretaría y la dirección.
+     */
+    app.post(`/internal${kind.path}`, internal, async (request): Promise<FamilyAccountDto> => {
+      const input = parseOrThrow(delegatedAccountInputSchema, request.body);
+      const [teacher] = await db
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(
+          and(
+            eq(memberships.userId, input.actorUserId),
+            eq(memberships.schoolId, input.schoolId),
+            eq(memberships.role, "docente"),
+            eq(memberships.active, true),
+          ),
+        );
+      if (!teacher) throw forbidden("Solo un maestro activo del centro puede entregar credenciales");
+      return db.transaction(async (tx) => {
+        const result = await provisionAccount(tx, {
+          name: input.name,
+          email: input.email,
+          nationalId: input.nationalId,
+          role: kind.role,
+          schoolId: input.schoolId,
+        });
+        await audit(tx, request, {
+          action: `${kind.auditPrefix}.granted`,
+          schoolId: input.schoolId,
+          actorUserId: input.actorUserId,
+          entityType: "user",
+          entityId: result.user.id,
+          data: { linkedExisting: result.linkedExisting, byTeacher: true },
+        });
+        return {
+          userId: result.user.id,
+          login: loginOf(result.user, input.nationalId ? "nationalId" : "email"),
+          temporaryPassword: result.temporaryPassword,
+          linkedExisting: result.linkedExisting,
+        };
+      });
+    });
+
     app.post(kind.path, guard, async (request): Promise<FamilyAccountDto> => {
       const schoolId = tenantOf(request);
       const input = parseOrThrow(familyAccountInputSchema, request.body);

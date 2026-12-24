@@ -16,6 +16,7 @@ import { FamilyActions } from "@/components/family-actions";
 import { type BannerAction, type BannerChip, type BannerTone, HomeBanner } from "@/components/home-banner";
 import { Icon, type IconName } from "@/components/icons";
 import { ProgressRing } from "@/components/progress-ring";
+import { AttendanceHeatmap, PulseRings, TeacherProgress } from "@/components/school-pulse";
 import { SetupChecklist, setupSteps } from "@/components/setup-checklist";
 import { TeacherNow, TeacherTimeline } from "@/components/teacher-day";
 import { academic } from "@/lib/academic";
@@ -113,6 +114,7 @@ export default async function PanelHome() {
     transfers,
     excuses,
     inquiries,
+    collection,
   ] = await Promise.all([
     office ? academic.followUp(accessToken).catch(() => null) : null,
     office && !secretary ? academic.planBoard(accessToken).catch(() => null) : null,
@@ -126,6 +128,7 @@ export default async function PanelHome() {
     count(admits, () => academic.pendingTransfers(accessToken)),
     count(office, () => academic.pendingExcuses(accessToken)),
     count(role === "admin" || role === "coordinador", () => academic.pendingInquiries(accessToken)),
+    role === "admin" ? academic.monthCollection(accessToken).catch(() => null) : null,
   ]);
   const setupPending = setup?.some((s) => !s.done && !s.optional) ?? false;
   const pending: Pending = {
@@ -210,7 +213,21 @@ export default async function PanelHome() {
     <div className="space-y-8">
       {banner(summary.slice(0, 4))}
       {setup && setupPending && <SetupChecklist steps={setup} />}
-      {office && follow && <OfficeToday follow={follow} tiles={tiles} waiting={waiting} />}
+      {office && follow && (
+        <section className="space-y-3">
+          <SectionTitle>Pulso del centro</SectionTitle>
+          <PulseRings follow={follow} collection={collection} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            {follow.attendance.week && (
+              <AttendanceHeatmap week={follow.attendance.week} today={follow.date} />
+            )}
+            <TeacherProgress items={follow.gradeProgress.items} canMessage={role === "admin"} />
+          </div>
+        </section>
+      )}
+      {office && follow && (
+        <OfficeToday follow={follow} tiles={tiles.filter((t) => !t.inPulse)} waiting={waiting} />
+      )}
       {!office && tiles.length > 0 && (
         <section className="space-y-3">
           <SectionTitle>Tu día</SectionTitle>
@@ -282,6 +299,7 @@ function officeTiles({ follow, board, pending, canPay }: OfficeData): TileData[]
       href: "/panel/seguimiento",
       action: missing > 0 ? "Ver cuáles faltan" : "Ver el seguimiento",
       chip: missing > 0 ? `${plural(missing, "sección", "secciones")} sin asistencia` : undefined,
+      inPulse: true,
     });
   tiles.push({
     icon: "alert",
@@ -292,6 +310,7 @@ function officeTiles({ follow, board, pending, canPay }: OfficeData): TileData[]
     href: "/panel/seguimiento",
     action: atRisk ? "Ver quiénes son" : "Ver el seguimiento",
     chip: atRisk ? plural(atRisk, "alumno en riesgo", "alumnos en riesgo") : undefined,
+    inPulse: true,
   });
   const { overdue, overdueStudents, coverage } = pending;
   if (canPay && overdue !== null)
@@ -352,6 +371,7 @@ function officeTiles({ follow, board, pending, canPay }: OfficeData): TileData[]
           ? "El cierre de notas es hoy"
           : `Cierre de notas en ${plural(follow.daysToClose, "día", "días")}`
         : undefined,
+      inPulse: true,
     });
   }
   // Los maestros con licencia, solo los días que hay alguno.
@@ -386,10 +406,12 @@ function OfficeToday({
   const attention = follow.studentsAtRisk.filter((s) => !s.lastFollowUp).slice(0, 5);
   return (
     <>
-      <section className="space-y-3">
-        <SectionTitle>Hoy en el centro</SectionTitle>
-        <TileGrid tiles={tiles} />
-      </section>
+      {tiles.length > 0 && (
+        <section className="space-y-3">
+          <SectionTitle>Hoy en el centro</SectionTitle>
+          <TileGrid tiles={tiles} />
+        </section>
+      )}
       <section className="space-y-3">
         <SectionTitle>Espera tu respuesta</SectionTitle>
         {waiting.length ? (
@@ -914,6 +936,8 @@ interface TileData {
   progress?: number;
   /** Cómo se resume en el banner cuando pide atención. */
   chip?: string;
+  /** Ya sale en los anillos del «Pulso del centro»: no se repite como tarjeta. */
+  inPulse?: boolean;
 }
 
 // Rojo urgente, ámbar pendiente, verde al día; sin estado, el color del colegio.
