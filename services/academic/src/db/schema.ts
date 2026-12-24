@@ -551,6 +551,12 @@ export const evaluationSettings = pgTable("evaluation_settings", {
    * (en Honduras es común en tiempo de matrícula). Retiros y traslados siguen en la secretaría.
    */
   teachersEnroll: boolean("teachers_enroll").notNull().default(false),
+  /**
+   * La dirección deja que cada maestro entregue las credenciales (cuentas del portal de familias y
+   * del aula virtual) a las familias y alumnos de las secciones donde da clase. Solo crea las que
+   * faltan con los datos de la ficha: restablecer y quitar accesos sigue en la secretaría.
+   */
+  teachersGiveAccess: boolean("teachers_give_access").notNull().default(false),
   updatedAt: updatedAt(),
 });
 

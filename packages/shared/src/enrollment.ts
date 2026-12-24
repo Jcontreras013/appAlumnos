@@ -329,12 +329,25 @@ export interface StudentListItemDto {
   primaryGuardian: Pick<GuardianDto, "fullName" | "phone"> | null;
 }
 
-/** Matrícula por los maestros: si la dirección la activó y, para un maestro, sus secciones. */
+/**
+ * Lo que la dirección delega a los maestros (la matrícula y la entrega de credenciales) y, para un
+ * maestro, sus secciones.
+ */
 export interface EnrollmentSettingsDto {
   teachersEnroll: boolean;
+  /** Cada maestro crea las cuentas que faltan (familias y aula virtual) en sus secciones. */
+  teachersGiveAccess: boolean;
   /** Secciones del año vigente donde quien pregunta da clase (vacío para la oficina). */
   mySectionIds: string[];
 }
+
+/** La dirección cambia uno o los dos permisos de los maestros. */
+export const teacherDelegationInputSchema = z
+  .object({ teachersEnroll: z.boolean().optional(), teachersGiveAccess: z.boolean().optional() })
+  .refine((v) => v.teachersEnroll !== undefined || v.teachersGiveAccess !== undefined, {
+    error: "Indica qué permiso cambiar",
+  });
+export type TeacherDelegationInput = z.infer<typeof teacherDelegationInputSchema>;
 
 export interface StudentDetailDto {
   id: string;

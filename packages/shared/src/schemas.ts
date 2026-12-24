@@ -200,23 +200,43 @@ export const endSupportInputSchema = z.object({
   refreshToken: z.string().min(20).max(200).optional(),
 });
 
+/** Identidad para entrar al portal: 13 dígitos (se aceptan guiones o espacios). */
+const portalNationalIdSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/\D/g, ""))
+  .pipe(z.string().regex(/^\d{13}$/, { error: "La identidad debe tener 13 dígitos" }))
+  .optional();
+
 /** Cuenta del portal para un padre, madre o encargado: se identifica con correo o identidad. */
 export const familyAccountInputSchema = z
   .object({
     name: personNameSchema,
     email: emailSchema.optional(),
-    nationalId: z
-      .string()
-      .trim()
-      .transform((v) => v.replace(/\D/g, ""))
-      .pipe(z.string().regex(/^\d{13}$/, { error: "La identidad debe tener 13 dígitos" }))
-      .optional(),
+    nationalId: portalNationalIdSchema,
   })
   .refine((v) => v.email || v.nationalId, {
     error: "Hace falta el correo o el número de identidad del encargado",
     path: ["nationalId"],
   });
 export type FamilyAccountInput = z.infer<typeof familyAccountInputSchema>;
+
+/**
+ * Cuenta pedida por un maestro con la entrega de credenciales delegada (academic → identity, con la
+ * llave entre servicios): el centro y el maestro van explícitos porque no hay sesión de por medio.
+ */
+export const delegatedAccountInputSchema = z
+  .object({
+    schoolId: z.uuid(),
+    actorUserId: z.uuid(),
+    name: personNameSchema,
+    email: emailSchema.optional(),
+    nationalId: portalNationalIdSchema,
+  })
+  .refine((v) => v.email || v.nationalId, {
+    error: "Hace falta el correo o el número de identidad",
+  });
+export type DelegatedAccountInput = z.infer<typeof delegatedAccountInputSchema>;
 
 const blankToNull = (v: unknown) =>
   v === undefined || (typeof v === "string" && v.trim() === "") ? null : v;

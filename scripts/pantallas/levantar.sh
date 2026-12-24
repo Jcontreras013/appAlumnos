@@ -49,6 +49,10 @@ esperar() {
 export REQUIRE_MFA=false
 export LOGIN_RATE_LIMIT_PER_MINUTE=300
 export SEED_SUPERADMIN_EMAIL=${SEED_SUPERADMIN_EMAIL:-superadmin@escolar.local}
+# Llave entre servicios, la misma en los dos y nueva cada vez: academic la usa para los recordatorios
+# de pago y para las cuentas que entregan los maestros.
+INTERNAL_API_KEY=${INTERNAL_API_KEY:-$(node -e "process.stdout.write(require('node:crypto').randomBytes(24).toString('hex'))")}
+export INTERNAL_API_KEY
 
 (
   set -a

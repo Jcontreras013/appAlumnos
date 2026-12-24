@@ -1,5 +1,6 @@
-import { ApiError } from "@escolar/service-kit";
+import { ApiError, INTERNAL_KEY_HEADER, tenantOf } from "@escolar/service-kit";
 import type {
+  DelegatedAccountInput,
   FamilyAccountDto,
   FamilyAccountInput,
   NoticeRequest,
@@ -34,6 +35,15 @@ export interface IdentityClient {
   resetStudentPassword(bearerToken: string, userId: string): Promise<FamilyAccountDto>;
   revokeStudentAccount(bearerToken: string, userId: string): Promise<void>;
   /**
+   * Cuenta de familia ("padre") o de alumno ("estudiante") que entrega un maestro con el permiso de la
+   * dirección. Academic ya revisó el permiso, la sección y los datos; identity no acepta el token de
+   * un maestro para esto, así que va con la llave entre servicios y el maestro queda en la bitácora.
+   */
+  createDelegatedAccount(
+    kind: "padre" | "estudiante",
+    input: DelegatedAccountInput,
+  ): Promise<FamilyAccountDto>;
+  /**
    * El centro tiene clases sábado o domingo (alguna jornada): los avisos en el celular también
    * llegan esos días. Lo pide la dirección al guardar las jornadas.
    */
@@ -47,6 +57,29 @@ export interface IdentityClient {
 
 export const bearerOf = (request: FastifyRequest) =>
   (request.headers.authorization ?? "").slice("Bearer ".length);
+
+/**
+ * Crea (o enlaza) la cuenta del portal de una familia ("padre") o de un alumno ("estudiante"): con el
+ * token de la secretaría o la dirección, o por la ruta interna si quien entrega es un maestro (la
+ * ruta ya revisó que la dirección se lo permitió y que es de sus secciones).
+ */
+export function createPortalAccount(
+  identity: IdentityClient,
+  request: FastifyRequest,
+  kind: "padre" | "estudiante",
+  input: FamilyAccountInput,
+): Promise<FamilyAccountDto> {
+  if (request.auth.role === "docente") {
+    return identity.createDelegatedAccount(kind, {
+      ...input,
+      schoolId: tenantOf(request),
+      actorUserId: request.auth.userId,
+    });
+  }
+  return kind === "padre"
+    ? identity.createFamilyAccount(bearerOf(request), input)
+    : identity.createStudentAccount(bearerOf(request), input);
+}
 
 async function get<T>(url: string, bearerToken: string): Promise<T | null> {
   let response: Response;
@@ -73,10 +106,13 @@ async function get<T>(url: string, bearerToken: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
-/** POST/DELETE a identity: sus errores de validación o permisos llegan tal cual al usuario. */
+/**
+ * POST/DELETE a identity: sus errores de validación o permisos llegan tal cual al usuario. Con el
+ * token de quien pide, o con la llave entre servicios (`{ internalKey }`) para las rutas internas.
+ */
 async function send<T>(
   url: string,
-  bearerToken: string,
+  auth: string | { internalKey: string },
   method: "POST" | "PUT" | "DELETE",
   body?: unknown,
 ): Promise<T> {
@@ -85,7 +121,9 @@ async function send<T>(
     response = await fetch(url, {
       method,
       headers: {
-        authorization: `Bearer ${bearerToken}`,
+        ...(typeof auth === "string"
+          ? { authorization: `Bearer ${auth}` }
+          : { [INTERNAL_KEY_HEADER]: auth.internalKey }),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -117,7 +155,7 @@ async function send<T>(
   return data as T;
 }
 
-export function httpIdentityClient(baseUrl: string): IdentityClient {
+export function httpIdentityClient(baseUrl: string, internalKey: string | null = null): IdentityClient {
   return {
     getUser: (bearerToken, userId) => get<UserDto>(`${baseUrl}/users/${userId}`, bearerToken),
     getScopePerson: (bearerToken, userId) =>
@@ -143,6 +181,17 @@ export function httpIdentityClient(baseUrl: string): IdentityClient {
       send<FamilyAccountDto>(`${baseUrl}/student-accounts/${userId}/reset-password`, bearerToken, "POST"),
     revokeStudentAccount: (bearerToken, userId) =>
       send<void>(`${baseUrl}/student-accounts/${userId}`, bearerToken, "DELETE"),
+    createDelegatedAccount: async (kind, input) => {
+      if (!internalKey) {
+        throw new ApiError(
+          503,
+          "delegation_unavailable",
+          "La entrega de credenciales por maestros no está disponible en esta instalación. Pídele a la secretaría que entregue estas cuentas.",
+        );
+      }
+      const path = kind === "padre" ? "family-accounts" : "student-accounts";
+      return send<FamilyAccountDto>(`${baseUrl}/internal/${path}`, { internalKey }, "POST", input);
+    },
     setWeekendNotices: (bearerToken, enabled) =>
       send<void>(`${baseUrl}/schools/current/weekend-notices`, bearerToken, "PUT", { enabled }),
     notify: (bearerToken, request) =>

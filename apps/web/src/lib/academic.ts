@@ -178,6 +178,7 @@ import type {
   TaskSubmissionDto,
   TaskSubmissionInput,
   TeacherClassDto,
+  TeacherDelegationInput,
   TeacherTodayDto,
   TransferDto,
   TransferInput,
@@ -336,8 +337,9 @@ export const academic = {
   updatePeriods: (token: string, input: PeriodsInput) =>
     call<GradingPeriodDto[]>("/periods", { method: "PUT", token, body: input }),
   enrollmentSettings: (token: string) => call<EnrollmentSettingsDto>("/enrollment-settings", { token }),
-  setTeachersEnroll: (token: string, teachersEnroll: boolean) =>
-    call<EnrollmentSettingsDto>("/enrollment-settings", { method: "PUT", token, body: { teachersEnroll } }),
+  /** Lo que la dirección delega a los maestros: la matrícula o la entrega de credenciales. */
+  setTeacherDelegation: (token: string, body: TeacherDelegationInput) =>
+    call<EnrollmentSettingsDto>("/enrollment-settings", { method: "PUT", token, body }),
   setPassingGrade: (token: string, passingGrade: number) =>
     call<{ passingGrade: number }>("/evaluation-settings", { method: "PUT", token, body: { passingGrade } }),
   teacherClasses: (token: string) => call<TeacherClassDto[]>("/teacher/classes", { token }),

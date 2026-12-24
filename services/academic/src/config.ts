@@ -34,7 +34,8 @@ export interface AcademicConfig {
   paymentsKey: string | null;
   /**
    * INTERNAL_API_KEY: la misma llave en identity y academic. Con ella academic pide a identity los
-   * recordatorios de pago automáticos. Sin llave no hay recordatorios automáticos (los manuales sí).
+   * recordatorios de pago automáticos y las cuentas que entregan los maestros (cuando la dirección lo
+   * permite). Sin llave no hay recordatorios automáticos (los manuales sí) ni entrega por maestros.
    */
   internalApiKey: string | null;
 }

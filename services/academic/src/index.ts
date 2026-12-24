@@ -90,7 +90,7 @@ const files =
 const app = await buildApp({
   db,
   files,
-  identity: httpIdentityClient(config.identityUrl),
+  identity: httpIdentityClient(config.identityUrl, config.internalApiKey),
   identityUrl: config.identityUrl,
   planDrafter,
   quizAssistant,

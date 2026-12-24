@@ -30,6 +30,9 @@ const app = await buildApp({
     createStudentAccount: async () => {
       throw new Error("no se usa en esta prueba");
     },
+    createDelegatedAccount: async () => {
+      throw new Error("no se usa en esta prueba");
+    },
     resetStudentPassword: async () => {
       throw new Error("no se usa en esta prueba");
     },

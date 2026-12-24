@@ -232,7 +232,18 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Ahí ves a los alumnos de las secciones donde das clase y a los que todavía no tienen matrícula este año.",
           "«Nuevo alumno» registra al alumno con su responsable principal y lo matricula en una de tus secciones.",
           "Para un alumno del año pasado, búscalo, abre su ficha y usa «Matricular».",
-          "Los retiros, los traslados y los accesos de las familias los hace la secretaría.",
+          "Los retiros y los traslados los hace la secretaría.",
+        ],
+      },
+      {
+        title: "Entregar las cuentas de tus alumnos y sus familias",
+        steps: [
+          "Solo si la dirección activó la «Entrega de credenciales por los maestros»: en el menú aparece «Credenciales» (o «Matrícula y credenciales»).",
+          "Toda la sección de una vez (por ejemplo, en la reunión de padres): elige tu sección en el filtro y toca «Dar acceso a las familias» o «Dar cuentas a los alumnos». Imprime la hoja y recorta una tira para cada uno.",
+          "Uno por uno: abre la ficha del alumno y toca «Dar acceso al portal de familias» junto al encargado, o «Darle su cuenta» en «Cuenta del aula virtual».",
+          "Se usan la identidad o el correo que ya están en la ficha. Si falta, aparece en una lista: pídele a la secretaría que complete la ficha y vuelve a tocar el botón (solo crea las que faltan).",
+          "Las contraseñas temporales se ven una sola vez: imprime la hoja en ese momento.",
+          "Las nuevas contraseñas (si alguien la olvida) y quitar accesos los hace la secretaría. Cada cuenta que entregas queda en la bitácora con tu nombre.",
         ],
       },
       {
@@ -389,6 +400,16 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Cada maestro registra y matricula a los alumnos de las secciones donde ya tiene clases asignadas. Así, en tiempo de matrícula, la dirección y la secretaría quedan más libres.",
           "Los retiros, los traslados, la importación desde Excel y los accesos siguen en la secretaría.",
           "Cuando termine la matrícula, «Desactivar».",
+        ],
+      },
+      {
+        title: "Entrega de credenciales por los maestros",
+        steps: [
+          "En «Alumnos y familias», «Entrega de credenciales por los maestros» → «Activar». Es aparte de la matrícula: puedes activar una, la otra o las dos.",
+          "Cada maestro crea las cuentas que faltan del portal de familias y del aula virtual, solo de los alumnos matriculados en las secciones donde da clase, e imprime la hoja para entregarlas (por ejemplo, en la reunión de padres).",
+          "El maestro no escribe la identidad ni el correo: se usan los de la ficha. Completar fichas, dar nuevas contraseñas y quitar accesos siguen en la secretaría.",
+          "Cada cuenta entregada queda en la «Bitácora» con el nombre del maestro.",
+          "Cuando terminen de entregarlas, «Desactivar».",
         ],
       },
       {

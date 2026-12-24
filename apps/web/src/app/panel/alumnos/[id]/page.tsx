@@ -43,13 +43,15 @@ function ageFrom(birthDate: string | null): string | null {
 export default async function StudentPage({ params, searchParams }: PageProps<"/panel/alumnos/[id]">) {
   const session = await requireRole("admin", "secretaria", "coordinador", "docente");
   const role = session.user.role;
-  // Un maestro llega aquí cuando la dirección activó la matrícula por maestros: registra, matricula en
-  // sus secciones y corrige datos; retiros, traslados y accesos siguen en la oficina.
+  // Un maestro llega aquí cuando la dirección le delegó algo. Con la matrícula registra, matricula en
+  // sus secciones y corrige datos. Con la entrega de credenciales crea las cuentas que faltan a los
+  // alumnos de sus secciones y a sus familias, con los datos de la ficha. Retiros, traslados, nuevas
+  // contraseñas y quitar accesos siguen en la oficina.
   const teacher = role === "docente";
   const settings = teacher ? await academic.enrollmentSettings(session.accessToken) : null;
-  if (teacher && !settings?.teachersEnroll) notFound();
+  if (teacher && !settings?.teachersEnroll && !settings?.teachersGiveAccess) notFound();
   const canEdit = role === "admin" || role === "secretaria";
-  const canEditData = canEdit || teacher;
+  const canEditData = canEdit || (teacher && Boolean(settings?.teachersEnroll));
   const { id } = await params;
   const { nuevo, recibido } = await searchParams;
 
@@ -91,6 +93,13 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
       };
     });
   const target = current ? { studentId: student.id, enrollmentId: current.id } : null;
+  // El maestro entrega credenciales solo a los alumnos matriculados en sus secciones (y a sus familias).
+  const canGiveAccess =
+    canEdit ||
+    (teacher &&
+      Boolean(settings?.teachersGiveAccess) &&
+      current?.status === "activa" &&
+      Boolean(settings?.mySectionIds.includes(current.sectionId)));
   const age = ageFrom(student.birthDate);
 
   return (
@@ -383,8 +392,13 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
                     <GuardianEditor studentId={student.id} guardian={g} />
                   </div>
                 )}
-                {canEdit && (
-                  <PortalAccess studentId={student.id} guardian={g} schoolName={session.school?.name ?? ""} />
+                {canGiveAccess && (
+                  <PortalAccess
+                    studentId={student.id}
+                    guardian={g}
+                    schoolName={session.school?.name ?? ""}
+                    byTeacher={teacher}
+                  />
                 )}
               </li>
             ))}
@@ -415,9 +429,9 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
         </Card>
       </div>
 
-      {canEdit && (
+      {canGiveAccess && (
         <Card title="Cuenta del aula virtual">
-          <StudentAccess student={student} />
+          <StudentAccess student={student} byTeacher={teacher} />
         </Card>
       )}
 
