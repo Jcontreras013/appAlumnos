@@ -23,7 +23,7 @@ export default async function ClassChatPage({ params }: PageProps<"/panel/chats/
         <Link href="/panel/chats" className="text-sm text-slate-500 hover:text-slate-900">
           ← Chats
         </Link>
-        <h1 className="mt-2 text-xl font-semibold text-slate-900">
+        <h1 className="titulo-pagina mt-2">
           {chat.subjectName} · {chat.sectionLabel}
         </h1>
         <p className="text-sm text-slate-500">

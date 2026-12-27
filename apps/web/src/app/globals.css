@@ -296,6 +296,16 @@
 }
 
 /*
+ * Aurora: los recuadros blancos o grises dentro de una tarjeta (plantillas, respuestas, filas) también son
+ * de vidrio, no bloques casi negros. Lo que flota o se queda pegado al bajar sigue sólido para tapar lo de atrás.
+ */
+#panel-raiz :is(.card, .tarjeta-vivo) :is(.bg-white, .bg-slate-50):not(.sticky, .absolute, .fixed) {
+  @variant dark {
+    background-color: rgb(255 255 255 / 0.05);
+  }
+}
+
+/*
  * ── «Color vivo» (claro) y «Aurora» (oscuro) ──
  * Claro: el fondo lleva un velo muy suave del color del colegio (más notorio arriba, se desvanece hacia
  * abajo); la tarjeta principal va en azul marino y los mosaicos en colores con significado (rojo atención,

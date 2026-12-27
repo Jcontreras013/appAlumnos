@@ -286,7 +286,8 @@ export default async function PanelHome() {
           </MosaicGrid>
         </div>
         {today && today.toGrade.length > 0 && <ToGrade today={today} />}
-        {today && (
+        {/* Sin clases hoy, la tarjeta de arriba ya lo dice: la línea del día no se repite. */}
+        {today && today.classes.length > 0 && (
           <div className="pt-2">
             <TeacherTimeline today={today} serverNow={serverNow} />
           </div>
@@ -1113,14 +1114,6 @@ interface TileData {
   inPulse?: boolean;
 }
 
-// Rojo urgente, ámbar pendiente, verde al día; sin estado, el color del colegio.
-const STRIPES: Record<Tone, string> = {
-  ok: "bg-emerald-500",
-  warn: "bg-amber-500",
-  bad: "bg-red-500",
-  none: "bg-brand-500",
-};
-
 // Sin huecos: en la computadora (12 columnas) 5 tarjetas quedan 2 anchas arriba y 3 abajo, y 4 en dos filas; en la
 // tableta (2 columnas), si son impares, la primera (la más urgente) ocupa la fila entera.
 const SPANS: Record<number, string[]> = {
@@ -1150,35 +1143,40 @@ function TileGrid({ tiles }: { tiles: TileData[] }) {
 
 function Tile({ tile, span }: { tile: TileData; span: string }) {
   const { icon, title, value, detail, tone, href, action, progress } = tile;
+  // Un mosaico de color, como los del «Pulso del centro»: el color dice cómo va (rojo, naranja, verde, azul).
   return (
     <Link
       href={href}
-      className={`card group relative flex flex-col overflow-hidden p-5 pl-6 transition hover:-translate-y-0.5 hover:shadow-md ${span}`}
+      style={colorVars(mosaicOf(tone))}
+      className={`mosaico group flex flex-col p-4 pb-4.5 transition hover:-translate-y-0.5 ${span}`}
     >
-      <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${STRIPES[tone]}`} />
-      <span className="flex items-start justify-between gap-3">
-        <span className="text-sm font-medium text-slate-600">{title}</span>
-        <span
-          style={colorVars(mosaicOf(tone))}
-          className="fila-icono grid size-9 shrink-0 place-items-center rounded-xl text-[#fff]"
-        >
-          <Icon name={icon} className="size-5" />
+      <span className="relative z-[1] flex items-start justify-between gap-3">
+        <span className="text-[13.5px] font-bold">{title}</span>
+        <span aria-hidden="true" className="mosaico-icono grid size-9 shrink-0 place-items-center rounded-xl">
+          <Icon name={icon} className="size-5 text-[#fff]" />
         </span>
       </span>
-      <span className="mt-1 block truncate text-3xl font-bold tracking-tight tabular-nums text-slate-900">
+      <span className="relative z-[1] mt-1 block truncate text-[30px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums dark:text-[#fff]">
         {value}
       </span>
       {progress !== undefined && (
-        <span aria-hidden="true" className="mt-3 block h-2 overflow-hidden rounded-full bg-slate-100">
+        <span
+          aria-hidden="true"
+          className="relative z-[1] mt-2 block h-2 overflow-hidden rounded-full bg-[#fff]/25"
+        >
           <span
-            className={`block h-full rounded-full ${STRIPES[tone]}`}
+            className="block h-full rounded-full bg-[#fff] dark:bg-[var(--c)]"
             style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }}
           />
         </span>
       )}
-      {detail && <span className="mt-2 block text-sm text-slate-500">{detail}</span>}
+      {detail && (
+        <span className="relative z-[1] mt-2 block text-[13px] opacity-90 dark:text-[#e6ebf2]/70 dark:opacity-100">
+          {detail}
+        </span>
+      )}
       {action && (
-        <span className="mt-auto pt-3 text-sm font-semibold text-brand-700 group-hover:underline">
+        <span className="relative z-[1] mt-auto pt-3 text-[13px] font-bold underline-offset-2 group-hover:underline">
           {action} →
         </span>
       )}

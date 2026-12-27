@@ -252,7 +252,8 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
                   <tbody className="divide-y divide-slate-100">
                     {list.map((s) => (
                       <tr key={s.id} className="hover:bg-slate-50">
-                        <td className="px-4 py-3">
+                        {/* En el celular el nombre no se parte en cinco renglones: la tabla se desliza de lado. */}
+                        <td className="min-w-[14rem] px-4 py-3">
                           <div className="flex items-center gap-3">
                             <StudentPhoto
                               id={s.id}
@@ -267,7 +268,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
                               >
                                 {s.firstNames} {s.lastNames}
                               </Link>
-                              <p className="text-xs tabular-nums text-slate-500">
+                              <p className="whitespace-nowrap text-xs tabular-nums text-slate-500">
                                 {formatNationalId(s.nationalId)}
                               </p>
                             </div>
@@ -286,7 +287,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="min-w-[11rem] px-4 py-3">
                           {s.primaryGuardian ? (
                             <>
                               <p>{s.primaryGuardian.fullName}</p>
