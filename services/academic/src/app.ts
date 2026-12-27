@@ -40,6 +40,7 @@ import { libraryRoutes } from "./routes/library";
 import { observationRoutes } from "./routes/observations";
 import { paymentRoutes } from "./routes/payments";
 import { planRoutes } from "./routes/plans";
+import { platformBillingRoutes } from "./routes/platform-billing";
 import { quizRoutes } from "./routes/quizzes";
 import { regionalRoutes } from "./routes/regional";
 import { scheduleRoutes } from "./routes/schedule";
@@ -137,6 +138,7 @@ export async function buildApp(options: BuildAppOptions) {
     await observationRoutes(scope, deps);
     await invoicingRoutes(scope, deps);
     await admissionRoutes(scope, deps);
+    await platformBillingRoutes(scope, deps);
   });
   return app;
 }

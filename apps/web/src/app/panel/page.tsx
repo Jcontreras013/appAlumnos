@@ -2,6 +2,7 @@ import {
   type CoverageDto,
   formatLempiras,
   isRegionalRole,
+  monthLabel,
   type PlanBoardDto,
   ROLE_LABELS,
   type SchoolFollowUpDto,
@@ -80,13 +81,44 @@ export default async function PanelHome() {
   );
 
   if (user.role === "superadmin") {
-    const schools = await identity.listSchools(accessToken);
+    const [schools, billing] = await Promise.all([
+      identity.listSchools(accessToken),
+      // Si academic no responde, Inicio sale igual, sin la tarjeta de cobros.
+      academic.platformBilling(accessToken).catch(() => null),
+    ]);
     const active = schools.filter((s) => s.active).length;
+    const billingTile: TileData[] = billing
+      ? [
+          billing.totals.charges === 0
+            ? {
+                icon: "wallet",
+                title: `Cobros de ${monthLabel(billing.period)}`,
+                value: "Sin registrar",
+                detail: `Estimado ${formatLempiras(billing.totals.estimatedCents)} con la matrícula de hoy`,
+                tone: "warn",
+                href: "/panel/cobros",
+                action: "Registrar el mes",
+              }
+            : {
+                icon: "wallet",
+                title: `Pendiente de ${monthLabel(billing.period)}`,
+                value: formatLempiras(billing.totals.pendingCents),
+                detail: `Pagado ${formatLempiras(billing.totals.paidCents)} de ${formatLempiras(billing.totals.chargedCents)}`,
+                tone: billing.totals.pendingCents > 0 ? "warn" : "ok",
+                href: "/panel/cobros",
+                action: "Ver los cobros",
+                progress: billing.totals.chargedCents
+                  ? billing.totals.paidCents / billing.totals.chargedCents
+                  : undefined,
+              },
+        ]
+      : [];
     return (
       <div className="space-y-4">
         {banner([{ text: `${active} ${active === 1 ? "centro activo" : "centros activos"}`, tone: "ok" }])}
         <TileGrid
           tiles={[
+            ...billingTile,
             {
               icon: "building",
               title: "Centros activos",
@@ -1047,6 +1079,7 @@ function quickActions(role: string): QuickAction[] {
   const actions: QuickAction[] = [];
   if (role === "superadmin") {
     actions.push({ href: "/panel/colegios", label: "Centros educativos", icon: "building" });
+    actions.push({ href: "/panel/cobros", label: "Cobros a colegios", icon: "wallet" });
     actions.push({
       href: "/panel/colegios#modo-soporte" as Route,
       label: "Entrar como soporte",

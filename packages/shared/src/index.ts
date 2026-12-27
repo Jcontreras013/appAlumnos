@@ -30,6 +30,7 @@ export * from "./passwords";
 export * from "./payments";
 export * from "./pilot";
 export * from "./plan-assistant";
+export * from "./platform-billing";
 export * from "./quiz-assistant";
 export * from "./report-observations";
 export * from "./roles";

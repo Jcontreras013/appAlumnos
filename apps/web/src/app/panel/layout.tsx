@@ -182,6 +182,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   if (messaging) items.push({ href: "/panel/mensajes", label: nav.messages, unreadBadge: true });
   if (is("superadmin")) {
     items.push({ href: "/panel/colegios", label: "Centros educativos" });
+    items.push({ href: "/panel/cobros", label: "Cobros a colegios" });
     items.push({ href: "/panel/departamentos", label: "Departamentos" });
   }
   // El menú se arma por tareas, con el nombre de lo que cada quien hace (no por módulos). Cada grupo se

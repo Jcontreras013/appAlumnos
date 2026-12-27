@@ -1017,7 +1017,8 @@ export const HELP_GUIDES: HelpGuide[] = [
   {
     key: "plataforma",
     title: "Equipo de la plataforma",
-    intro: "Lo que atiende Jc-System para todos los centros, desde «Departamentos».",
+    intro:
+      "Lo que atiende Jc-System para todos los centros, desde «Centros educativos», «Cobros a colegios» y «Departamentos».",
     roles: ["superadmin"],
     sections: [
       {
@@ -1029,6 +1030,17 @@ export const HELP_GUIDES: HelpGuide[] = [
           "Cuando termines, toca «Salir del modo soporte» y vuelves a la lista de centros. Si se acaba el tiempo, sales solo; para seguir, vuelve a entrar.",
         ],
         tip: "Necesitas la verificación en dos pasos activada. Solo se entra a centros activos.",
+      },
+      {
+        title: "Cobrar a los colegios cada mes",
+        steps: [
+          "En «Cobros a colegios» ves cada centro con su matrícula activa de hoy (los alumnos matriculados en su año lectivo vigente), su precio por alumno y lo que se le cobra en el mes.",
+          "Toca «Poner precio» (o «Cambiar») en la fila del centro y escribe cuánto paga por alumno al mes, por ejemplo 25 o 25.50. Sin precio, el centro no se cobra.",
+          "Para cobrar el mes, toca el botón «Registrar … cobros» de arriba: se guarda el cobro de cada centro con precio, con los alumnos y el precio de ese día. Para uno solo, toca «Registrar este cobro» en su fila.",
+          "Cuando el centro paga, toca «Marcar pagado», elige el día en que se recibió y, si quieres, anota la transferencia o el recibo. Si te equivocas, «Devolver a pendiente».",
+          "Con las flechas de arriba pasas de un mes a otro. La columna «Debe de antes» suma los meses pendientes de cada centro, y el «Historial por mes» muestra lo registrado y lo pagado de cada mes.",
+        ],
+        tip: "Si la matrícula cambia después de registrar el mes, el cobro registrado no cambia. Para corregirlo, en «Marcar pagado» toca «Anular el cobro» y vuelve a registrarlo. Los centros no ven su precio ni sus cobros.",
       },
       {
         title: "Restablecer la verificación en dos pasos",
