@@ -63,7 +63,7 @@ export default async function ClassPage({ params }: PageProps<"/panel/aula/[id]"
         <div className="mt-2 flex items-center gap-3">
           <SubjectIcon name={room.subjectName} size="lg" />
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">{room.subjectName}</h1>
+            <h1 className="titulo-pagina">{room.subjectName}</h1>
             <p className="text-sm text-slate-500">
               {room.sectionLabel} · {room.teacherName}
             </p>

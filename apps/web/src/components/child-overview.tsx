@@ -221,7 +221,7 @@ export async function ChildOverview({
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
         {title}
       </h2>
       {children}

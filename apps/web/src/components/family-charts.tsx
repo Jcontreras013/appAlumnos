@@ -39,7 +39,7 @@ export function GradesTrend({ child, t }: { child: FamilyChildDto; t: ChartTexts
 
   return (
     <section className="card overflow-hidden">
-      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
         {t.progress}
       </h2>
       <div className="space-y-5 p-4">
@@ -239,7 +239,7 @@ export function AttendanceCalendar({
 
   return (
     <section className="card overflow-hidden">
-      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
         {t.attendanceTitle}
       </h2>
       <div className="space-y-4 p-4">

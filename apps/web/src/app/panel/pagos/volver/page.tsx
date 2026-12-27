@@ -27,7 +27,7 @@ export default async function PaymentReturnPage({ searchParams }: PageProps<"/pa
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <h1 className="text-2xl font-semibold text-slate-900">No pudimos confirmar el pago todavía</h1>
+      <h1 className="titulo-pagina">No pudimos confirmar el pago todavía</h1>
       <p className="text-sm text-slate-600">
         Si Tilopay te mostró el pago como aprobado, espera un momento y vuelve a abrir esta página. Si no, no
         se hizo ningún cobro.

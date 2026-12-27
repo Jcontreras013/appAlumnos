@@ -30,7 +30,7 @@ export default async function CounselingFilePage({ params }: PageProps<"/panel/p
         <Link href="/panel/psicologia" className="text-sm text-slate-500 hover:text-slate-900">
           ← Psicología
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">{file.studentName}</h1>
+        <h1 className="titulo-pagina mt-2">{file.studentName}</h1>
         <p className="text-sm text-slate-500">
           {file.sectionLabel ?? "Sin matrícula vigente"} · Expediente confidencial: cada vez que se abre queda
           en la bitácora.

@@ -57,7 +57,7 @@ export default async function PilotPage({ searchParams }: PageProps<"/panel/regi
               ← Tablero de centros
             </Link>
           </p>
-          <h1 className="mt-1 text-2xl font-semibold text-slate-900">Indicadores del piloto</h1>
+          <h1 className="titulo-pagina mt-1">Indicadores del piloto</h1>
           <p className="mt-1 text-sm text-slate-500">
             {distrito || session.current.scopeName} · del {formatDay(data.from)} al {formatDay(data.to)} ·{" "}
             {data.businessDays} días hábiles · {schools.length} {schools.length === 1 ? "centro" : "centros"}
@@ -106,7 +106,7 @@ export default async function PilotPage({ searchParams }: PageProps<"/panel/regi
       <section className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3 font-semibold">Indicador</th>
                 <th className="px-4 py-3 font-semibold">Meta</th>
@@ -147,7 +147,7 @@ export default async function PilotPage({ searchParams }: PageProps<"/panel/regi
       </section>
 
       <section className="card overflow-hidden">
-        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
           Por centro
         </h2>
         <FilterScope items={schools.map((s) => ({ text: `${s.schoolName} ${s.districtName ?? ""}` }))}>

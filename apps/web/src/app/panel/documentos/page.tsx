@@ -23,7 +23,7 @@ export default async function DocumentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Documentos</h1>
+        <h1 className="titulo-pagina">Documentos</h1>
         <p className="mt-1 text-sm text-slate-500">
           Circulares, actas, informes y listados con tablas, escritos aquí mismo. Se descargan en Word o se
           imprimen y guardan en PDF con el membrete del centro.
@@ -73,7 +73,7 @@ function DocList({
 }) {
   return (
     <section className="card overflow-hidden">
-      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
         {title}
       </h2>
       {docs.length === 0 ? (

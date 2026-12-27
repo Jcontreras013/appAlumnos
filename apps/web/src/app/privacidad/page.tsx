@@ -11,7 +11,7 @@ export default function PrivacyPage() {
   const contact = process.env.CONTACTO_PRIVACIDAD?.trim();
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 text-slate-700 sm:px-6">
-      <h1 className="text-2xl font-semibold text-slate-900">Privacidad y datos personales</h1>
+      <h1 className="titulo-pagina">Privacidad y datos personales</h1>
       <p className="mt-2 text-sm text-slate-500">
         {APP_NAME}: plataforma escolar para centros educativos de Honduras (sitio web y app para Android).
       </p>

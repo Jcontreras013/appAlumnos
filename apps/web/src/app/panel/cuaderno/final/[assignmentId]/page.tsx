@@ -33,7 +33,7 @@ export default async function FinalGradesPage({ params }: PageProps<"/panel/cuad
         >
           ← Notas del parcial
         </a>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">
+        <h1 className="titulo-pagina mt-2">
           Notas finales · {assignment.subjectName} · {assignment.sectionLabel}
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-500">

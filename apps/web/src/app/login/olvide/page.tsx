@@ -18,7 +18,7 @@ export default async function ForgotPasswordPage() {
       <div className="card w-full max-w-lg space-y-5 p-6 sm:p-8">
         <div>
           <p className="text-sm font-semibold text-brand-700">{APP_NAME}</p>
-          <h1 className="mt-1 text-2xl font-semibold text-slate-900">{t.forgotTitle}</h1>
+          <h1 className="titulo-pagina mt-1">{t.forgotTitle}</h1>
           <p className="mt-1 text-sm text-slate-500">{t.forgotText}</p>
         </div>
         <ul className="space-y-3 text-sm">

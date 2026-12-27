@@ -90,7 +90,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/panel/bita
     <div className="space-y-6">
       <div>
         <SettingsBack />
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Bitácora</h1>
+        <h1 className="titulo-pagina mt-2">Bitácora</h1>
         <p className="mt-1 text-sm text-slate-500">
           Quién hizo qué y cuándo en {session.school?.name}. Se registra solo y nadie la puede modificar.
         </p>
@@ -113,7 +113,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/panel/bita
               >
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
                       <tr>
                         <th className="px-4 py-3 font-semibold">Cuándo</th>
                         <th className="px-4 py-3 font-semibold">Quién</th>

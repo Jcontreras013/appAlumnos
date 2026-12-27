@@ -30,7 +30,7 @@ export default async function InvoicingSettingsPage() {
         <Link href="/panel/pagos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Pagos
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Facturación con CAI</h1>
+        <h1 className="titulo-pagina mt-2">Facturación con CAI</h1>
         <p className="mt-1 text-sm text-slate-500">
           Cada pago puede salir con su factura del Régimen de Facturación de la SAR: con el CAI, el rango
           autorizado, la fecha límite de emisión y el ISV separado.{" "}
@@ -51,7 +51,7 @@ export default async function InvoicingSettingsPage() {
       ))}
 
       <section className="card space-y-3 p-5 text-sm text-slate-600">
-        <h2 className="font-semibold text-slate-900">Antes de empezar</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Antes de empezar</h2>
         <ol className="list-decimal space-y-1 pl-5">
           <li>
             En la Oficina Virtual de la SAR, el centro pide la autorización para emitir facturas con su
@@ -72,13 +72,13 @@ export default async function InvoicingSettingsPage() {
       </section>
 
       <section className="card space-y-4 p-5">
-        <h2 className="font-semibold text-slate-900">Datos del emisor</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Datos del emisor</h2>
         <FiscalSettingsForm settings={settings} />
       </section>
 
       <section className="card space-y-4 p-5">
         <div>
-          <h2 className="font-semibold text-slate-900">Rangos autorizados (CAI)</h2>
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Rangos autorizados (CAI)</h2>
           <p className="text-sm text-slate-500">
             Las facturas usan los números en orden; con dos rangos vigentes, primero se termina el más
             antiguo.

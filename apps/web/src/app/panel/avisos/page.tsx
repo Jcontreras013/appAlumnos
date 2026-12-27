@@ -58,7 +58,7 @@ export default async function AnnouncementsPage({ searchParams }: PageProps<"/pa
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Avisos</h1>
+        <h1 className="titulo-pagina">Avisos</h1>
         <p className="mt-1 text-sm text-slate-500">
           {teacher
             ? "Avisos de la dirección y los que tú envías a las familias de tus secciones."
@@ -103,7 +103,7 @@ export default async function AnnouncementsPage({ searchParams }: PageProps<"/pa
         </section>
         {canPublish && (
           <aside className={`card h-fit p-5 ${preset ? "order-first lg:order-none" : ""}`}>
-            <h2 className="mb-4 font-semibold text-slate-900">
+            <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">
               {preset
                 ? preset.response === "asistencia"
                   ? "Pedir una cita"

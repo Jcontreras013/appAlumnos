@@ -19,7 +19,7 @@ export default async function DepartmentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Departamentos y distritos</h1>
+        <h1 className="titulo-pagina">Departamentos y distritos</h1>
         <p className="mt-1 text-sm text-slate-500">
           Estructura de la Secretaría de Educación: cada centro pertenece a un distrito y cada distrito a un
           departamento. Las direcciones departamentales y distritales ven todos los centros de su ámbito.
@@ -33,7 +33,7 @@ export default async function DepartmentsPage() {
           )}
           {departments.map((d) => (
             <article key={d.id} className="card p-5">
-              <h2 className="font-semibold text-slate-900">
+              <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
                 <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">
                   {d.code}
                 </span>
@@ -61,23 +61,27 @@ export default async function DepartmentsPage() {
 
         <aside className="space-y-6">
           <div className="card p-5">
-            <h2 className="mb-4 font-semibold text-slate-900">Nuevo departamento</h2>
+            <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">Nuevo departamento</h2>
             <DepartmentForm />
           </div>
           {departments.length > 0 && (
             <div className="card p-5">
-              <h2 className="mb-4 font-semibold text-slate-900">Nuevo distrito</h2>
+              <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">Nuevo distrito</h2>
               <DistrictForm departments={departments.map((d) => ({ value: d.id, label: d.name }))} />
             </div>
           )}
           {scopes.length > 0 && (
             <div className="card p-5">
-              <h2 className="mb-4 font-semibold text-slate-900">Acceso para una dirección</h2>
+              <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">
+                Acceso para una dirección
+              </h2>
               <RegionalUserForm scopes={scopes} />
             </div>
           )}
           <div className="card p-5">
-            <h2 className="mb-4 font-semibold text-slate-900">Verificación en dos pasos</h2>
+            <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">
+              Verificación en dos pasos
+            </h2>
             <ResetMfaForm />
           </div>
           <div className="card p-5">

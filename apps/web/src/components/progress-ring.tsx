@@ -18,6 +18,21 @@ const TRACKS: Record<RingTone, string> = {
   none: "text-slate-100",
 };
 
+// Sobre la tarjeta azul marino o el vidrio de Aurora: tonos claros que brillan. Sin estado, violeta
+// (fechas y cosas que solo informan). Colores fijos: no cambian con el modo oscuro.
+const STROKES_DARK: Record<RingTone, string> = {
+  ok: "text-[#34d399]",
+  warn: "text-[#fbbf24]",
+  bad: "text-[#f87171]",
+  none: "text-[#a78bfa]",
+};
+const TRACKS_DARK: Record<RingTone, string> = {
+  ok: "text-[#34d399]/20",
+  warn: "text-[#fbbf24]/20",
+  bad: "text-[#f87171]/30",
+  none: "text-[#fff]/10",
+};
+
 /**
  * Un anillo de avance (0 a 1) con algo corto en el centro («2/3», «40 %», un número). Se llena con una
  * animación al aparecer (sin animación si el sistema pide menos movimiento).
@@ -28,6 +43,7 @@ export function ProgressRing({
   size = 76,
   stroke = 8,
   label,
+  onDark = false,
   children,
 }: {
   value: number;
@@ -36,6 +52,8 @@ export function ProgressRing({
   stroke?: number;
   /** Lo que lee un lector de pantalla («Asistencia: 2 de 3»). */
   label?: string;
+  /** Sobre un fondo oscuro (la tarjeta azul marino o el vidrio de Aurora): colores claros con brillo. */
+  onDark?: boolean;
   children?: ReactNode;
 }) {
   const r = (size - stroke) / 2;
@@ -52,7 +70,10 @@ export function ProgressRing({
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className="absolute inset-0 -rotate-90"
+        // En fondo oscuro el anillo brilla: el resplandor va en todo el dibujo (en un trazo suelto se recorta).
+        className={`absolute inset-0 -rotate-90 ${
+          onDark ? `${STROKES_DARK[tone]} [filter:drop-shadow(0_0_5px_currentColor)]` : ""
+        }`}
         aria-hidden="true"
       >
         <circle
@@ -61,7 +82,7 @@ export function ProgressRing({
           r={r}
           fill="none"
           strokeWidth={stroke}
-          className={`stroke-current ${TRACKS[tone]}`}
+          className={`stroke-current ${onDark ? TRACKS_DARK[tone] : TRACKS[tone]}`}
         />
         {filled > 0 && (
           <circle
@@ -74,11 +95,15 @@ export function ProgressRing({
             strokeDasharray={total}
             strokeDashoffset={total * (1 - filled)}
             style={{ "--anillo-total": `${total}` } as React.CSSProperties}
-            className={`anillo stroke-current ${STROKES[tone]}`}
+            className={`anillo stroke-current ${onDark ? STROKES_DARK[tone] : STROKES[tone]}`}
           />
         )}
       </svg>
-      <span className="relative text-center text-base font-bold tabular-nums leading-none text-slate-900">
+      <span
+        className={`relative text-center text-base font-bold tabular-nums leading-none ${
+          onDark ? "text-[#fff]" : "text-slate-900"
+        }`}
+      >
         {children}
       </span>
     </span>

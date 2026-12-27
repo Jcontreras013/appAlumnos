@@ -41,7 +41,7 @@ export default async function ConductPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Conducta</h1>
+        <h1 className="titulo-pagina">Conducta</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-500">
           {isTeacher
             ? "Reporta los incidentes de tus alumnos. La dirección o la coordinación deciden las medidas y la familia las ve en su portal."
@@ -61,7 +61,7 @@ export default async function ConductPage() {
             hint="incidentes sin medida"
           />
         )}
-        <Kpi label="Suspensiones vigentes" value={totals.activeSuspensions} hint="hoy" />
+        <Kpi color="amb" label="Suspensiones vigentes" value={totals.activeSuspensions} hint="hoy" />
         <Kpi
           label="Expulsiones"
           value={totals.expulsions}
@@ -92,7 +92,7 @@ export default async function ConductPage() {
       )}
 
       <section className="card overflow-hidden">
-        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
           {isTeacher ? "Tus reportes del año" : "Incidentes del año"}
         </h2>
         {incidents.length === 0 ? (

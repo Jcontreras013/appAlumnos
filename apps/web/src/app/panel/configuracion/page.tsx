@@ -24,7 +24,7 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{t.shell.items.settings}</h1>
+        <h1 className="titulo-pagina">{t.shell.items.settings}</h1>
         <p className="mt-1 text-sm text-slate-500">
           {user.name} · {t.shell.roles[user.role] ?? ROLE_LABELS[user.role]} ·{" "}
           {school?.name ?? current.scopeName}

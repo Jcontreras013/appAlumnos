@@ -60,7 +60,7 @@ export default async function NotebookPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Asistencia y notas</h1>
+          <h1 className="titulo-pagina">Asistencia y notas</h1>
           <p className="mt-1 text-sm text-slate-500">
             Hoy, {formatDay(today)}
             {period && (
@@ -112,7 +112,7 @@ export default async function NotebookPage() {
               <section key={sectionId} className="card overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
                   <div>
-                    <h2 className="font-semibold text-slate-900">{section.label}</h2>
+                    <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{section.label}</h2>
                     <p className="text-xs text-slate-500">{section.students} alumnos</p>
                   </div>
                   {sheet && (

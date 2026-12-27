@@ -21,7 +21,7 @@ export default async function ExcusesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Justificaciones de faltas</h1>
+        <h1 className="titulo-pagina">Justificaciones de faltas</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Las familias avisan desde el teléfono por qué faltó su hijo y suben la constancia. Al aceptar, las
           faltas de esos días quedan como «Ausencia justificada» (también las que se pasen después).

@@ -172,7 +172,7 @@ export default async function StructurePage({ searchParams }: PageProps<"/panel/
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Grados, materias y maestros</h1>
+        <h1 className="titulo-pagina">Grados, materias y maestros</h1>
         <p className="mt-1 text-sm text-slate-500">
           {current
             ? `Año lectivo vigente: ${current.name}. Sigue los pasos en orden: grados, materias y quién da cada clase.`
@@ -516,7 +516,7 @@ export default async function StructurePage({ searchParams }: PageProps<"/panel/
 
           {isDirector && shiftList.length > 0 && (
             <div className="space-y-3">
-              <h2 className="font-semibold text-slate-900">
+              <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
                 Logo y color de cada jornada{" "}
                 <span className="text-sm font-normal text-slate-500">
                   · lo que ven las familias en sus documentos

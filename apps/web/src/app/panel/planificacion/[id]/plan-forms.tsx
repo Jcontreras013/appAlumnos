@@ -348,7 +348,7 @@ export function ReviewForm({ planId }: { planId: string }) {
   return (
     <form action={action} className="card space-y-3 border-sky-200 bg-sky-50/50 p-4" noValidate>
       <input type="hidden" name="id" value={planId} />
-      <h2 className="font-semibold text-slate-900">Revisión</h2>
+      <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Revisión</h2>
       <FormAlert state={state} />
       <label htmlFor="comentario" className="label">
         Observaciones <span className="font-normal text-slate-500">(obligatorias para devolver)</span>

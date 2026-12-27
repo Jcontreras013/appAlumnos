@@ -91,7 +91,7 @@ export function RecoveryForm({
       )}
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
             <tr>
               <th className="px-4 py-2 font-semibold">Alumno</th>
               {periods.map((p) => (

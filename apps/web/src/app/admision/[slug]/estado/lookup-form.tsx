@@ -58,7 +58,7 @@ export function LookupForm({ slug }: { slug: string }) {
             </div>
           )}
           <div className="space-y-2">
-            <h2 className="font-semibold text-slate-900">Documentos</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Documentos</h2>
             {state.uploadToken ? (
               <DocumentUploader
                 key={state.uploadToken}

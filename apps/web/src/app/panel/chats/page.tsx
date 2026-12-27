@@ -32,7 +32,7 @@ export default async function ChatsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Chats</h1>
+        <h1 className="titulo-pagina">Chats</h1>
         <p className="mt-1 text-sm text-slate-500">
           {role === "docente"
             ? "El chat de cada una de tus clases. Tú lo abres o lo cierras y puedes borrar mensajes."

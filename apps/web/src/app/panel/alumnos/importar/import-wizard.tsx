@@ -56,7 +56,7 @@ export function ImportWizard() {
         <section className="card overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-5">
             <div>
-              <h2 className="font-semibold text-slate-900">
+              <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
                 Vista previa{preview.fileName ? ` de ${preview.fileName}` : ""}
               </h2>
               <p className="mt-1 text-sm text-slate-600">

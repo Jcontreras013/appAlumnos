@@ -22,7 +22,7 @@ export async function AccountCard({ account: a, email }: { account: StudentAccou
   return (
     <section className="card space-y-4 p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold text-slate-900">
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
           {a.studentName} <span className="font-normal text-slate-500">· {a.sectionLabel ?? ""}</span>
         </h2>
         <p className={`text-sm font-semibold ${a.overdueCents > 0 ? "text-amber-700" : "text-slate-700"}`}>

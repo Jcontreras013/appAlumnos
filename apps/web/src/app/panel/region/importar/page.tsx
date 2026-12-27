@@ -17,7 +17,7 @@ export default async function SchoolImportPage() {
         <Link href="/panel/region" className="text-sm text-slate-500 hover:text-slate-900">
           ← Tablero de centros
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Cargar centros desde Excel</h1>
+        <h1 className="titulo-pagina mt-2">Cargar centros desde Excel</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Una fila por centro: <strong>nombre</strong>, código (si lo tiene), <strong>distrito</strong> (
           {districtNames}) y el <strong>director o directora</strong> con su identidad (o correo). Al

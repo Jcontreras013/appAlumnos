@@ -29,7 +29,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Colegios</h1>
+        <h1 className="titulo-pagina">Colegios</h1>
         <p className="mt-1 text-sm text-slate-500">
           Cada colegio es un espacio aislado: sus datos nunca se mezclan con los de otro.
         </p>
@@ -44,7 +44,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Colegio</th>
                     <th className="px-4 py-3 font-semibold">RTN</th>
@@ -106,7 +106,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
         <div className="space-y-6">
           {activeSchools.length > 0 && (
             <section id="modo-soporte" className="card h-fit scroll-mt-24 p-5">
-              <h2 className="font-semibold text-slate-900">Entrar como soporte</h2>
+              <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Entrar como soporte</h2>
               <p className="mb-4 mt-1 text-sm text-slate-500">
                 Para ayudar a un centro a arrancar: estructura, carga de alumnos y personal, pagos y
                 facturación.
@@ -118,7 +118,7 @@ export default async function SchoolsPage({ searchParams }: { searchParams: Prom
             </section>
           )}
           <section className="card h-fit p-5">
-            <h2 className="mb-4 font-semibold text-slate-900">Nuevo colegio</h2>
+            <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">Nuevo colegio</h2>
             <CreateSchoolForm districts={districts} />
           </section>
         </div>

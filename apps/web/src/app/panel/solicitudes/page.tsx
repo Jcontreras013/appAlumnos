@@ -29,9 +29,7 @@ export default async function RequestsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">
-          {director ? "Solicitudes" : "Mis solicitudes"}
-        </h1>
+        <h1 className="titulo-pagina">{director ? "Solicitudes" : "Mis solicitudes"}</h1>
         <p className="mt-1 text-sm text-slate-500">
           {director
             ? "Lo que pide la secretaría: al confirmarlo se crea tal cual. Si algo no se puede (por ejemplo, ya existe), aquí verás por qué."
@@ -40,7 +38,9 @@ export default async function RequestsPage() {
       </div>
 
       <section className="space-y-3">
-        <h2 className="font-semibold text-slate-900">Por confirmar ({pending.length})</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+          Por confirmar ({pending.length})
+        </h2>
         {pending.length === 0 ? (
           <EmptyState kind="listo" title={director ? "Nada pendiente" : "No tienes solicitudes pendientes"}>
             {director

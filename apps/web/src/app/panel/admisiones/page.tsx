@@ -38,7 +38,7 @@ export default async function AdmissionsPage({ searchParams }: PageProps<"/panel
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Admisiones</h1>
+        <h1 className="titulo-pagina">Admisiones</h1>
         <p className="mt-1 text-sm text-slate-500">
           Las familias nuevas llenan la solicitud en la página del centro (sin cuenta) y suben los documentos.
           Aquí las revisas, les dejas un mensaje y, cuando las aceptas, las matriculas con un clic.

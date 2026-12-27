@@ -16,7 +16,7 @@ export default async function TemplatePage() {
         <Link href="/panel/planificacion" className="text-sm text-slate-500 hover:text-slate-900">
           ← Planificación semanal
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Plantilla de planificación</h1>
+        <h1 className="titulo-pagina mt-2">Plantilla de planificación</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
           Los campos que llena cada maestro en su planificación semanal.{" "}
           {template.isDefault

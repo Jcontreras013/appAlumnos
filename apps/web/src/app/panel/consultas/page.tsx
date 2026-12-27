@@ -38,7 +38,7 @@ async function FamilyInquiries({ token }: { token: string }) {
     <div className="space-y-6">
       {items.some((q) => q.isNew) && <MarkSeen />}
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">{t.title}</h1>
+        <h1 className="titulo-pagina">{t.title}</h1>
         <p className="mt-1 text-sm text-slate-500">{t.intro}</p>
         {targets.length > 0 && items.length > 0 && (
           <a href="#nueva-consulta" className="btn-primary mt-3 lg:hidden">
@@ -59,7 +59,7 @@ async function FamilyInquiries({ token }: { token: string }) {
             <>
               {open.length > 0 && (
                 <div className="space-y-3">
-                  <h2 className="font-semibold text-slate-900">{t.open}</h2>
+                  <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{t.open}</h2>
                   <ul className="space-y-3">
                     {open.map((q) => (
                       <InquiryCard key={q.id} q={q} viewer="familia">
@@ -71,7 +71,7 @@ async function FamilyInquiries({ token }: { token: string }) {
               )}
               {closed.length > 0 && (
                 <div className="space-y-3">
-                  <h2 className="font-semibold text-slate-900">{t.closed}</h2>
+                  <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{t.closed}</h2>
                   <ul className="space-y-3">
                     {closed.map((q) => (
                       <InquiryCard key={q.id} q={q} viewer="familia" />
@@ -83,7 +83,7 @@ async function FamilyInquiries({ token }: { token: string }) {
           )}
         </section>
         <aside id="nueva-consulta" className="card h-fit scroll-mt-20 p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">{t.newTitle}</h2>
+          <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">{t.newTitle}</h2>
           {targets.length === 0 ? (
             <p className="text-sm text-slate-500">{t.noEnrollment}</p>
           ) : (
@@ -114,7 +114,7 @@ async function StaffInquiries({ token, direction }: { token: string; direction: 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Consultas de familias</h1>
+        <h1 className="titulo-pagina">Consultas de familias</h1>
         <p className="mt-1 text-sm text-slate-500">
           {direction
             ? "Las que escribieron a la dirección o que un maestro le pasó esperan tu respuesta. Las demás las responde cada maestro; aquí las ves todas."
@@ -129,7 +129,9 @@ async function StaffInquiries({ token, direction }: { token: string; direction: 
         />
       )}
       <section className="space-y-3">
-        <h2 className="font-semibold text-slate-900">Esperan tu respuesta ({mine.length})</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+          Esperan tu respuesta ({mine.length})
+        </h2>
         {mine.length === 0 ? (
           <EmptyState kind="listo" title="Estás al día" compact>
             No hay consultas esperando tu respuesta.
@@ -147,7 +149,7 @@ async function StaffInquiries({ token, direction }: { token: string; direction: 
       </section>
       {othersPending.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-semibold text-slate-900">
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
             {direction ? "Las está respondiendo un maestro" : "Las tiene la dirección"} (
             {othersPending.length})
           </h2>

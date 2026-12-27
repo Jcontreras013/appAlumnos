@@ -30,7 +30,7 @@ export default async function YearClosePage({ searchParams }: PageProps<"/panel/
       <div className="max-w-3xl space-y-4">
         <div>
           <SettingsBack />
-          <h1 className="mt-2 text-2xl font-semibold text-slate-900">Cierre del año</h1>
+          <h1 className="titulo-pagina mt-2">Cierre del año</h1>
         </div>
         <p className="card p-6 text-sm text-slate-700">
           Para pasar a los alumnos al año siguiente, primero crea el año lectivo siguiente y sus secciones en{" "}
@@ -71,7 +71,7 @@ export default async function YearClosePage({ searchParams }: PageProps<"/panel/
     <div className="space-y-6">
       <div>
         <SettingsBack />
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Cierre del año {current.name}</h1>
+        <h1 className="titulo-pagina mt-2">Cierre del año {current.name}</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-500">
           Según las notas finales y las recuperaciones, cada alumno queda promovido o repite el grado. Revisa,
           decide los casos pendientes y confirma: los alumnos quedan matriculados en {next.name}. El año

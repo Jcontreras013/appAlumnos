@@ -13,12 +13,29 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { FamilyActions } from "@/components/family-actions";
-import { type BannerAction, type BannerChip, type BannerTone, HomeBanner } from "@/components/home-banner";
+import { type BannerAction, type BannerChip, type BannerTone, todayLabel } from "@/components/home-banner";
 import { Icon, type IconName } from "@/components/icons";
 import { ProgressRing } from "@/components/progress-ring";
 import { AttendanceHeatmap, PulseRings, TeacherProgress } from "@/components/school-pulse";
 import { SetupChecklist, setupSteps } from "@/components/setup-checklist";
 import { TeacherNow, TeacherTimeline } from "@/components/teacher-day";
+import {
+  CardHead,
+  CountBadge,
+  colorVars,
+  Hero,
+  HeroEyebrow,
+  HeroText,
+  HeroTitle,
+  HomeHello,
+  Initials,
+  Mosaic,
+  MosaicGrid,
+  mosaicOf,
+  VivoButton,
+  VivoCard,
+  VivoRow,
+} from "@/components/vivo";
 import { academic } from "@/lib/academic";
 import { minutesNow } from "@/lib/class-time";
 import { getSession } from "@/lib/dal";
@@ -45,21 +62,28 @@ export default async function PanelHome() {
   // Enfermería y psicología, a su trabajo del día.
   if (user.role === "enfermeria" && !user.mustChangePassword) redirect("/panel/enfermeria");
   if (user.role === "psicologia" && !user.mustChangePassword) redirect("/panel/psicologia");
+  // Arriba, como en los demás inicios: el saludo y la tarjeta azul marino con lo que pide atención hoy
+  // y los accesos directos de su cargo (el primero, en el color del colegio).
   const banner = (summary: SummaryChip[]) => (
-    <HomeBanner
-      firstName={user.name.split(" ")[0] ?? ""}
-      subtitle={`${ROLE_LABELS[user.role]} · ${school?.name ?? current.scopeName}`}
-      school={school}
-      summary={summary}
-      actions={quickActions(user.role)}
-    />
+    <>
+      <HomeHello
+        date={todayLabel()}
+        title={`¡Hola, ${user.name.split(" ")[0] ?? ""}! 👋`}
+        avatar={<Initials name={user.name} />}
+      />
+      <OfficeHero
+        eyebrow={`${ROLE_LABELS[user.role]} · ${school?.name ?? current.scopeName}`}
+        summary={summary}
+        actions={quickActions(user.role)}
+      />
+    </>
   );
 
   if (user.role === "superadmin") {
     const schools = await identity.listSchools(accessToken);
     const active = schools.filter((s) => s.active).length;
     return (
-      <div className="space-y-8">
+      <div className="space-y-4">
         {banner([{ text: `${active} ${active === 1 ? "centro activo" : "centros activos"}`, tone: "ok" }])}
         <TileGrid
           tiles={[
@@ -115,6 +139,7 @@ export default async function PanelHome() {
     excuses,
     inquiries,
     collection,
+    unread,
   ] = await Promise.all([
     office ? academic.followUp(accessToken).catch(() => null) : null,
     office && !secretary ? academic.planBoard(accessToken).catch(() => null) : null,
@@ -129,6 +154,13 @@ export default async function PanelHome() {
     count(office, () => academic.pendingExcuses(accessToken)),
     count(role === "admin" || role === "coordinador", () => academic.pendingInquiries(accessToken)),
     role === "admin" ? academic.monthCollection(accessToken).catch(() => null) : null,
+    // El maestro ve en su inicio cuántas conversaciones tiene sin leer.
+    role === "docente"
+      ? identity.unreadMessages(accessToken).then(
+          (r) => r.conversations,
+          () => 0,
+        )
+      : 0,
   ]);
   const setupPending = setup?.some((s) => !s.done && !s.optional) ?? false;
   const pending: Pending = {
@@ -150,9 +182,9 @@ export default async function PanelHome() {
     const summary: SummaryChip[] = open.map((r) => ({ text: r.chip, tone: r.tone ?? "warn" }));
     if (!open.length && todo.length) summary.push({ text: "Todo al día", tone: "ok" });
     return (
-      <div className="space-y-8">
+      <div className="space-y-4">
         {banner(summary.slice(0, 4))}
-        <section className="space-y-3">
+        <section className="space-y-3 pt-2">
           <SectionTitle>Para resolver hoy</SectionTitle>
           <TodoList rows={todo} />
         </section>
@@ -160,30 +192,105 @@ export default async function PanelHome() {
     );
   }
 
-  // El maestro: arriba lo que le toca ahora, luego cómo va (anillos) y sus clases de hoy en orden.
+  // El maestro («Color vivo»; «Aurora» en oscuro): el saludo; lo que le toca ahora en la tarjeta principal
+  // con «Cómo vas» en anillos; mosaicos de mensajes y avisos; lo que falta calificar y sus clases de hoy.
   if (role === "docente") {
     const serverNow = minutesNow();
     const rings = today ? teacherRings(today, myPlans) : [];
+    const messagesTile = (only: "light" | "dark") => (
+      <Mosaic
+        only={only}
+        color="cie"
+        icon="message"
+        value={unread}
+        label="Mensajes"
+        detail={unread ? (unread === 1 ? "Conversación sin leer" : "Conversaciones sin leer") : "Todo leído"}
+        href="/panel/mensajes"
+      />
+    );
     return (
-      <div className="space-y-8">
-        <HomeBanner
-          firstName={user.name.split(" ")[0] ?? ""}
-          subtitle={`${ROLE_LABELS[user.role]} · ${school?.name ?? current.scopeName}`}
-          school={school}
-          summary={[]}
-          actions={quickActions(user.role)}
-          highlightFirst={!today}
-        >
-          {today && <TeacherNow today={today} serverNow={serverNow} />}
-        </HomeBanner>
-        {rings.length > 0 && (
-          <section className="space-y-3">
-            <SectionTitle>Cómo vas</SectionTitle>
-            <RingGrid rings={rings} />
-          </section>
-        )}
-        {today && <TeacherTimeline today={today} serverNow={serverNow} />}
+      <div className="space-y-4">
+        <HomeHello
+          date={todayLabel()}
+          title={`¡Hola, ${user.name.split(" ")[0] ?? ""}! 👋`}
+          avatar={<Initials name={user.name} />}
+        />
+        <div className="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">
+          <Hero>
+            {today ? (
+              <TeacherNow today={today} serverNow={serverNow} />
+            ) : (
+              <>
+                <HeroEyebrow>Hoy</HeroEyebrow>
+                <HeroTitle>Tus clases</HeroTitle>
+                <HeroText>No pudimos cargar tu día. Tus clases siguen en Asistencia y notas.</HeroText>
+                <VivoButton href="/panel/cuaderno" icon="clipboard" className="mt-3">
+                  Asistencia y notas
+                </VivoButton>
+              </>
+            )}
+            {/* Claro: «Cómo vas» en anillos dentro de la tarjeta. Oscuro (Aurora): van como mosaicos. */}
+            {rings.length > 0 && (
+              <section
+                className={`mt-4 grid gap-1 dark:hidden ${rings.length >= 4 ? "grid-cols-4" : "grid-cols-3"}`}
+                aria-label="Cómo vas"
+              >
+                {rings.map((r) => (
+                  <Link
+                    key={r.title}
+                    href={r.href}
+                    className="group flex flex-col items-center gap-1.5 rounded-xl py-1 text-center transition hover:bg-[#fff]/[0.06]"
+                  >
+                    <ProgressRing value={r.value} tone={r.tone} size={56} stroke={5} label={r.label} onDark>
+                      {r.icon ? (
+                        <Icon name={r.icon} className="size-6" />
+                      ) : (
+                        <span className="text-[15px]">{r.center}</span>
+                      )}
+                    </ProgressRing>
+                    <span className="text-[11px] leading-tight text-[#8a97ab]">
+                      <span className="block font-semibold text-[#e6ebf2]">{r.short}</span>
+                      <span className={r.tone === "bad" ? "font-semibold text-[#f87171]" : ""}>
+                        {r.shortDetail}
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </section>
+            )}
+          </Hero>
+          <MosaicGrid>
+            {messagesTile("light")}
+            <Mosaic
+              only="light"
+              color="men"
+              icon="megaphone"
+              value="+"
+              label="Publicar aviso"
+              detail="A tus secciones"
+              href="/panel/avisos"
+            />
+            {rings.slice(0, 3).map((r) => (
+              <Mosaic
+                key={r.title}
+                only="dark"
+                color={mosaicOf(r.tone)}
+                icon={r.tileIcon}
+                value={r.icon === "check" ? "✓" : r.tileValue}
+                label={r.short}
+                detail={r.tileDetail}
+                href={r.href}
+              />
+            ))}
+            {messagesTile("dark")}
+          </MosaicGrid>
+        </div>
         {today && today.toGrade.length > 0 && <ToGrade today={today} />}
+        {today && (
+          <div className="pt-2">
+            <TeacherTimeline today={today} serverNow={serverNow} />
+          </div>
+        )}
       </div>
     );
   }
@@ -210,11 +317,11 @@ export default async function PanelHome() {
     summary.push({ text: "Todo al día", tone: "ok" });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       {banner(summary.slice(0, 4))}
       {setup && setupPending && <SetupChecklist steps={setup} />}
       {office && follow && (
-        <section className="space-y-3">
+        <section className="space-y-3 pt-2">
           <SectionTitle>Pulso del centro</SectionTitle>
           <PulseRings follow={follow} collection={collection} />
           <div className="grid gap-4 lg:grid-cols-2">
@@ -229,7 +336,7 @@ export default async function PanelHome() {
         <OfficeToday follow={follow} tiles={tiles.filter((t) => !t.inPulse)} waiting={waiting} />
       )}
       {!office && tiles.length > 0 && (
-        <section className="space-y-3">
+        <section className="space-y-3 pt-2">
           <SectionTitle>Tu día</SectionTitle>
           <TileGrid tiles={tiles} />
         </section>
@@ -237,6 +344,69 @@ export default async function PanelHome() {
       {today && today.classes.length > 0 && <TeacherTimeline today={today} serverNow={minutesNow()} />}
       {today && today.toGrade.length > 0 && <ToGrade today={today} />}
     </div>
+  );
+}
+
+// Los puntos de las píldoras de la tarjeta principal (sobre azul marino o vidrio).
+const DOTS: Record<Tone, string> = {
+  ok: "bg-[#34d399]",
+  warn: "bg-[#fbbf24]",
+  bad: "bg-[#f87171]",
+  none: "bg-[#7dd3fc]",
+};
+
+/**
+ * La tarjeta principal de la oficina (dirección, coordinación, secretaría y superadmin): lo que pide
+ * atención hoy en píldoras y sus accesos directos; el primero, grande, en el color del colegio.
+ */
+function OfficeHero({
+  eyebrow,
+  summary,
+  actions,
+}: {
+  eyebrow: string;
+  summary: SummaryChip[];
+  actions: QuickAction[];
+}) {
+  const urgent = summary.some((c) => c.tone === "bad" || c.tone === "warn");
+  const [first, ...rest] = actions;
+  return (
+    <Hero>
+      <HeroEyebrow>{eyebrow}</HeroEyebrow>
+      <HeroTitle>{urgent ? "Lo que pide atención hoy" : "Todo al día"}</HeroTitle>
+      {summary.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {summary.map((c) => (
+            <li
+              key={c.text}
+              className="inline-flex items-center gap-2 rounded-full bg-[#fff]/[0.08] px-3 py-1.5 text-[12.5px] font-semibold text-[#e6ebf2]"
+            >
+              <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${DOTS[c.tone]}`} />
+              {c.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {first && (
+        <VivoButton href={first.href} icon={first.icon} className="mt-4">
+          {first.label}
+        </VivoButton>
+      )}
+      {rest.length > 0 && (
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {rest.map((a) => (
+            <Link
+              key={a.href}
+              href={a.href}
+              className="boton-vivo-suave flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-semibold transition hover:bg-[#fff]/15 dark:rounded-full"
+            >
+              <Icon name={a.icon} className="size-4 shrink-0" />
+              <span className="truncate">{a.label}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </Hero>
   );
 }
 
@@ -407,12 +577,12 @@ function OfficeToday({
   return (
     <>
       {tiles.length > 0 && (
-        <section className="space-y-3">
+        <section className="space-y-3 pt-2">
           <SectionTitle>Hoy en el centro</SectionTitle>
           <TileGrid tiles={tiles} />
         </section>
       )}
-      <section className="space-y-3">
+      <section className="space-y-3 pt-2">
         <SectionTitle>Espera tu respuesta</SectionTitle>
         {waiting.length ? (
           <TodoList rows={waiting} />
@@ -687,18 +857,22 @@ function riskReason(s: SchoolFollowUpDto["studentsAtRisk"][number]) {
 /** Un anillo de «Cómo vas»: el avance de algo del maestro, con lo que falta y a dónde ir. */
 interface RingCard {
   title: string;
-  /** Lo que va en el centro del anillo («2/3», «4», ✓). */
-  center: ReactNode;
+  /** Lo que va en el centro del anillo («2/3», «4»); con `icon`, el ícono en su lugar (✓, calendario). */
+  center: string;
+  icon?: IconName;
   value: number;
   tone: Tone;
-  detail: string;
+  /** El nombre corto bajo el anillo y su detalle («Planificación» · «2 atrasadas»). */
+  short: string;
+  shortDetail: string;
+  /** Como mosaico (en Aurora): el número grande, su ícono y el detalle. */
+  tileValue: string;
+  tileIcon: IconName;
+  tileDetail: string;
   href: Route;
-  action: string;
   /** Lo que lee un lector de pantalla. */
   label: string;
 }
-
-const CHECK = <Icon name="check" className="size-7 text-emerald-600" />;
 
 /** Los anillos del maestro: la asistencia de hoy, lo que espera nota, la planificación y el cierre. */
 function teacherRings(today: TeacherTodayDto, plans: PlanBoardDto | null): RingCard[] {
@@ -709,31 +883,39 @@ function teacherRings(today: TeacherTodayDto, plans: PlanBoardDto | null): RingC
   if (today.dayOff)
     rings.push({
       title: "Hoy no hay clases",
-      center: <Icon name="calendar" className="size-7 text-brand-600" />,
+      center: "",
+      icon: "calendar",
       value: 0,
       tone: "none",
-      detail: today.dayOff.name,
+      short: "Hoy",
+      shortDetail: "Sin clases",
+      tileValue: "—",
+      tileIcon: "calendar",
+      tileDetail: today.dayOff.name,
       href: "/panel/horario",
-      action: "Ver tu horario",
       label: `Hoy no hay clases: ${today.dayOff.name}`,
     });
   else if (sections.length) {
     const done = sections.length - missing.length;
     rings.push({
       title: "Asistencia de hoy",
-      center: missing.length ? `${done}/${sections.length}` : CHECK,
+      center: `${done}/${sections.length}`,
+      icon: missing.length ? undefined : "check",
       value: done / sections.length,
       tone: missing.length ? "warn" : "ok",
-      detail: !missing.length
-        ? "Ya la pasaste en todas tus secciones"
+      short: "Asistencia",
+      shortDetail: missing.length ? `Falta${missing.length === 1 ? "" : "n"} ${missing.length}` : "Lista",
+      tileValue: `${done}/${sections.length}`,
+      tileIcon: "clipboard",
+      tileDetail: !missing.length
+        ? "Ya la pasaste en todas"
         : missing.length <= 2
           ? `Falta ${missing.map((c) => c.sectionLabel).join(" y ")}`
-          : `${plural(missing.length, "sección", "secciones")} sin pasar asistencia`,
+          : `${plural(missing.length, "sección", "secciones")} sin pasar`,
       href:
         missing.length === 1 && missing[0]
           ? (`/panel/cuaderno/asistencia/${missing[0].sectionId}` as Route)
           : ("/panel#clases-de-hoy" as Route),
-      action: missing.length === 1 ? "Pasarla ahora" : "Ver tus clases",
       label: `Asistencia de hoy: ${done} de ${sections.length} secciones`,
     });
   }
@@ -742,16 +924,16 @@ function teacherRings(today: TeacherTodayDto, plans: PlanBoardDto | null): RingC
   const only = today.toGrade.length === 1 ? today.toGrade[0] : undefined;
   rings.push({
     title: "Por calificar",
-    center: total ? String(total) : CHECK,
+    center: String(total),
+    icon: total ? undefined : "check",
     value: 1,
     tone: total ? "warn" : "ok",
-    detail: !total
-      ? "No tienes entregas pendientes"
-      : only
-        ? `${only.title} · ${only.label}`
-        : `${plural(total, "entrega espera", "entregas esperan")} tu nota`,
+    short: "Por calificar",
+    shortDetail: total ? (total === 1 ? "Una entrega" : `${total} entregas`) : "Nada pendiente",
+    tileValue: String(total),
+    tileIcon: "check",
+    tileDetail: !total ? "Nada pendiente" : total === 1 ? "Una entrega espera" : "Entregas esperan",
     href: only ? toGradeHref(only) : total ? ("/panel#por-calificar" as Route) : "/panel/aula",
-    action: !total ? "Ir al aula virtual" : only ? "Calificar" : "Ver la lista",
     label: `Por calificar: ${total}`,
   });
 
@@ -759,34 +941,48 @@ function teacherRings(today: TeacherTodayDto, plans: PlanBoardDto | null): RingC
     const { totals } = plans;
     const toDo = totals.sin_iniciar + totals.borrador + totals.devuelta;
     const delivered = totals.enviada + totals.aprobada;
-    const notes = [
-      totals.devuelta > 0 && `${plural(totals.devuelta, "devuelta", "devueltas")} con observaciones`,
-      totals.atrasadas > 0 && `${plural(totals.atrasadas, "atrasada", "atrasadas")}`,
-    ].filter(Boolean);
     rings.push(
       plans.dayOff
         ? {
             title: "Planificación",
-            center: <Icon name="calendar" className="size-7 text-brand-600" />,
+            center: "",
+            icon: "calendar",
             value: 0,
             tone: "none",
-            detail: "Esta semana no se pide planificación",
+            short: "Planificación",
+            shortDetail: "No se pide",
+            tileValue: "—",
+            tileIcon: "planner",
+            tileDetail: "Esta semana no se pide",
             href: "/panel/planificacion",
-            action: "Ver la planificación",
             label: "Planificación: esta semana no se pide",
           }
         : {
             title: "Planificación de la semana",
-            center: toDo ? `${delivered}/${toDo + delivered}` : CHECK,
+            center: `${delivered}/${toDo + delivered}`,
+            icon: toDo ? undefined : "check",
             value: toDo + delivered ? delivered / (toDo + delivered) : 1,
             tone: totals.atrasadas > 0 ? "bad" : toDo ? "warn" : "ok",
-            detail: notes.length
-              ? notes.join(" · ")
-              : toDo
-                ? `${toDo} por hacer · ${totals.enviada} en revisión`
-                : `Todo entregado · ${totals.enviada} en revisión`,
+            short: "Planificación",
+            shortDetail:
+              totals.atrasadas > 0
+                ? plural(totals.atrasadas, "atrasada", "atrasadas")
+                : totals.devuelta > 0
+                  ? plural(totals.devuelta, "devuelta", "devueltas")
+                  : toDo
+                    ? `${toDo} por hacer`
+                    : "Entregada",
+            tileValue: `${delivered}/${toDo + delivered}`,
+            tileIcon: "planner",
+            tileDetail:
+              totals.atrasadas > 0
+                ? plural(totals.atrasadas, "semana atrasada", "semanas atrasadas")
+                : totals.devuelta > 0
+                  ? `${plural(totals.devuelta, "devuelta", "devueltas")} con observaciones`
+                  : toDo
+                    ? `${toDo} por hacer · ${totals.enviada} en revisión`
+                    : `Todo entregado · ${totals.enviada} en revisión`,
             href: "/panel/planificacion",
-            action: toDo ? "Planificar" : "Ver la planificación",
             label: `Planificación: ${delivered} de ${toDo + delivered} entregadas`,
           },
     );
@@ -798,41 +994,22 @@ function teacherRings(today: TeacherTodayDto, plans: PlanBoardDto | null): RingC
     const complete = close.total > 0 && close.complete === close.total;
     rings.push({
       title: `Cierre del ${close.period.name}`,
-      center: complete ? CHECK : `${close.complete}/${close.total}`,
+      center: `${close.complete}/${close.total}`,
+      icon: complete ? "check" : undefined,
+      // El anillo se va llenando con las clases que ya tienen sus notas completas.
       value: close.total ? close.complete / close.total : 0,
       tone: complete ? "ok" : soon ? "warn" : "none",
-      detail: `${
-        close.daysToClose === 0 ? "Cierra hoy" : `Cierra en ${plural(close.daysToClose, "día", "días")}`
-      } · ${close.complete} de ${plural(close.total, "clase", "clases")} con notas completas`,
+      short: "Cierre",
+      shortDetail: close.daysToClose === 0 ? "Cierra hoy" : `En ${plural(close.daysToClose, "día", "días")}`,
+      tileValue: `${close.complete}/${close.total}`,
+      tileIcon: "target",
+      tileDetail:
+        close.daysToClose === 0 ? "Cierra hoy" : `Cierra en ${plural(close.daysToClose, "día", "días")}`,
       href: "/panel/cuaderno",
-      action: "Ir a tus notas",
       label: `Cierre de notas: ${close.complete} de ${close.total} clases completas`,
     });
   }
   return rings.sort((a, b) => URGENCY[a.tone] - URGENCY[b.tone]);
-}
-
-function RingGrid({ rings }: { rings: RingCard[] }) {
-  return (
-    <div className={`grid grid-cols-2 gap-3 ${rings.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
-      {rings.map((r) => (
-        <Link
-          key={r.title}
-          href={r.href}
-          className="card group flex flex-col items-center p-4 text-center transition hover:-translate-y-0.5 hover:shadow-md sm:p-5"
-        >
-          <ProgressRing value={r.value} tone={r.tone} label={r.label}>
-            {r.center}
-          </ProgressRing>
-          <span className="mt-3 text-sm font-semibold text-slate-900">{r.title}</span>
-          <span className="mt-0.5 line-clamp-2 text-xs text-slate-500">{r.detail}</span>
-          <span className="mt-auto pt-2 text-xs font-semibold text-brand-700 group-hover:underline">
-            {r.action} →
-          </span>
-        </Link>
-      ))}
-    </div>
-  );
 }
 
 const toGradeHref = (t: TeacherTodayDto["toGrade"][number]) =>
@@ -840,27 +1017,23 @@ const toGradeHref = (t: TeacherTodayDto["toGrade"][number]) =>
 
 function ToGrade({ today }: { today: TeacherTodayDto }) {
   return (
-    <section id="por-calificar" className="scroll-mt-24 space-y-3">
-      <SectionTitle>Por calificar</SectionTitle>
-      <ul className="card divide-y divide-slate-100">
+    <VivoCard id="por-calificar" className="scroll-mt-24" aria-labelledby="por-calificar-titulo">
+      <CardHead id="por-calificar-titulo" title="Por calificar" href="/panel/aula" link="Ver el aula" />
+      <ul className="mt-1 divide-y divide-slate-100 dark:divide-[#fff]/10">
         {today.toGrade.map((t) => (
           <li key={`${t.kind}-${t.id}`}>
-            <Link href={toGradeHref(t)} className="flex items-center gap-3 p-4 hover:bg-slate-50">
-              <span className="grid h-7 min-w-7 place-items-center rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-800">
-                {t.pending}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-slate-900">{t.title}</span>
-                <span className="block truncate text-sm text-slate-500">
-                  {t.kind === "examen" ? "Examen" : "Tarea"} · {t.label}
-                </span>
-              </span>
-              <Icon name="arrow" className="size-5 text-slate-400" />
-            </Link>
+            <VivoRow
+              color={t.kind === "examen" ? "lav" : "cie"}
+              icon={t.kind === "examen" ? "list" : "file"}
+              title={t.title}
+              detail={`${t.kind === "examen" ? "Examen" : "Tarea"} · ${t.label}`}
+              href={toGradeHref(t)}
+              end={<CountBadge>{t.pending}</CountBadge>}
+            />
           </li>
         ))}
       </ul>
-    </section>
+    </VivoCard>
   );
 }
 
@@ -941,12 +1114,6 @@ interface TileData {
 }
 
 // Rojo urgente, ámbar pendiente, verde al día; sin estado, el color del colegio.
-const TONES: Record<Tone, string> = {
-  ok: "bg-emerald-50 text-emerald-700",
-  warn: "bg-amber-50 text-amber-700",
-  bad: "bg-red-50 text-red-700",
-  none: "bg-brand-50 text-brand-700",
-};
 const STRIPES: Record<Tone, string> = {
   ok: "bg-emerald-500",
   warn: "bg-amber-500",
@@ -991,7 +1158,10 @@ function Tile({ tile, span }: { tile: TileData; span: string }) {
       <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1.5 ${STRIPES[tone]}`} />
       <span className="flex items-start justify-between gap-3">
         <span className="text-sm font-medium text-slate-600">{title}</span>
-        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${TONES[tone]}`}>
+        <span
+          style={colorVars(mosaicOf(tone))}
+          className="fila-icono grid size-9 shrink-0 place-items-center rounded-xl text-[#fff]"
+        >
           <Icon name={icon} className="size-5" />
         </span>
       </span>

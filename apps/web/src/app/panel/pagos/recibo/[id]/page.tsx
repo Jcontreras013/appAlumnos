@@ -171,7 +171,7 @@ export default async function ReceiptPage({ params, searchParams }: PageProps<"/
       )}
       {needsInvoice && fiscal?.enabled && (
         <section className="card space-y-3 p-4 print:hidden">
-          <h2 className="font-semibold text-slate-900">
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
             {p.invoice ? "Emitir otra factura" : "Este pago todavía no tiene factura"}
           </h2>
           {fiscal.activeRangeId ? (

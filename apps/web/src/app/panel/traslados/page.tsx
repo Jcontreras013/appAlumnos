@@ -26,7 +26,7 @@ export default async function TransfersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Traslados</h1>
+        <h1 className="titulo-pagina">Traslados</h1>
         <p className="mt-1 text-sm text-slate-500">
           Alumnos que llegan de otros centros de CONECTA. Para trasladar a un alumno a otro centro (use o no
           CONECTA), entra a su ficha. Si un alumno llega de un centro que no usa CONECTA, matricúlalo como
@@ -35,7 +35,9 @@ export default async function TransfersPage() {
       </div>
 
       <section className="space-y-3">
-        <h2 className="font-semibold text-slate-900">Por recibir ({pending.length})</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+          Por recibir ({pending.length})
+        </h2>
         {pending.length === 0 ? (
           <EmptyState kind="listo" title="No hay traslados por recibir">
             Cuando otro centro te envíe un alumno, aparecerá aquí para aceptarlo.

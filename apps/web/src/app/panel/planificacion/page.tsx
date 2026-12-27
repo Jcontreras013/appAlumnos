@@ -57,7 +57,7 @@ export default async function PlanningPage({ searchParams }: PageProps<"/panel/p
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Planificación semanal</h1>
+          <h1 className="titulo-pagina">Planificación semanal</h1>
           <p className="mt-1 text-sm text-slate-500">
             Semana del {formatWeekRange(week)}
             {(mine ?? board) && !(mine ?? board)?.dayOff && (
@@ -223,7 +223,7 @@ function SchoolBoard({
           hint="esperan tu revisión"
           tone={t.enviada > 0 ? "alert" : "ok"}
         />
-        <Kpi label="Aprobadas" value={t.aprobada} tone="neutral" />
+        <Kpi label="Aprobadas" value={t.aprobada} color="lav" />
         <Kpi
           label="Atrasadas"
           value={t.atrasadas}

@@ -22,7 +22,7 @@ export default async function InvoiceBookPage({ searchParams }: PageProps<"/pane
           <Link href="/panel/pagos" className="text-sm text-slate-500 hover:text-slate-900">
             ← Pagos
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-slate-900">Facturas de {monthLabel(month)}</h1>
+          <h1 className="titulo-pagina mt-2">Facturas de {monthLabel(month)}</h1>
           <p className="mt-1 text-sm text-slate-500">
             {book.issued} {book.issued === 1 ? "emitida" : "emitidas"}
             {book.voided > 0 && ` · ${book.voided} ${book.voided === 1 ? "anulada" : "anuladas"}`}. Los

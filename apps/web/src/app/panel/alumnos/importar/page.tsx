@@ -21,7 +21,7 @@ export default async function ImportPage() {
         <Link href="/panel/alumnos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Alumnos
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Importar alumnos desde Excel</h1>
+        <h1 className="titulo-pagina mt-2">Importar alumnos desde Excel</h1>
         <p className="mt-1 text-sm text-slate-500">
           Sube el listado del colegio y quedarán registrados y matriculados en el año{" "}
           {current?.name ?? "vigente"}. Primero verás una vista previa: no se guarda nada hasta que confirmes.
@@ -39,7 +39,7 @@ export default async function ImportPage() {
       ) : (
         <>
           <section className="card space-y-3 p-5 text-sm text-slate-700">
-            <h2 className="font-semibold text-slate-900">Cómo preparar el archivo</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Cómo preparar el archivo</h2>
             <ol className="list-decimal space-y-1 pl-5">
               <li>
                 Descarga la{" "}

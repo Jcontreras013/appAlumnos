@@ -21,7 +21,7 @@ export default async function MessagesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Mensajes</h1>
+          <h1 className="titulo-pagina">Mensajes</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
             Conversaciones con los maestros y la dirección del centro, sin dar tu número personal. Los
             mensajes quedan guardados y no se borran.

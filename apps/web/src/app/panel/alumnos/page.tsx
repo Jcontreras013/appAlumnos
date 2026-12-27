@@ -85,7 +85,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
+          <h1 className="titulo-pagina">
             {teacherEnroll ? "Matrícula" : teacher ? "Mis alumnos" : "Alumnos"}
           </h1>
           {teacher && (
@@ -242,7 +242,7 @@ export default async function StudentsPage({ searchParams }: PageProps<"/panel/a
             >
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Alumno</th>
                       <th className="px-4 py-3 font-semibold">Sección</th>

@@ -17,7 +17,7 @@ export default async function SchoolSettingsPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
         <SettingsBack />
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Datos del centro</h1>
+        <h1 className="titulo-pagina mt-2">Datos del centro</h1>
         <p className="mt-1 text-sm text-slate-500">
           El logo y el color aparecen en el panel de todo el personal, las familias y los alumnos, y el logo
           también en los documentos en PDF.
@@ -41,14 +41,14 @@ export default async function SchoolSettingsPage() {
       </section>
 
       <section className="card p-5">
-        <h2 className="mb-4 font-semibold text-slate-900">
+        <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">
           {school.logoVersion ? "Cambiar logo" : "Subir logo"}
         </h2>
         <LogoForm />
       </section>
 
       <section className="card p-5">
-        <h2 className="font-semibold text-slate-900">Color del colegio</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Color del colegio</h2>
         <p className="mb-4 mt-1 text-sm text-slate-500">
           Elige el color que más se parezca al de su escudo o uniforme. Toque uno para verlo antes de guardar.
         </p>
