@@ -33,7 +33,7 @@ export default async function AttendancePage({
         <a href={back} className="text-sm text-slate-500 hover:text-slate-900">
           ← {back === "/panel/cuaderno" ? "Asistencia y notas" : "Seguimiento"}
         </a>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Asistencia · {sheet.section.label}</h1>
+        <h1 className="titulo-pagina mt-2">Asistencia · {sheet.section.label}</h1>
         <p className="mt-1 text-sm text-slate-500">
           {sheet.students.length} alumnos
           {!sheet.canEdit && " · Solo lectura: la toma quien da clases en esta sección"}

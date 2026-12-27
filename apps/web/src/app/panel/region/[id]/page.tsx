@@ -99,7 +99,7 @@ export default async function RegionSchoolPage({ params, searchParams }: PagePro
             className="size-16"
           />
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">{summary.schoolName}</h1>
+            <h1 className="titulo-pagina">{summary.schoolName}</h1>
             <p className="text-sm text-slate-500">
               {summary.districtName ? `Distrito ${summary.districtName}` : "Sin distrito"} ·{" "}
               {summary.schoolYear ? `Año lectivo ${summary.schoolYear}` : "Sin año lectivo configurado"} ·{" "}
@@ -401,14 +401,14 @@ export default async function RegionSchoolPage({ params, searchParams }: PagePro
       </section>
 
       <section className="card overflow-hidden">
-        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
           ¿Quién da cada clase?
         </h2>
         <CoverageTable rows={coverage.rows} />
       </section>
 
       <section className="card overflow-hidden">
-        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
           Dirección y personal
         </h2>
         {staff.length === 0 ? (
@@ -442,7 +442,7 @@ export default async function RegionSchoolPage({ params, searchParams }: PagePro
       </section>
 
       <section className="card overflow-hidden">
-        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+        <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
           Matrícula por sección
         </h2>
         <ul className="grid gap-px bg-slate-100 sm:grid-cols-2 lg:grid-cols-3">

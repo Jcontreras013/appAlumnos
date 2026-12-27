@@ -86,7 +86,7 @@ export default async function TaskPage({
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold text-slate-900">
+            <h1 className="titulo-pagina flex flex-wrap items-center gap-2">
               {task.title}
               <PublishBadge task={task} />
             </h1>
@@ -427,7 +427,7 @@ function TurnedInMark({ done, files }: { done: boolean; files: number }) {
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="card overflow-hidden">
-      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+      <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
         {title}
       </h2>
       {children}

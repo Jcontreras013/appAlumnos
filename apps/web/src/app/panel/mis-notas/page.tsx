@@ -30,7 +30,7 @@ export default async function MyGradesPage() {
       <div className="flex items-center gap-4">
         <StudentPhoto id={student.id} name={student.name} photoVersion={student.photoVersion} size="lg" />
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Mis notas</h1>
+          <h1 className="titulo-pagina">Mis notas</h1>
           <p className="text-sm text-slate-500">
             {student.sectionLabel ?? "Sin matrícula vigente"} · Año {student.schoolYearName ?? "—"}
             {period && ` · ${period.name}`}

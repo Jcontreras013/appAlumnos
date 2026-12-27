@@ -72,11 +72,17 @@ export default async function FollowUpPage({ searchParams }: PageProps<"/panel/s
           tone={behind ? "alert" : pending === 0 && gradeProgress.total > 0 ? "ok" : "neutral"}
           hint={pending > 0 ? `${pending} por completar` : "listas para el SACE"}
         />
-        <Kpi label="Asistencia (7 días)" value={pct(attendance.rate7d)} hint="tarde cuenta como asistió" />
+        <Kpi
+          color="men"
+          label="Asistencia (7 días)"
+          value={pct(attendance.rate7d)}
+          hint="tarde cuenta como asistió"
+        />
         {attendance.dayOff ? (
-          <Kpi label="Asistencia tomada hoy" value="Sin clases" hint={attendance.dayOff.name} />
+          <Kpi color="lav" label="Asistencia tomada hoy" value="Sin clases" hint={attendance.dayOff.name} />
         ) : (
           <Kpi
+            color="amb"
             label="Asistencia tomada hoy"
             value={`${attendance.sectionsRecordedToday} / ${attendance.sections}`}
             hint="secciones"
@@ -268,7 +274,9 @@ export default async function FollowUpPage({ searchParams }: PageProps<"/panel/s
 
       {sections.length > 0 && periodInfo && (
         <section className="card p-5">
-          <h2 className="font-semibold text-slate-900">Cuadro de calificaciones para el SACE</h2>
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+            Cuadro de calificaciones para el SACE
+          </h2>
           <p className="mt-1 text-sm text-slate-500">
             Descarga la nota de cada alumno por materia (con su número de identidad) para pasarla al SACE o
             imprimirla. Se descarga en Excel, con la identidad completa (sin perder el cero inicial).
@@ -311,7 +319,7 @@ export default async function FollowUpPage({ searchParams }: PageProps<"/panel/s
 function Title({ subtitle }: { subtitle: ReactNode }) {
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-slate-900">Seguimiento del centro</h1>
+      <h1 className="titulo-pagina">Seguimiento del centro</h1>
       <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
     </div>
   );

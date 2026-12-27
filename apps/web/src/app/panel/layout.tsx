@@ -312,7 +312,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         <NativeAppBridge notify={!gated && is(...PUSH_ROLES)} />
         {/* En el celular la barra va escondida (botón ☰ del encabezado); en la computadora se ve, y el botón
           del encabezado la esconde o la muestra. */}
-        <aside className="hidden border-r border-slate-200 bg-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:group-data-[barra=oculta]/panel:hidden print:hidden">
+        <aside className="hidden border-r border-slate-200 bg-white dark:border-[#fff]/10 dark:bg-[#0a1022]/45 dark:backdrop-blur-xl md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:group-data-[barra=oculta]/panel:hidden print:hidden">
           <div className="mx-4 mb-4 mt-6 flex items-center gap-2 px-1 font-semibold md:mb-8">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600 text-sm text-white">
               {APP_MARK}
@@ -339,7 +339,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
         </aside>
 
         <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-8 md:static print:hidden">
+          <header className="sticky top-0 z-30 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur-md dark:border-[#fff]/10 dark:bg-[#0a1022]/60 dark:backdrop-blur-xl py-3 sm:px-8 md:static print:hidden">
             <div className="flex min-w-0 items-center gap-3">
               {!gated && <SidebarToggle hidden={sidebarHidden} />}
               {!gated && (
@@ -460,15 +460,13 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           )}
           <main
             className={`mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-8 print:max-w-none print:p-0 ${
-              !gated && bottom.length ? "pb-28 md:pb-8" : ""
+              !gated && bottom.length ? "pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8" : ""
             }`}
           >
             {!gated && <BiometricOffer />}
             {unlicensed ? (
               <div className="max-w-2xl space-y-4" role="alert">
-                <h1 className="text-2xl font-semibold text-slate-900">
-                  Esta instalación no tiene una licencia válida
-                </h1>
+                <h1 className="titulo-pagina">Esta instalación no tiene una licencia válida</h1>
                 <p className="text-sm text-slate-600">
                   {APP_NAME} no puede usarse hasta que la licencia esté al día. Los datos del centro están
                   guardados y no se pierde nada.
@@ -486,9 +484,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
               // Entró con la contraseña temporal que le dio el centro: primero la cambia.
               <div className="space-y-4">
                 <div>
-                  <h1 className="text-2xl font-semibold text-slate-900">
-                    {t.shell.welcome(user.name.split(" ")[0] ?? "")}
-                  </h1>
+                  <h1 className="titulo-pagina">{t.shell.welcome(user.name.split(" ")[0] ?? "")}</h1>
                   <p className="mt-1 max-w-xl text-sm text-slate-500">{t.shell.temporaryText}</p>
                 </div>
                 <div className="card p-5">
@@ -498,9 +494,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             ) : mfa.setupRequired ? (
               <div className="space-y-4">
                 <div>
-                  <h1 className="text-2xl font-semibold text-slate-900">
-                    Activa la verificación en dos pasos
-                  </h1>
+                  <h1 className="titulo-pagina">Activa la verificación en dos pasos</h1>
                   <p className="mt-1 max-w-2xl text-sm text-slate-500">
                     Tu cuenta ve los datos de muchos centros. Para protegerla, además de la contraseña te
                     pediremos un código de tu teléfono al entrar. Toma un par de minutos y se hace una sola

@@ -54,7 +54,7 @@ export default async function AdmissionDetailPage({ params }: PageProps<"/panel/
           ← Admisiones
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">{a.studentName}</h1>
+          <h1 className="titulo-pagina">{a.studentName}</h1>
           <span className={`rounded-full px-3 py-1 text-sm font-medium ${STATUS_TONE[a.status]}`}>
             {ADMISSION_STATUS_LABELS[a.status]}
           </span>
@@ -149,7 +149,7 @@ export default async function AdmissionDetailPage({ params }: PageProps<"/panel/
         <aside className="space-y-6">
           {a.status === "matriculada" ? (
             <section className="card space-y-2 p-5">
-              <h2 className="font-semibold text-slate-900">Matriculado</h2>
+              <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Matriculado</h2>
               <p className="text-sm text-slate-600">
                 El alumno y su responsable ya están en Alumnos y familias.
               </p>
@@ -163,7 +163,7 @@ export default async function AdmissionDetailPage({ params }: PageProps<"/panel/
             <>
               {a.status === "aceptada" && (
                 <section className="card space-y-3 p-5">
-                  <h2 className="font-semibold text-slate-900">Matricular</h2>
+                  <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Matricular</h2>
                   <p className="text-sm text-slate-600">
                     Crea al alumno con su responsable (si ya es de la familia de otro alumno, se reutiliza) y
                     lo inscribe en la sección.
@@ -181,7 +181,7 @@ export default async function AdmissionDetailPage({ params }: PageProps<"/panel/
                 </section>
               )}
               <section className="card space-y-3 p-5">
-                <h2 className="font-semibold text-slate-900">Respuesta</h2>
+                <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Respuesta</h2>
                 <AdmissionStatusForm
                   id={a.id}
                   status={a.status}

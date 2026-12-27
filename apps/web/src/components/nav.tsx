@@ -151,14 +151,17 @@ export function Nav({
         href={item.href}
         title={item.label}
         aria-current={active ? "page" : undefined}
-        className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium leading-snug transition ${
-          active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        // La opción abierta, como en la barra de abajo: en el color del colegio (vidrio claro en oscuro).
+        className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-medium leading-snug transition ${
+          active
+            ? "bg-brand-600 font-semibold text-white shadow-[0_6px_16px_-8px_var(--color-brand-600)] dark:bg-[#fff]/14 dark:shadow-none"
+            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-[#fff]/[0.07]"
         }`}
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <Icon
             name={iconForHref(item.href as string)}
-            className={`size-[18px] shrink-0 ${active ? "text-brand-600" : "text-slate-400"}`}
+            className={`size-[18px] shrink-0 ${active ? "text-white" : "text-slate-400"}`}
           />
           <span className="min-w-0">{item.label}</span>
         </span>

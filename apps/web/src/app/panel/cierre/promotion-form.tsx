@@ -63,7 +63,7 @@ export function PromotionForm({
         return (
           <section key={s.id} className="card space-y-4 p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="font-semibold text-slate-900">{s.label}</h2>
+              <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{s.label}</h2>
               <p className="text-sm text-slate-600">
                 {counts.promovido} promovidos · {counts.repite} repiten
                 {counts.pendiente > 0 && (
@@ -163,7 +163,7 @@ export function PromotionForm({
 
       {result && (
         <section className="card space-y-3 p-5" aria-live="polite">
-          <h2 className="font-semibold text-slate-900">
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
             {result.dryRun
               ? `Así quedaría ${toSchoolYearName}`
               : `Listo: ${result.enrolled} alumnos matriculados en ${toSchoolYearName}`}

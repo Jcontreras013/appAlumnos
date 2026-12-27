@@ -40,6 +40,9 @@
 :root {
   @variant dark {
     color-scheme: dark;
+    --tarjeta-fondo: rgb(255 255 255 / 0.07);
+    --tarjeta-borde: rgb(255 255 255 / 0.14);
+    --tarjeta-sombra: inset 0 1px 0 rgb(255 255 255 / 0.1);
     --superficie: #111a2b;
     --color-white: var(--superficie);
     --color-slate-50: #0b1120;
@@ -208,29 +211,274 @@
   }
 }
 
-/* Utilidades propias (Tailwind v4): se usan como cualquier clase y se pueden combinar con otras. */
+/*
+ * Utilidades propias (Tailwind v4): se usan como cualquier clase y se pueden combinar con otras.
+ * Llevan el estilo «Color vivo» (claro) y «Aurora» (oscuro) a todas las ventanas: tarjetas redondeadas
+ * con sombra suave, botón principal en el color del colegio (degradado verde a celeste en oscuro) y
+ * campos, tablas y botones secundarios de vidrio en oscuro.
+ */
 @utility input {
-  @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100;
+  @apply block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  @variant dark {
+    border-color: rgb(255 255 255 / 0.14);
+    background-color: rgb(255 255 255 / 0.06);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  }
 }
 
 @utility label {
-  @apply mb-1 block text-sm font-medium text-slate-700;
+  @apply mb-1 block text-sm font-semibold text-slate-700;
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 @utility btn-primary {
-  @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700 dark:hover:bg-brand-500;
+  @apply btn bg-brand-600 text-white hover:bg-brand-700;
+  box-shadow: 0 6px 16px -8px var(--color-brand-600);
+  /* En oscuro «white» es la superficie: la letra del botón se fija en blanco, con una sombra que la marca. */
+  @variant dark {
+    color: #fff;
+    text-shadow: 0 1px 2px rgb(7 24 51 / 0.35);
+    background-image: linear-gradient(90deg, #10a37f, #4cc3ff);
+    box-shadow: 0 8px 20px -10px rgb(76 195 255 / 0.8);
+    &:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+  }
 }
 
 @utility btn-secondary {
-  @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50;
+  @apply btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  @variant dark {
+    border-color: rgb(255 255 255 / 0.16);
+    background-color: rgb(255 255 255 / 0.08);
+    color: #e6ebf2;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    &:hover {
+      background-color: rgb(255 255 255 / 0.14);
+    }
+  }
 }
 
+/*
+ * Aurora: en oscuro las tarjetas son de vidrio sobre el fondo de colores. Va por variables (y no con
+ * `dark:`) para que una tarjeta con su propio color (border-l-4 de la materia, bg-brand-50/40) lo conserve.
+ */
 @utility card {
-  @apply rounded-xl border border-slate-200 bg-white shadow-sm;
+  @apply border;
+  border-radius: 18px;
+  border-color: var(--tarjeta-borde, rgb(15 23 42 / 0.07));
+  background-color: var(--tarjeta-fondo, var(--color-white));
+  box-shadow: var(--tarjeta-sombra, 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -14px rgb(15 23 42 / 0.14));
+}
+
+/* El título de cada ventana: grande y fuerte, como el saludo de Inicio. */
+@utility titulo-pagina {
+  font-size: 1.625rem;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-slate-900);
+}
+
+/*
+ * Las tablas de las tarjetas: el encabezado en letras pequeñas y, en oscuro, sobre vidrio (el gris de
+ * fondo se vería como una franja negra). Las que se quedan pegadas arriba al bajar siguen siendo sólidas.
+ */
+#panel-raiz thead[class*="bg-slate-50"]:not(.sticky) {
+  @variant dark {
+    background-color: rgb(255 255 255 / 0.05);
+  }
+}
+
+/*
+ * Aurora: los recuadros blancos o grises dentro de una tarjeta (plantillas, respuestas, filas) también son
+ * de vidrio, no bloques casi negros. Lo que flota o se queda pegado al bajar sigue sólido para tapar lo de atrás.
+ */
+#panel-raiz :is(.card, .tarjeta-vivo) :is(.bg-white, .bg-slate-50):not(.sticky, .absolute, .fixed) {
+  @variant dark {
+    background-color: rgb(255 255 255 / 0.05);
+  }
+}
+
+/*
+ * ── «Color vivo» (claro) y «Aurora» (oscuro) ──
+ * Claro: el fondo lleva un velo muy suave del color del colegio (más notorio arriba, se desvanece hacia
+ * abajo); la tarjeta principal va en azul marino y los mosaicos en colores con significado (rojo atención,
+ * naranja cuidado, verde va bien, azul pendientes, violeta pagos y fechas), iguales en todos los colegios.
+ * Oscuro: fondo con manchas de luz (violeta, celeste, verde) y tarjetas de vidrio, igual para todos.
+ * El fondo es una capa fija detrás del panel: no se estira con páginas largas.
+ */
+#panel-raiz {
+  &::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        130% 42% at 100% 0%,
+        color-mix(in srgb, var(--color-brand-500) 17%, transparent) 0%,
+        transparent 70%
+      ),
+      radial-gradient(
+        100% 30% at 0% 100%,
+        color-mix(in srgb, var(--color-brand-500) 9%, transparent) 0%,
+        transparent 70%
+      ),
+      color-mix(in srgb, var(--color-brand-500) 4%, #f5f7fb);
+  }
+  @variant dark {
+    &::before {
+      background:
+        radial-gradient(circle at 12% 8%, rgb(109 124 255 / 0.55), transparent 38%),
+        radial-gradient(circle at 95% 32%, rgb(76 195 255 / 0.42), transparent 40%),
+        radial-gradient(circle at 20% 78%, rgb(16 163 127 / 0.42), transparent 42%),
+        radial-gradient(circle at 90% 95%, rgb(139 92 246 / 0.35), transparent 40%), #0a1022;
+    }
+  }
+}
+@media print {
+  #panel-raiz::before {
+    display: none;
+  }
+}
+
+/* Vidrio de Aurora (en claro no hace nada: cada pieza pone su propio fondo). */
+@utility vidrio {
+  @variant dark {
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    backdrop-filter: blur(18px);
+  }
+}
+
+/* La tarjeta principal de Inicio: azul marino en claro, vidrio en oscuro. */
+@utility hero-vivo {
+  border-radius: 26px;
+  color: #e6ebf2;
+  background: radial-gradient(120% 90% at 100% 0%, #1b3a6b 0%, #0b1426 62%);
+  box-shadow: 0 16px 34px -18px rgb(7 24 51 / 0.8);
+  @variant dark {
+    border-radius: 24px;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    backdrop-filter: blur(18px);
+  }
+}
+
+/* Las tarjetas anchas de Inicio: blancas en claro, vidrio en oscuro. */
+@utility tarjeta-vivo {
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  @variant dark {
+    border-radius: 24px;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+}
+
+/*
+ * Un mosaico de color (--c el color, --g1 y --g2 el degradado). Claro: degradado con letras blancas y un
+ * círculo de adorno. Oscuro: vidrio con el ícono de color que brilla y una raya de color abajo.
+ */
+@utility mosaico {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--g1), var(--g2));
+  text-shadow: 0 1px 2px rgb(15 23 42 / 0.18);
+  &::after {
+    content: "";
+    position: absolute;
+    right: -26px;
+    top: -26px;
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.14);
+    pointer-events: none;
+  }
+  @variant dark {
+    color: #e6ebf2;
+    text-shadow: none;
+    border: 1px solid rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    &::after {
+      top: auto;
+      right: 14px;
+      left: 14px;
+      bottom: 0;
+      width: auto;
+      height: 3px;
+      border-radius: 3px 3px 0 0;
+      background: var(--c);
+      box-shadow: 0 0 12px var(--c);
+    }
+  }
+}
+@utility mosaico-icono {
+  background: rgb(255 255 255 / 0.22);
+  @variant dark {
+    background: var(--c);
+    box-shadow: 0 0 14px var(--c);
+  }
+}
+
+/* El ícono de un renglón de lista: degradado en claro; en oscuro, color sólido que brilla. */
+@utility fila-icono {
+  background: linear-gradient(135deg, var(--g1), var(--g2));
+  @variant dark {
+    background: var(--c);
+    box-shadow: 0 0 14px var(--c);
+  }
+}
+
+/* El botón principal: el color del colegio en claro; degradado verde a celeste en oscuro (Aurora). */
+@utility boton-vivo {
+  color: #fff;
+  background: var(--color-brand-600);
+  box-shadow: 0 8px 24px -8px var(--color-brand-600);
+  @variant dark {
+    text-shadow: 0 1px 2px rgb(7 24 51 / 0.35);
+    background: linear-gradient(90deg, #10a37f, #4cc3ff);
+    box-shadow: 0 10px 26px -10px rgb(76 195 255 / 0.8);
+  }
+}
+/* El botón de al lado, sobre la tarjeta principal (azul marino o vidrio). */
+@utility boton-vivo-suave {
+  color: #fff;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.1);
+}
+/* Botones pequeños («Enterado»): azul marino en claro, degradado en oscuro. */
+@utility pastilla-vivo {
+  color: #fff;
+  background: #0b1426;
+  @variant dark {
+    background: linear-gradient(90deg, #10a37f, #4cc3ff);
+  }
+}
+/* Los números de la cuenta regresiva: blancos en claro y con brillo celeste en oscuro. */
+@utility cifra-vivo {
+  color: #fff;
+  @variant dark {
+    background: linear-gradient(180deg, #fff, #9fd8ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 }
 
 /* ── Documentos (editor y hoja impresa): el mismo aspecto en los dos ── */
@@ -369,6 +617,16 @@
   transform-origin: left center;
   animation: barra-crece 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+/* Las barras verticales (Mis materias) crecen desde abajo. */
+@keyframes barra-sube {
+  from {
+    transform: scaleY(0);
+  }
+}
+.barra-v {
+  transform-origin: center bottom;
+  animation: barra-sube 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 @keyframes confeti-cae {
   0% {
     transform: translate3d(0, -10vh, 0) rotate(0deg);
@@ -424,6 +682,7 @@
   .esqueleto,
   .anillo,
   .barra,
+  .barra-v,
   .festejo,
   .sello,
   .en-vivo {

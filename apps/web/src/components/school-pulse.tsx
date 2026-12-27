@@ -5,12 +5,11 @@ import {
   type MonthCollectionDto,
   type SchoolFollowUpDto,
 } from "@escolar/shared";
-import type { Route } from "next";
-import Link from "next/link";
 import { startConversationAction } from "@/app/panel/mensajes/actions";
 import { CountUp } from "@/components/count-up";
-import { ProgressRing, type RingTone } from "@/components/progress-ring";
+import type { RingTone } from "@/components/progress-ring";
 import { RemindTeachers } from "@/components/remind-teachers";
+import { Mosaic, MosaicGrid, mosaicOf } from "@/components/vivo";
 
 const pct = (n: number) => Math.round(n * 100);
 
@@ -18,39 +17,10 @@ const pct = (n: number) => Math.round(n * 100);
 const attendanceTone = (rate: number | null): RingTone =>
   rate === null ? "none" : rate >= 0.95 ? "ok" : rate >= 0.85 ? "warn" : "bad";
 
-function Gauge({
-  href,
-  value,
-  tone,
-  center,
-  title,
-  detail,
-  label,
-}: {
-  href: Route;
-  value: number;
-  tone: RingTone;
-  center: React.ReactNode;
-  title: string;
-  detail: string;
-  label: string;
-}) {
-  return (
-    <Link href={href} className="flex items-center gap-3 rounded-2xl p-3 transition hover:bg-slate-50">
-      <ProgressRing value={value} tone={tone} size={72} stroke={8} label={label}>
-        <span className="text-sm font-bold text-slate-900">{center}</span>
-      </ProgressRing>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold text-slate-900">{title}</span>
-        <span className="block text-xs text-slate-500">{detail}</span>
-      </span>
-    </Link>
-  );
-}
-
 /**
  * «Pulso del centro»: de un vistazo, la asistencia de hoy, el cobro del mes, el avance de notas del
- * parcial y cuántos alumnos necesitan apoyo. Los números suben y los anillos se llenan al aparecer.
+ * parcial y cuántos alumnos necesitan apoyo, en mosaicos de color como los de Inicio (rojo atención,
+ * naranja cuidado, verde va bien, azul y violeta sin alarma). Los números suben al aparecer.
  */
 export function PulseRings({
   follow,
@@ -62,64 +32,59 @@ export function PulseRings({
   const { attendance, gradeProgress, period, daysToClose } = follow;
   const risk = follow.studentsAtRisk.length;
   const collected = collection && collection.dueCents > 0 ? collection.paidCents / collection.dueCents : null;
+  const gradesTone: RingTone = !gradeProgress.total
+    ? "none"
+    : gradeProgress.complete === gradeProgress.total
+      ? "ok"
+      : daysToClose !== null && daysToClose <= 7
+        ? "warn"
+        : "none";
   return (
-    <div className="card grid gap-1 p-2 sm:grid-cols-2 xl:grid-cols-4">
+    <MosaicGrid className="lg:grid-cols-4">
       {attendance.dayOff ? (
-        <Gauge
-          href="/panel/calendario"
-          value={0}
-          tone="none"
-          center="—"
-          title="Hoy no hay clases"
-          detail={attendance.dayOff.name}
+        <Mosaic
+          color="lav"
+          icon="calendar"
+          value="—"
           label="Hoy no hay clases"
+          detail={attendance.dayOff.name}
+          href="/panel/calendario"
         />
       ) : (
-        <Gauge
-          href="/panel/seguimiento"
-          value={attendance.todayRate ?? 0}
-          tone={attendanceTone(attendance.todayRate)}
-          center={
+        <Mosaic
+          color={attendance.todayRate === null ? "cie" : mosaicOf(attendanceTone(attendance.todayRate))}
+          icon="clipboard"
+          value={
             attendance.todayRate === null ? "—" : <CountUp value={pct(attendance.todayRate)} suffix="%" />
           }
-          title="Asistencia de hoy"
+          label="Asistencia de hoy"
           detail={`${attendance.sectionsRecordedToday} de ${attendance.sections} secciones pasaron lista`}
-          label={`Asistencia de hoy: ${attendance.todayRate === null ? "sin datos" : `${pct(attendance.todayRate)} %`}`}
+          href="/panel/seguimiento"
         />
       )}
       {collection && (
-        <Gauge
-          href="/panel/pagos"
-          value={collected ?? 0}
-          tone={collected === null ? "none" : collected >= 0.8 ? "ok" : collected >= 0.5 ? "warn" : "bad"}
-          center={collected === null ? "—" : <CountUp value={pct(collected)} suffix="%" />}
-          title="Cobro del mes"
+        <Mosaic
+          color={collected === null ? "lav" : collected >= 0.8 ? "men" : collected >= 0.5 ? "amb" : "ros"}
+          icon="wallet"
+          value={collected === null ? "—" : <CountUp value={pct(collected)} suffix="%" />}
+          label="Cobro del mes"
           detail={
             collection.dueCents
               ? `${formatLempiras(collection.paidCents)} de ${formatLempiras(collection.dueCents)}`
-              : "No vence ningún cobro este mes"
+              : "No vence ningún cobro"
           }
-          label={`Cobro del mes: ${collected === null ? "sin cobros" : `${pct(collected)} %`}`}
+          href="/panel/pagos"
         />
       )}
-      <Gauge
-        href="/panel/seguimiento"
-        value={gradeProgress.total ? gradeProgress.complete / gradeProgress.total : 0}
-        tone={
-          !gradeProgress.total
-            ? "none"
-            : gradeProgress.complete === gradeProgress.total
-              ? "ok"
-              : daysToClose !== null && daysToClose <= 7
-                ? "warn"
-                : "none"
-        }
-        center={
+      <Mosaic
+        color={mosaicOf(gradesTone)}
+        icon="grades"
+        value={
           <>
             <CountUp value={gradeProgress.complete} />/{gradeProgress.total}
           </>
         }
-        title={`Notas del ${period?.name ?? "parcial"}`}
+        label={`Notas del ${period?.name ?? "parcial"}`}
         detail={
           daysToClose === null || daysToClose < 0
             ? "Clases con las notas completas"
@@ -127,29 +92,17 @@ export function PulseRings({
               ? "El cierre es hoy"
               : `Cierre en ${daysToClose} ${daysToClose === 1 ? "día" : "días"}`
         }
-        label={`Notas completas: ${gradeProgress.complete} de ${gradeProgress.total} clases`}
-      />
-      <Link
         href="/panel/seguimiento"
-        className="flex items-center gap-3 rounded-2xl p-3 transition hover:bg-slate-50"
-      >
-        <span
-          className={`grid size-[72px] shrink-0 place-items-center rounded-full text-2xl font-bold ${
-            risk ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"
-          }`}
-        >
-          <CountUp value={risk} />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-semibold text-slate-900">
-            {risk === 1 ? "Alumno necesita apoyo" : "Alumnos necesitan apoyo"}
-          </span>
-          <span className="block text-xs text-slate-500">
-            {risk ? "Por notas o por faltas" : "Ninguno por ahora"}
-          </span>
-        </span>
-      </Link>
-    </div>
+      />
+      <Mosaic
+        color={risk ? "ros" : "men"}
+        icon={risk ? "alert" : "check"}
+        value={<CountUp value={risk} />}
+        label={risk === 1 ? "Alumno necesita apoyo" : "Necesitan apoyo"}
+        detail={risk ? "Por notas o por faltas" : "Ninguno por ahora"}
+        href="/panel/seguimiento"
+      />
+    </MosaicGrid>
   );
 }
 

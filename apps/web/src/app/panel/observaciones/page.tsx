@@ -47,7 +47,7 @@ export default async function ObservationsPage({ searchParams }: PageProps<"/pan
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Observaciones de boleta</h1>
+        <h1 className="titulo-pagina">Observaciones de boleta</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">
           El comentario de cada alumno en el parcial. Lo que guardes aparece en la boleta que ve la familia.
           {data?.assistant.enabled &&

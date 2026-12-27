@@ -36,7 +36,7 @@ export default async function GradebookPage({
         <a href={back} className="text-sm text-slate-500 hover:text-slate-900">
           ← {back === "/panel/cuaderno" ? "Asistencia y notas" : "Seguimiento"}
         </a>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">
+        <h1 className="titulo-pagina mt-2">
           {assignment.subjectName} · {assignment.sectionLabel}
         </h1>
         <p className="mt-1 text-sm text-slate-500">

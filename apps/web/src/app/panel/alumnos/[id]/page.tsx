@@ -125,7 +125,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
           )}
           <div className="min-w-0 flex-1 pt-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold text-slate-900">
+              <h1 className="titulo-pagina">
                 {student.firstNames} {student.lastNames}
               </h1>
               {current?.status === "activa" ? (
@@ -534,7 +534,7 @@ export default async function StudentPage({ params, searchParams }: PageProps<"/
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="card p-5">
-      <h2 className="mb-4 font-semibold text-slate-900">{title}</h2>
+      <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">{title}</h2>
       {children}
     </section>
   );

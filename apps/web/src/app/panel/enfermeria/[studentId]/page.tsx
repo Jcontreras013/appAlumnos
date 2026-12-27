@@ -56,7 +56,7 @@ export default async function HealthRecordPage({ params }: PageProps<"/panel/enf
         </Link>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">{record.studentName}</h1>
+            <h1 className="titulo-pagina">{record.studentName}</h1>
             <p className="text-sm text-slate-500">{record.sectionLabel ?? "Sin matrícula vigente"}</p>
           </div>
           {REFERRERS.includes(user.role) && (
@@ -87,7 +87,7 @@ export default async function HealthRecordPage({ params }: PageProps<"/panel/enf
       )}
 
       <section className="card p-4">
-        <h2 className="font-semibold text-slate-900">A quién llamar</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">A quién llamar</h2>
         <ul className="mt-2 space-y-2 text-sm">
           {record.emergencyName && (
             <li className="flex flex-wrap items-center gap-x-3">

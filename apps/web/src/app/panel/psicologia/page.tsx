@@ -32,7 +32,7 @@ export default async function CounselingPage({ searchParams }: PageProps<"/panel
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Psicología y orientación</h1>
+        <h1 className="titulo-pagina">Psicología y orientación</h1>
         <p className="mt-1 text-sm text-slate-500">
           {psych
             ? "Lo que escribes en el expediente solo lo lee el personal de psicología. La dirección ve cuántas atenciones hubo, no qué dicen."

@@ -34,7 +34,7 @@ export default async function AdmissionPage({ params }: PageProps<"/admision/[sl
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Solicitud de admisión {info.schoolYearName}</h1>
+        <h1 className="titulo-pagina">Solicitud de admisión {info.schoolYearName}</h1>
         <p className="mt-1 text-sm text-slate-600">
           Llena los datos del alumno y de la persona responsable. Al terminar recibirás un código para subir
           los documentos y ver la respuesta del centro.

@@ -48,7 +48,7 @@ export default async function CalendarPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Calendario escolar</h1>
+        <h1 className="titulo-pagina">Calendario escolar</h1>
         <p className="mt-1 text-sm text-slate-500">
           {schoolYear
             ? `Año lectivo ${schoolYear.name}: del ${formatDay(schoolYear.startsOn)} al ${formatDay(schoolYear.endsOn)}. `

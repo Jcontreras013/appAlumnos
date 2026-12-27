@@ -20,10 +20,10 @@ export default async function PaymentSettingsPage() {
         <Link href="/panel/pagos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Pagos
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Configurar pagos</h1>
+        <h1 className="titulo-pagina mt-2">Configurar pagos</h1>
       </div>
       <section className="card space-y-3 p-5">
-        <h2 className="font-semibold text-slate-900">Recordatorios de pago</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Recordatorios de pago</h2>
         <p className="text-sm text-slate-600">
           CONECTA le avisa al teléfono a la familia cuando un pago está por vencer y, si no paga, al día
           siguiente de vencer y luego cada semana (hasta tres veces). El aviso no dice montos: la familia abre
@@ -33,7 +33,7 @@ export default async function PaymentSettingsPage() {
         <PaymentRemindersForm reminders={settings.reminders} />
       </section>
       <section className="card space-y-3 p-5">
-        <h2 className="font-semibold text-slate-900">Depósitos y transferencias</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Depósitos y transferencias</h2>
         <p className="text-sm text-slate-600">
           Las familias que depositan o transfieren avisan desde CONECTA con el número de referencia y la foto
           del comprobante. La secretaría lo confirma en «Pagos por confirmar» y se genera el recibo.
@@ -48,7 +48,7 @@ export default async function PaymentSettingsPage() {
         </p>
       </div>
       <section className="card space-y-3 p-5 text-sm text-slate-600">
-        <h2 className="font-semibold text-slate-900">Dónde están los datos</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Dónde están los datos</h2>
         <ol className="list-decimal space-y-1 pl-5">
           <li>
             Entra a tu cuenta de Tilopay (admin.tilopay.com) → <strong>Integraciones de plataforma</strong>.

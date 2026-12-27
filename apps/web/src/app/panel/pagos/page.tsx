@@ -57,7 +57,7 @@ export default async function PaymentsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Pagos</h1>
+          <h1 className="titulo-pagina">Pagos</h1>
           <p className="mt-1 text-sm text-slate-500">
             Cobros a las familias, quién debe y los pagos recibidos (en la oficina o con tarjeta).
           </p>
@@ -107,6 +107,7 @@ export default async function PaymentsPage() {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
+          color="amb"
           label="Por cobrar"
           value={formatLempiras(pending)}
           hint={`${balances.length} alumnos con saldo`}
@@ -117,7 +118,12 @@ export default async function PaymentsPage() {
           tone={overdue > 0 ? "alert" : "ok"}
           hint="ya pasó la fecha"
         />
-        <Kpi label="Recibido este mes" value={formatLempiras(collected)} hint="pagos confirmados" />
+        <Kpi
+          color="lav"
+          label="Recibido este mes"
+          value={formatLempiras(collected)}
+          hint="pagos confirmados"
+        />
         <Kpi
           label="Por confirmar"
           value={String(reported.length)}
@@ -129,7 +135,7 @@ export default async function PaymentsPage() {
       {reported.length > 0 && (
         <section className="space-y-3" id="por-confirmar">
           <div>
-            <h2 className="font-semibold text-slate-900">Pagos por confirmar</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Pagos por confirmar</h2>
             <p className="text-sm text-slate-500">
               Familias que avisaron que depositaron o transfirieron. Búscalo en el estado de cuenta del banco
               (banco, fecha, referencia y monto) y confírmalo: se numera el recibo y el cobro queda pagado.
@@ -188,7 +194,7 @@ export default async function PaymentsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold text-slate-900">Quién debe</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Quién debe</h2>
             {remindable > 0 && <RemindAllButton families={remindable} />}
           </div>
           {groups.length === 0 ? (
@@ -340,7 +346,7 @@ export default async function PaymentsPage() {
         </div>
 
         <aside className="card h-fit p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">Nuevo cobro</h2>
+          <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">Nuevo cobro</h2>
           <FeeForm
             grades={grades.map((g) => ({ value: g.id, label: g.name }))}
             sections={sections.map((s) => ({ value: s.id, label: s.label }))}

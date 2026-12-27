@@ -45,7 +45,7 @@ export default async function ChildPage({ params }: PageProps<"/panel/familia/[i
           <div className="flex min-w-0 items-center gap-4">
             <StudentPhoto id={student.id} name={student.name} photoVersion={student.photoVersion} size="lg" />
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold text-slate-900">{student.name}</h1>
+              <h1 className="titulo-pagina">{student.name}</h1>
               <p className="text-sm text-slate-500">
                 {student.sectionLabel ?? t.family.home.noEnrollment} ·{" "}
                 {t.family.child.year(student.schoolYearName ?? "—")}

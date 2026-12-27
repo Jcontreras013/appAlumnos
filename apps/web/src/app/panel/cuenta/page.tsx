@@ -60,7 +60,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
     <div className="space-y-6">
       <div>
         <SettingsBack label={all.settings.back} />
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">{all.shell.myAccount}</h1>
+        <h1 className="titulo-pagina mt-2">{all.shell.myAccount}</h1>
         <p className="mt-1 text-sm text-slate-500">
           {user.name} · {all.shell.roles[user.role] ?? ROLE_LABELS[user.role]} · {current.scopeName}
         </p>
@@ -75,7 +75,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
       {providers.length > 0 && (
         <section className="card scroll-mt-24 space-y-3 p-5" id="entrar-con">
           <div>
-            <h2 className="font-semibold text-slate-900">{t.oidcTitle}</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{t.oidcTitle}</h2>
             <p className="mt-1 text-sm text-slate-500">{t.oidcIntro}</p>
           </div>
           {linkError && (
@@ -135,7 +135,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
       {TRANSLATED_ROLES.includes(user.role) && (
         <section className="card scroll-mt-24 space-y-3 p-5" id="idioma">
           <div>
-            <h2 className="font-semibold text-slate-900">{t.languageHeading}</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{t.languageHeading}</h2>
             <p className="mt-1 text-sm text-slate-500">{t.languageIntro}</p>
           </div>
           <LanguagePicker label={t.language} />
@@ -143,7 +143,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
       )}
       <section className="card scroll-mt-24 space-y-3 p-5" id="apariencia">
         <div>
-          <h2 className="font-semibold text-slate-900">{t.appearance}</h2>
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{t.appearance}</h2>
           <p className="mt-1 text-sm text-slate-500">{t.appearanceIntro}</p>
         </div>
         <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
@@ -151,7 +151,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
       {prefs && (
         <section className="card scroll-mt-24 space-y-4 p-5" id="avisos">
           <div>
-            <h2 className="font-semibold text-slate-900">{t.notifications}</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{t.notifications}</h2>
             <p className="mt-1 text-sm text-slate-500">{t.notificationsIntro}</p>
           </div>
           {push && (
@@ -173,7 +173,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/panel/cu
         <ChangePasswordForm />
       </section>
       <section className="card space-y-3 p-5">
-        <h2 className="font-semibold text-slate-900">{t.mfa.title}</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">{t.mfa.title}</h2>
         {mfa.enabled ? (
           <p className="text-sm text-slate-700">
             <span className="mr-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">

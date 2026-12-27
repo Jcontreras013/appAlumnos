@@ -34,7 +34,7 @@ export function AdmissionForm({
           </p>
         </div>
         <div className="card space-y-3 p-5">
-          <h2 className="font-semibold text-slate-900">Sube los documentos</h2>
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Sube los documentos</h2>
           <p className="text-sm text-slate-600">
             Puedes subirlos ahora o después desde «Ver cómo va mi solicitud». Una foto clara con el teléfono
             es suficiente.

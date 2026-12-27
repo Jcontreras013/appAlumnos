@@ -35,7 +35,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/panel/usua
   const table = (list: UserDto[]) => (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+        <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
           <tr>
             <th className="px-4 py-3 font-semibold">Nombre</th>
             <th className="px-4 py-3 font-semibold">Rol</th>
@@ -122,7 +122,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/panel/usua
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Personal</h1>
+          <h1 className="titulo-pagina">Personal</h1>
           <p className="mt-1 text-sm text-slate-500">
             {director
               ? `Personal de ${session.school?.name}. Las familias se manejan desde la ficha de cada alumno.`
@@ -165,7 +165,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/panel/usua
         </section>
 
         <section className="card h-fit p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">
+          <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">
             {director ? "Nuevo usuario" : "Nuevo maestro"}
           </h2>
           <CreateUserForm onlyTeachers={!director} />

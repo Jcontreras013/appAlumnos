@@ -40,7 +40,7 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Licencias y sustitutos</h1>
+        <h1 className="titulo-pagina">Licencias y sustitutos</h1>
         <p className="mt-1 text-sm text-slate-500">
           Cuando un maestro se ausenta (vacaciones, enfermedad, capacitación…), registra la licencia y asigna
           quién cubre cada una de sus clases. Al terminar la licencia, las clases vuelven solas a su maestro.
@@ -54,8 +54,8 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
       )}
 
       <section className="grid grid-cols-3 gap-3">
-        <Kpi label="Con su maestro hoy" value={coverage.totals.normal} />
-        <Kpi label="Cubiertas por sustituto" value={coverage.totals.cubierta} />
+        <Kpi color="men" label="Con su maestro hoy" value={coverage.totals.normal} />
+        <Kpi color="lav" label="Cubiertas por sustituto" value={coverage.totals.cubierta} />
         <Kpi
           label="Sin maestro hoy"
           value={coverage.totals.sin_cubrir}
@@ -128,7 +128,7 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
               <article key={leave.id} id={`licencia-${leave.id}`} className="card scroll-mt-6 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-semibold text-slate-900">
+                    <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
                       {leave.teacherName}
                       <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                         {LEAVE_TYPE_LABELS[leave.type]}
@@ -221,7 +221,7 @@ export default async function LeavesPage({ searchParams }: PageProps<"/panel/lic
         </section>
 
         <aside className="card h-fit p-5">
-          <h2 className="mb-4 font-semibold text-slate-900">Registrar licencia</h2>
+          <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">Registrar licencia</h2>
           {teachers.length === 0 ? (
             <p className="text-sm text-slate-500">
               Primero crea los usuarios de los maestros en Personal y usuarios.

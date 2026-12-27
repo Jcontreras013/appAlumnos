@@ -593,7 +593,9 @@ function ActivityForm({
   return (
     <form onSubmit={submit} className="card space-y-4 p-4" noValidate aria-label="Actividad">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold text-slate-900">{activity ? "Editar actividad" : "Nueva actividad"}</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+          {activity ? "Editar actividad" : "Nueva actividad"}
+        </h2>
         <span className="text-xs text-slate-500">
           {available > 0 ? `Quedan ${available} de 100 puntos` : "Parcial completo (100 puntos)"}
         </span>

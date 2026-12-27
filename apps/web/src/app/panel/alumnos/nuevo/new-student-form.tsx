@@ -35,7 +35,7 @@ export function NewStudentForm({
 
       <fieldset className="card space-y-4 p-5">
         <legend className="sr-only">Alumno</legend>
-        <h2 className="font-semibold text-slate-900">Alumno</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Alumno</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field name="firstNames" label="Nombres" autoComplete="off" required state={state} />
           <Field name="lastNames" label="Apellidos" autoComplete="off" required state={state} />
@@ -109,7 +109,7 @@ export function NewStudentForm({
 
       <fieldset className="card space-y-4 p-5" hidden={self} disabled={self}>
         <legend className="sr-only">Responsable principal</legend>
-        <h2 className="font-semibold text-slate-900">Responsable principal</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Responsable principal</h2>
         <p className="-mt-2 text-sm text-slate-500">
           Si el alumno tiene hermanos en el centro, escribe la misma identidad del responsable y quedarán en
           la misma familia.
@@ -144,7 +144,7 @@ export function NewStudentForm({
 
       <fieldset className="card space-y-4 p-5">
         <legend className="sr-only">Matrícula</legend>
-        <h2 className="font-semibold text-slate-900">Matrícula del año vigente</h2>
+        <h2 className="text-[17px] font-bold tracking-tight text-slate-900">Matrícula del año vigente</h2>
         {sections.length === 0 ? (
           <p className="text-sm text-slate-500">
             {sectionRequired

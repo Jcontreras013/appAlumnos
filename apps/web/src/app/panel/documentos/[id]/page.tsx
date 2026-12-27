@@ -57,7 +57,7 @@ export default async function DocumentPage({ params }: PageProps<"/panel/documen
         <>
           <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
             <div>
-              <h1 className="text-xl font-semibold text-slate-900">{doc.title}</h1>
+              <h1 className="titulo-pagina">{doc.title}</h1>
               <p className="text-sm text-slate-500">
                 De {doc.authorName} · {DOCUMENT_VISIBILITY_LABELS[doc.visibility]} · Solo lectura: para
                 cambiarlo, haz una copia.

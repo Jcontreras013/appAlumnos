@@ -42,7 +42,7 @@ export const FAMILY_GUIDE_EN: HelpGuide = {
     {
       title: "Seeing your children",
       steps: [
-        'In "My children", each child has a card with their photo, whether they are "Doing well" or need support, two rings (the term average and attendance over the last 30 days) and their grades as colored bars: the gray line is the passing grade. With several children, their photos at the top take you to each card.',
+        'In "My children", each child has a card with their photo, whether they are "Doing well" or need support, and three rings: the term average, attendance over the last 30 days and this week\'s homework. Next to it, four colored tiles: the subject to watch (or whether every subject is above passing), the newest grade, the days attended this week and payments. With several children, choose who to see at the top by their photo (a green dot means doing well; amber means they need support).',
         '"Today at school" tells you what happened today: how each child was marked in the attendance list, the grades they got today and new notices (those that ask for "Got it" say "To confirm").',
         'Tap each child\'s name or "See all".',
         "You'll see their grades by subject and term, their attendance, recent absences and this week's homework.",

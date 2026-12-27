@@ -23,7 +23,7 @@ export default async function NewStudentPage() {
         <Link href="/panel/alumnos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Alumnos
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Nuevo alumno</h1>
+        <h1 className="titulo-pagina mt-2">Nuevo alumno</h1>
         <p className="mt-1 text-sm text-slate-500">
           {teacher
             ? "Datos del alumno, su responsable principal y la sección donde queda matriculado."

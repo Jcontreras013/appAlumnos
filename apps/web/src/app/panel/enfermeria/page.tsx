@@ -34,7 +34,7 @@ export default async function NursePage({ searchParams }: PageProps<"/panel/enfe
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Enfermería</h1>
+        <h1 className="titulo-pagina">Enfermería</h1>
         <p className="mt-1 text-sm text-slate-500">
           {user.role === "psicologia"
             ? "Fichas de salud y visitas a enfermería de los alumnos (solo lectura)."

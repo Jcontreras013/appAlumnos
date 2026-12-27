@@ -36,7 +36,7 @@ export default async function ReceivedPage({ searchParams }: PageProps<"/panel/p
         <Link href="/panel/pagos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Pagos
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">Pagos recibidos</h1>
+        <h1 className="titulo-pagina mt-2">Pagos recibidos</h1>
         <p className="mt-1 text-sm text-slate-500">
           Lo que entró entre dos fechas, para cuadrar con la caja y con el estado de cuenta del banco.
         </p>
@@ -85,6 +85,7 @@ export default async function ReceivedPage({ searchParams }: PageProps<"/panel/p
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi
+          color="men"
           label="Total recibido"
           value={formatLempiras(report.totalCents)}
           hint={`${report.count} pagos`}
@@ -157,7 +158,7 @@ export default async function ReceivedPage({ searchParams }: PageProps<"/panel/p
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-3 py-2.5 font-semibold">Recibo</th>
                   <th className="px-3 py-2.5 font-semibold">Alumno</th>

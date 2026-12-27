@@ -69,7 +69,7 @@ export default async function AnnouncementAcksPage({ params }: PageProps<"/panel
         <Link href="/panel/avisos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Avisos
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">{notice?.title ?? "Aviso"}</h1>
+        <h1 className="titulo-pagina mt-2">{notice?.title ?? "Aviso"}</h1>
         <p className="mt-1 text-sm text-slate-500">
           {audience} ·{" "}
           {kind === "enterado"
@@ -80,7 +80,9 @@ export default async function AnnouncementAcksPage({ params }: PageProps<"/panel
       {notice && <p className="card whitespace-pre-line p-4 text-sm text-slate-700">{notice.body}</p>}
       <div className={`grid gap-6 ${kind === "enterado" ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
         <section className="card p-5">
-          <h2 className="font-semibold text-slate-900">Les falta responder ({acks.pending.length})</h2>
+          <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+            Les falta responder ({acks.pending.length})
+          </h2>
           {acks.pending.length === 0 ? (
             <p className="mt-3 text-sm text-slate-500">Todas las familias respondieron.</p>
           ) : (
@@ -101,7 +103,9 @@ export default async function AnnouncementAcksPage({ params }: PageProps<"/panel
         </section>
         {kind === "enterado" ? (
           <section className="card p-5">
-            <h2 className="font-semibold text-slate-900">Confirmaron ({acks.acked.length})</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+              Confirmaron ({acks.acked.length})
+            </h2>
             <FamilyList items={acks.acked} empty="Todavía nadie." />
           </section>
         ) : (

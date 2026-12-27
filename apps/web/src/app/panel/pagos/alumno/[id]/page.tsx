@@ -28,7 +28,7 @@ export default async function StudentAccountPage({ params }: PageProps<"/panel/p
         <Link href="/panel/pagos" className="text-sm text-slate-500 hover:text-slate-900">
           ← Pagos
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-900">{acct.studentName}</h1>
+        <h1 className="titulo-pagina mt-2">{acct.studentName}</h1>
         <p className="mt-1 text-sm text-slate-500">
           {acct.sectionLabel ?? "Sin matrícula este año"} · Debe {formatLempiras(acct.pendingCents)}
           {acct.overdueCents > 0 && ` (vencido ${formatLempiras(acct.overdueCents)})`} ·{" "}
@@ -52,7 +52,7 @@ export default async function StudentAccountPage({ params }: PageProps<"/panel/p
           </section>
 
           <section className="card overflow-hidden">
-            <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+            <h2 className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm font-bold text-slate-700 dark:bg-[#fff]/[0.05]">
               Pagos y recibos
             </h2>
             {acct.payments.length === 0 ? (
@@ -119,7 +119,9 @@ export default async function StudentAccountPage({ params }: PageProps<"/panel/p
             </aside>
           )}
           <aside className="card h-fit p-5">
-            <h2 className="mb-4 font-semibold text-slate-900">Cobro solo a este alumno</h2>
+            <h2 className="mb-4 text-[17px] font-bold tracking-tight text-slate-900">
+              Cobro solo a este alumno
+            </h2>
             <FeeForm grades={[]} sections={[]} studentId={id} invoicing={acct.invoicing} />
           </aside>
         </div>

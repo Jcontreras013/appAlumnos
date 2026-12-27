@@ -23,8 +23,9 @@ export const upcomingHref = (u: StudentUpcomingDto) =>
     : `/panel/aula/${u.assignmentId}/examenes/${u.id}`) as Route;
 
 /**
- * «Lo próximo» en el banner del alumno: la tarea o el examen que vence primero, con cuenta regresiva
- * (se actualiza sola cada medio minuto) y el botón para ir a entregarla. Sin pendientes, «¡Estás al día!».
+ * «Lo próximo», dentro de la tarjeta principal del alumno: la tarea o el examen que vence primero, con
+ * cuenta regresiva (se actualiza sola cada medio minuto) y el botón para ir a entregarla. Sin pendientes,
+ * «¡Estás al día!».
  */
 export function StudentNextUp({
   item,
@@ -47,13 +48,13 @@ export function StudentNextUp({
 
   if (!item)
     return (
-      <div className="relative mt-5 flex items-center gap-3 rounded-2xl bg-[#fff]/15 p-4 ring-1 ring-[#fff]/25">
-        <span className="sello grid size-11 shrink-0 place-items-center rounded-full bg-[#fff] text-brand-600">
-          <Icon name="check" className="size-6" />
+      <div className="flex items-center gap-3">
+        <span className="sello boton-vivo grid size-12 shrink-0 place-items-center rounded-2xl">
+          <Icon name="check" className="size-7" />
         </span>
         <div>
-          <p className="font-bold">{t.allDone}</p>
-          <p className="text-sm text-[#fff]/85">{t.allDoneHint}</p>
+          <p className="text-[19px] font-bold text-[#fff]">{t.allDone}</p>
+          <p className="text-[13.5px] text-[#8a97ab] dark:text-[#e6ebf2]/70">{t.allDoneHint}</p>
         </div>
       </div>
     );
@@ -78,11 +79,12 @@ export function StudentNextUp({
   ];
 
   return (
-    <div className="relative mt-5 rounded-2xl bg-[#fff]/15 p-4 ring-1 ring-[#fff]/25 sm:max-w-md">
-      <p className="text-[11px] font-bold uppercase tracking-wider text-[#fff]/85">
-        {t.nextUp} · {item.kind === "tarea" ? t.task : t.quiz} · {item.subjectName}
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8a97ab] dark:text-[#e6ebf2]/70">
+        {t.nextUp} · {item.subjectName}
+        <span className="sr-only"> · {item.kind === "tarea" ? t.task : t.quiz}</span>
       </p>
-      <p className="mt-1 text-lg font-bold leading-snug">{item.title}</p>
+      <p className="mt-1 text-[19px] font-bold leading-snug text-[#fff]">{item.title}</p>
       {overdue ? (
         <p className="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-400/90 px-3 py-1.5 text-sm font-semibold text-[#422006]">
           <Icon name="clock" className="size-4" />
@@ -90,17 +92,23 @@ export function StudentNextUp({
         </p>
       ) : (
         <>
-          <p className="mt-3 text-xs font-medium text-[#fff]/80">{item.opensAt ? t.opensIn : t.dueIn}</p>
-          <div className="mt-1 grid grid-cols-3 gap-2" role="timer" aria-live="off">
+          <p className="sr-only">{item.opensAt ? t.opensIn : t.dueIn}</p>
+          <div className="mt-3 grid grid-cols-3 gap-2.5" role="timer" aria-live="off">
             {boxes.map((b) => (
-              <span key={b.unit} className="rounded-xl bg-[#fff] py-1.5 text-center text-brand-700 shadow-sm">
+              <span
+                key={b.unit}
+                className="rounded-[14px] bg-[#fff]/[0.06] pb-1.5 pt-2 text-center dark:bg-[#fff]/[0.07]"
+              >
                 <span
-                  className="block text-2xl font-extrabold tabular-nums leading-none"
+                  className="cifra-vivo block text-[29px] font-extrabold tabular-nums leading-none"
                   suppressHydrationWarning
                 >
-                  {b.n}
+                  {String(b.n).padStart(2, "0")}
                 </span>
-                <span className="block text-[11px] font-semibold" suppressHydrationWarning>
+                <span
+                  className="mt-1 block text-[11px] text-[#8a97ab] dark:text-[#e6ebf2]/65"
+                  suppressHydrationWarning
+                >
                   {b.unit}
                 </span>
               </span>
@@ -110,12 +118,14 @@ export function StudentNextUp({
       )}
       <Link
         href={upcomingHref(item)}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#fff] px-4 py-2.5 text-sm font-bold text-brand-600 shadow-sm transition hover:bg-[#fff]/90"
+        className="boton-vivo mt-3 flex h-[46px] w-full items-center justify-center gap-2 rounded-[14px] px-4 text-[15px] font-bold transition hover:brightness-110"
       >
         {action}
-        <span aria-hidden="true">→</span>
+        <Icon name="arrow" className="size-[18px]" />
       </Link>
-      {more > 0 && <p className="mt-2 text-center text-xs text-[#fff]/80">{t.andMore(more)}</p>}
+      {more > 0 && (
+        <p className="mt-2 text-center text-xs text-[#8a97ab] dark:text-[#e6ebf2]/65">{t.andMore(more)}</p>
+      )}
     </div>
   );
 }

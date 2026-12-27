@@ -21,7 +21,7 @@ export default async function MyPaymentsPage({ searchParams }: PageProps<"/panel
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Mis pagos</h1>
+        <h1 className="titulo-pagina">Mis pagos</h1>
         <p className="mt-1 text-sm text-slate-500">Lo que debes al centro y tus recibos.</p>
       </div>
       {cancelado && (

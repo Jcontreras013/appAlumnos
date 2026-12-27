@@ -15,7 +15,7 @@ export default async function AdmissionStatusPage({ params }: PageProps<"/admisi
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">¿Cómo va mi solicitud?</h1>
+        <h1 className="titulo-pagina">¿Cómo va mi solicitud?</h1>
         <p className="mt-1 text-sm text-slate-600">
           Escribe el código que recibiste al enviar la solicitud y la fecha de nacimiento del alumno.
         </p>

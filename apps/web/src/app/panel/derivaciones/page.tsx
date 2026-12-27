@@ -40,7 +40,7 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/panel/
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Derivar a psicología</h1>
+        <h1 className="titulo-pagina">Derivar a psicología</h1>
         <p className="mt-1 text-sm text-slate-500">
           Si notas que un alumno necesita apoyo (tristeza, cambios bruscos, conflictos, algo que te preocupa),
           pídele a psicología que lo atienda.
@@ -51,7 +51,9 @@ export default async function ReferralsPage({ searchParams }: PageProps<"/panel/
       {chosen ? (
         <section className="card space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold text-slate-900">Derivar a {chosenName ?? "este alumno"}</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
+              Derivar a {chosenName ?? "este alumno"}
+            </h2>
             <Link href="/panel/derivaciones" className="text-sm text-slate-500 hover:text-slate-900">
               Elegir a otro
             </Link>

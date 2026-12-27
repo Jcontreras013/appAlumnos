@@ -79,7 +79,7 @@ export default async function PlanPage({ params }: PageProps<"/panel/planificaci
           ← Planificación de la semana
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">
+          <h1 className="titulo-pagina">
             {plan.assignment.subjectName} · {plan.assignment.sectionLabel}
           </h1>
           <PlanStatusBadge status={plan.status} overdue={overdue} long />

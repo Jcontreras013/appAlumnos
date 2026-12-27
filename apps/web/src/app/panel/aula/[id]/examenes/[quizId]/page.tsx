@@ -89,7 +89,7 @@ export default async function QuizPage({
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold text-slate-900">
+            <h1 className="titulo-pagina">
               {quiz.title}{" "}
               {!quiz.published && (
                 <span className="align-middle text-xs font-semibold text-amber-700">· borrador</span>

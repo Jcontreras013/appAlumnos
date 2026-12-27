@@ -107,7 +107,7 @@ export function ObservationsEditor({ data }: { data: ReportObservationsDto }) {
       {data.assistant.enabled && (
         <section className="card space-y-3 border-brand-100 bg-brand-50/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold text-slate-900">✨ Borradores con IA</h2>
+            <h2 className="text-[17px] font-bold tracking-tight text-slate-900">✨ Borradores con IA</h2>
             <span className="text-xs text-slate-500">
               {left} {left === 1 ? "pedido" : "pedidos"} disponibles hoy
             </span>

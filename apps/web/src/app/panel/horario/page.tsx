@@ -20,7 +20,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/panel/h
     const mine = await academic.mySchedule(token);
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-semibold text-slate-900">Mi horario</h1>
+        <h1 className="titulo-pagina">Mi horario</h1>
         <section className="card p-5">
           <ScheduleGrid schedule={mine} show="section" />
         </section>
@@ -41,7 +41,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/panel/h
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Horario de clases</h1>
+        <h1 className="titulo-pagina">Horario de clases</h1>
         <p className="mt-1 text-sm text-slate-500">
           Las horas de clase de cada jornada y qué clase va en cada día y hora de cada sección. Un docente no
           puede quedar en dos secciones a la misma hora.
@@ -78,7 +78,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/panel/h
             </nav>
             {selected && schedule && (
               <>
-                <h2 className="font-semibold text-slate-900">
+                <h2 className="text-[17px] font-bold tracking-tight text-slate-900">
                   {selected.label}
                   <span className="ml-2 text-sm font-normal text-slate-500">
                     {selected.shiftName ? `${selected.shiftName} · ` : ""}

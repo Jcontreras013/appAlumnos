@@ -43,9 +43,9 @@ function hours(c: TodayClass) {
   return c.endsAt ? `${formatHour(c.startsAt)} – ${formatHour(c.endsAt)}` : formatHour(c.startsAt);
 }
 
-// En el banner el blanco es fijo (#fff): en modo oscuro «white» pasa a ser la superficie oscura.
-const SOLID = "bg-[#fff] text-brand-600 shadow-sm hover:bg-[#fff]/90";
-const GHOST = "bg-[#fff]/15 text-[#fff] ring-1 ring-[#fff]/25 hover:bg-[#fff]/25";
+// Dentro de la tarjeta principal: el botón en el color del colegio (degradado en Aurora) y el otro, de vidrio.
+const BUTTON =
+  "inline-flex h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-[14px] px-4 text-[15px] font-bold transition dark:h-11 dark:rounded-full";
 
 function BannerButton({
   href,
@@ -61,8 +61,10 @@ function BannerButton({
   return (
     <Link
       href={href}
-      className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-        solid ? `${SOLID} w-full sm:w-auto` : `${GHOST} flex-1 sm:flex-none`
+      className={`${BUTTON} ${
+        solid
+          ? "boton-vivo w-full hover:brightness-110 sm:w-auto"
+          : "boton-vivo-suave flex-1 hover:bg-[#fff]/15 sm:flex-none"
       }`}
     >
       {icon && <Icon name={icon} className="size-4" />}
@@ -71,26 +73,27 @@ function BannerButton({
   );
 }
 
+const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8a97ab] dark:text-[#e6ebf2]/70";
+const SOFT = "text-[13.5px] text-[#8a97ab] dark:text-[#e6ebf2]/70";
+
 export function TeacherNow({ today, serverNow }: { today: TeacherTodayDto; serverNow: number }) {
   const now = useNow(serverNow);
-  const shell =
-    "relative mt-5 rounded-2xl bg-[#fff]/15 p-4 ring-1 ring-[#fff]/25 backdrop-blur-sm sm:p-5 print:hidden";
+  const shell = "relative print:hidden";
 
   if (today.dayOff || today.classes.length === 0) {
     return (
       <div className={shell}>
         <Headline
-          icon="calendar"
           eyebrow="Hoy"
           title={today.dayOff ? "Hoy no hay clases" : "Hoy no tienes clases en tu horario"}
-          detail={today.dayOff ? today.dayOff.name : "Aprovecha para planificar o calificar."}
+          detail={today.dayOff ? today.dayOff.name : "Buen momento para planificar o calificar."}
         />
         <div className="mt-4 flex flex-wrap gap-2">
           <BannerButton href="/panel/planificacion" icon="planner" solid>
-            Planificación
+            Planificar la semana
           </BannerButton>
           <BannerButton href="/panel/horario" icon="clock">
-            Tu horario
+            Mi horario
           </BannerButton>
         </div>
       </div>
@@ -103,7 +106,6 @@ export function TeacherNow({ today, serverNow }: { today: TeacherTodayDto; serve
     return (
       <div className={shell}>
         <Headline
-          icon="check"
           eyebrow={focus.finished ? "Clases terminadas" : "Asistencia"}
           title={focus.finished ? "¡Terminaste tus clases de hoy!" : "¡Todo al día!"}
           detail={`Ya pasaste la asistencia de ${
@@ -137,19 +139,19 @@ export function TeacherNow({ today, serverNow }: { today: TeacherTodayDto; serve
   const { cls } = focus;
   return (
     <div className={shell}>
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#fff]/85">
+      <p className={`flex items-center gap-2 ${EYEBROW}`}>
         {focus.kind === "ahora" && (
-          <span aria-hidden="true" className="en-vivo size-2 rounded-full bg-[#fff]" />
+          <span aria-hidden="true" className="en-vivo size-2 rounded-full bg-[#34d399]" />
         )}
         {eyebrowOf(focus)}
       </p>
       <div className="mt-2 flex items-center gap-3">
         <SubjectIcon name={cls.subjectName} size="lg" />
         <div className="min-w-0">
-          <p className="truncate text-lg font-bold tracking-tight sm:text-xl">
+          <p className="truncate text-[19px] font-bold tracking-tight text-[#fff]">
             {cls.subjectName} · {cls.sectionLabel}
           </p>
-          <p className="truncate text-sm text-[#fff]/85">
+          <p className={`truncate ${SOFT}`}>
             {[hours(cls), cls.substituting && "cubres como sustituto"].filter(Boolean).join(" · ") ||
               (focus.kind === "pendiente" ? "Falta pasar la asistencia" : "")}
           </p>
@@ -157,7 +159,7 @@ export function TeacherNow({ today, serverNow }: { today: TeacherTodayDto; serve
       </div>
       {focus.kind === "ahora" && (
         <div
-          className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#fff]/20"
+          className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#fff]/12"
           role="progressbar"
           aria-label="Avance de la clase"
           aria-valuenow={Math.round(focus.progress * 100)}
@@ -165,16 +167,14 @@ export function TeacherNow({ today, serverNow }: { today: TeacherTodayDto; serve
           aria-valuemax={100}
         >
           <div
-            className="h-full rounded-full bg-[#fff] transition-[width] duration-700"
+            className="h-full rounded-full bg-brand-500 transition-[width] duration-700 dark:bg-[linear-gradient(90deg,#10a37f,#4cc3ff)]"
             style={{ width: `${Math.round(focus.progress * 100)}%` }}
           />
         </div>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
         {cls.attendanceTaken ? (
-          <span
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold sm:w-auto ${GHOST}`}
-          >
+          <span className={`${BUTTON} boton-vivo-suave w-full sm:w-auto`}>
             <Icon name="check" className="size-4" /> Asistencia lista
           </span>
         ) : (
@@ -202,29 +202,12 @@ function eyebrowOf(focus: Exclude<Focus, { kind: "listo" }>) {
     : `Tu próxima clase · a las ${formatHour(focus.cls.startsAt ?? "")}`;
 }
 
-function Headline({
-  icon,
-  eyebrow,
-  title,
-  detail,
-}: {
-  icon: IconName;
-  eyebrow: string;
-  title: string;
-  detail: string;
-}) {
+function Headline({ eyebrow, title, detail }: { eyebrow: string; title: string; detail: string }) {
   return (
     <>
-      <p className="text-xs font-semibold uppercase tracking-wider text-[#fff]/85">{eyebrow}</p>
-      <div className="mt-2 flex items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[#fff] text-brand-600">
-          <Icon name={icon} className="size-7" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-lg font-bold tracking-tight sm:text-xl">{title}</p>
-          <p className="text-sm text-[#fff]/85">{detail}</p>
-        </div>
-      </div>
+      <p className={EYEBROW}>{eyebrow}</p>
+      <p className="mt-1.5 text-[19px] font-bold leading-snug tracking-tight text-[#fff]">{title}</p>
+      <p className={`mt-1 ${SOFT}`}>{detail}</p>
     </>
   );
 }
