@@ -205,10 +205,10 @@ export async function setupAcademic(
       .sign(keys.privateKey);
   }
 
-  /** Dirección departamental o distrital que "ve" los centros indicados. */
+  /** Dirección departamental o distrital (o el superadmin) que "ve" los centros indicados. */
   async function regionalUser(
-    role: "director_departamental" | "director_distrital",
-    schools: Array<{ id: string; name: string; districtName?: string }>,
+    role: "director_departamental" | "director_distrital" | "superadmin",
+    schools: Array<{ id: string; name: string; districtName?: string; active?: boolean }>,
   ) {
     const id = randomUUID();
     const scopeId = randomUUID();
@@ -233,7 +233,7 @@ export async function setupAcademic(
         sector: "publico",
         districtId: null,
         districtName: s.districtName ?? null,
-        active: true,
+        active: s.active ?? true,
         logoVersion: null,
         brandColor: null,
         createdAt: new Date().toISOString(),

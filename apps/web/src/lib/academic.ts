@@ -119,6 +119,11 @@ import type {
   PlanDraftInput,
   PlanTemplateDto,
   PlanTemplateInput,
+  PlatformBillingDto,
+  PlatformChargeDto,
+  PlatformChargePaymentInput,
+  PlatformChargesInput,
+  PlatformChargesResultDto,
   PortalAccessDto,
   PortalAccessInput,
   PromotionInput,
@@ -929,4 +934,20 @@ export const academic = {
 
   importStudents: (token: string, rows: Record<string, string>[], dryRun: boolean) =>
     call<ImportResultDto>("/students/import", { method: "POST", token, body: { rows, dryRun } }),
+
+  // ── Cobro mensual de la plataforma a los colegios (solo el superadmin) ──
+  platformBilling: (token: string, mes?: string) =>
+    call<PlatformBillingDto>(mes ? `/platform/billing?mes=${mes}` : "/platform/billing", { token }),
+  setPlatformPrice: (token: string, schoolId: string, priceCents: number | null) =>
+    call<void>(`/platform/billing/schools/${schoolId}/price`, { method: "PUT", token, body: { priceCents } }),
+  createPlatformCharges: (token: string, input: PlatformChargesInput) =>
+    call<PlatformChargesResultDto>("/platform/billing/charges", { method: "POST", token, body: input }),
+  setPlatformChargePayment: (token: string, id: string, input: PlatformChargePaymentInput) =>
+    call<PlatformChargeDto>(`/platform/billing/charges/${id}/payment`, {
+      method: "POST",
+      token,
+      body: input,
+    }),
+  deletePlatformCharge: (token: string, id: string) =>
+    call<void>(`/platform/billing/charges/${id}`, { method: "DELETE", token }),
 };

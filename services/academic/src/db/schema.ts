@@ -35,6 +35,7 @@ import {
 } from "@escolar/shared";
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -2239,6 +2240,51 @@ export const counselingReferrals = pgTable(
   ],
 );
 
+/*
+ * Cobro mensual de la plataforma (Jc-System) a cada colegio. Lo lleva solo el superadmin: el colegio
+ * no ve su precio ni sus cobros. Sin fila en platform_prices = sin precio (no se le cobra).
+ */
+export const platformPrices = pgTable(
+  "platform_prices",
+  {
+    schoolId: uuid("school_id").primaryKey(),
+    priceCents: integer("price_cents").notNull(),
+    updatedByUserId: uuid("updated_by_user_id").notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("platform_prices_positive", sql`${t.priceCents} > 0`)],
+);
+
+/**
+ * El cobro de un mes a un colegio, con la matrícula activa y el precio del día en que se registró:
+ * si después cambian, el cobro ya registrado no cambia. Uno por colegio y mes.
+ */
+export const platformCharges = pgTable(
+  "platform_charges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    /** AAAA-MM */
+    period: text("period").notNull(),
+    students: integer("students").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    totalCents: bigint("total_cents", { mode: "number" }).notNull(),
+    status: text("status").$type<"pendiente" | "pagado">().notNull().default("pendiente"),
+    paidOn: date("paid_on", { mode: "string" }),
+    note: text("note"),
+    createdByUserId: uuid("created_by_user_id").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("platform_charges_school_period").on(t.schoolId, t.period),
+    index("platform_charges_period_idx").on(t.period),
+    check("platform_charges_status", sql`${t.status} in ('pendiente', 'pagado')`),
+    check("platform_charges_period_format", sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
+    check("platform_charges_paid_on", sql`(${t.status} = 'pagado') = (${t.paidOn} is not null)`),
+  ],
+);
+
 export type Activity = typeof activities.$inferSelect;
 export type StudentFollowUp = typeof studentFollowUps.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
@@ -2268,3 +2314,4 @@ export type StudentHealth = typeof studentHealth.$inferSelect;
 export type NurseVisit = typeof nurseVisits.$inferSelect;
 export type CounselingNote = typeof counselingNotes.$inferSelect;
 export type CounselingReferral = typeof counselingReferrals.$inferSelect;
+export type PlatformCharge = typeof platformCharges.$inferSelect;
