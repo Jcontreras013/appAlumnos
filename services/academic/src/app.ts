@@ -41,6 +41,7 @@ import { observationRoutes } from "./routes/observations";
 import { paymentRoutes } from "./routes/payments";
 import { planRoutes } from "./routes/plans";
 import { platformBillingRoutes } from "./routes/platform-billing";
+import { platformSchoolRoutes } from "./routes/platform-schools";
 import { quizRoutes } from "./routes/quizzes";
 import { regionalRoutes } from "./routes/regional";
 import { scheduleRoutes } from "./routes/schedule";
@@ -139,6 +140,7 @@ export async function buildApp(options: BuildAppOptions) {
     await invoicingRoutes(scope, deps);
     await admissionRoutes(scope, deps);
     await platformBillingRoutes(scope, deps);
+    await platformSchoolRoutes(scope, deps);
   });
   return app;
 }

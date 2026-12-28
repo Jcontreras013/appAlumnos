@@ -28,6 +28,8 @@ async function attempt(run: () => Promise<string>, values?: Record<string, strin
   try {
     const message = await run();
     revalidatePath(PAGE);
+    // La ficha de cada colegio (y su estado de cuenta) muestra los mismos cobros.
+    revalidatePath("/panel/colegios", "layout");
     return { ok: true, message };
   } catch (err) {
     return { ...fromServiceError(err), values };
@@ -117,4 +119,5 @@ export async function markPendingAction(formData: FormData) {
   const { accessToken } = await requireRole("superadmin");
   await academic.setPlatformChargePayment(accessToken, idOf(formData), { paid: false });
   revalidatePath(PAGE);
+  revalidatePath("/panel/colegios", "layout");
 }

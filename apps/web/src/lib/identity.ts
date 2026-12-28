@@ -18,11 +18,16 @@ import type {
   MessageDto,
   MfaEnabledDto,
   MfaSetupDto,
+  MyPlatformNoticeDto,
   NotificationPreferencesDto,
   OidcCallbackInput,
   OidcProvider,
   OidcProvidersDto,
   PasswordResetDto,
+  PlatformNoticeDto,
+  PlatformNoticeInput,
+  PlatformSchoolUsageDto,
+  PlatformUsageSummaryDto,
   PublicSchoolDto,
   PushDeviceInput,
   PushKeyDto,
@@ -189,4 +194,20 @@ export const identity = {
     call<void>("/push/devices", { method: "POST", token, body: device }),
   removePushDevice: (token: string, deviceToken: string) =>
     call<void>("/push/devices/remove", { method: "POST", token, body: { token: deviceToken } }),
+
+  // ── Lo del equipo de la plataforma: uso de cada colegio y avisos ──
+  platformUsage: (token: string) => call<PlatformUsageSummaryDto[]>("/platform/usage", { token }),
+  platformSchoolUsage: (token: string, id: string) =>
+    call<PlatformSchoolUsageDto>(`/platform/schools/${id}/usage`, { token }),
+  platformNotices: (token: string) => call<PlatformNoticeDto[]>("/platform/notices", { token }),
+  createPlatformNotice: (token: string, input: PlatformNoticeInput) =>
+    call<PlatformNoticeDto>("/platform/notices", { method: "POST", token, body: input }),
+  endPlatformNotice: (token: string, id: string) =>
+    call<PlatformNoticeDto>(`/platform/notices/${id}/end`, { method: "POST", token }),
+  deletePlatformNotice: (token: string, id: string) =>
+    call<void>(`/platform/notices/${id}`, { method: "DELETE", token }),
+  /** Los avisos de la plataforma que le tocan a quien tiene la sesión (franja del panel). */
+  myPlatformNotices: (token: string) => call<MyPlatformNoticeDto[]>("/me/platform-notices", { token }),
+  readPlatformNotice: (token: string, id: string) =>
+    call<void>(`/me/platform-notices/${id}/read`, { method: "POST", token }),
 };

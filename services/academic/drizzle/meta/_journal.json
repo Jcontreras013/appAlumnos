@@ -330,6 +330,13 @@
       "when": 1798407104491,
       "tag": "0046_cobros_plataforma",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798422244518,
+      "tag": "0047_ficha_colegios",
+      "breakpoints": true
     }
   ]
 }

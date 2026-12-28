@@ -1,9 +1,17 @@
-import { type NoticeKind, type NoticeTopic, ROLES, SCHOOL_SECTORS } from "@escolar/shared";
+import {
+  type NoticeKind,
+  type NoticeTopic,
+  type PlatformNoticeAudience,
+  type PlatformNoticeKind,
+  ROLES,
+  SCHOOL_SECTORS,
+} from "@escolar/shared";
 import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
   customType,
+  date,
   index,
   integer,
   jsonb,
@@ -442,6 +450,52 @@ export const userIdentities = pgTable(
   ],
 );
 
+// ───────────────────────────── Avisos de la plataforma ─────────────────────────────
+
+/**
+ * Lo que el equipo de Jc-System les dice a los colegios (mantenimiento, novedades, pagos pendientes):
+ * sale como franja en el panel de quien corresponda, del primer al último día, hasta que toca
+ * «Entendido». Sin colegio, sale en todos.
+ */
+export const platformNotices = pgTable(
+  "platform_notices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    kind: text("kind").$type<PlatformNoticeKind>().notNull(),
+    audience: text("audience").$type<PlatformNoticeAudience>().notNull(),
+    schoolId: uuid("school_id").references(() => schools.id, { onDelete: "cascade" }),
+    /** Días de Honduras, los dos incluidos. */
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    endsOn: date("ends_on", { mode: "string" }).notNull(),
+    createdByUserId: uuid("created_by_user_id").notNull(),
+    createdByName: text("created_by_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("platform_notices_dates_idx").on(t.endsOn, t.startsOn),
+    check("platform_notices_kind", sql`${t.kind} in ('novedad', 'mantenimiento', 'importante', 'cobro')`),
+    check("platform_notices_audience", sql`${t.audience} in ('direccion', 'personal', 'todos')`),
+    check("platform_notices_range", sql`${t.startsOn} <= ${t.endsOn}`),
+  ],
+);
+
+/** Quién ya tocó «Entendido» en cada aviso (deja de salirle). */
+export const platformNoticeReads = pgTable(
+  "platform_notice_reads",
+  {
+    noticeId: uuid("notice_id")
+      .notNull()
+      .references(() => platformNotices.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.noticeId, t.userId] })],
+);
+
 export type Department = typeof departments.$inferSelect;
 export type District = typeof districts.$inferSelect;
 export type School = typeof schools.$inferSelect;
@@ -452,3 +506,4 @@ export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type PushDeviceRow = typeof pushDevices.$inferSelect;
+export type PlatformNotice = typeof platformNotices.$inferSelect;

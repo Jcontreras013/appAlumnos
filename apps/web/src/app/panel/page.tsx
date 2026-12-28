@@ -42,6 +42,7 @@ import { minutesNow } from "@/lib/class-time";
 import { getSession } from "@/lib/dal";
 import { identity } from "@/lib/identity";
 import { SETUP_COOKIE } from "@/lib/session-cookies";
+import { healthOf } from "./colegios/platform";
 
 export const metadata: Metadata = { title: "Inicio" };
 
@@ -81,12 +82,48 @@ export default async function PanelHome() {
   );
 
   if (user.role === "superadmin") {
-    const [schools, billing] = await Promise.all([
+    const [schools, billing, usage, signals] = await Promise.all([
       identity.listSchools(accessToken),
       // Si academic no responde, Inicio sale igual, sin la tarjeta de cobros.
       academic.platformBilling(accessToken).catch(() => null),
+      identity.platformUsage(accessToken).catch(() => null),
+      academic.platformSchoolSignals(accessToken).catch(() => null),
     ]);
     const active = schools.filter((s) => s.active).length;
+    // Los colegios activos que no usan CONECTA o deben meses (el mismo semáforo de la lista de centros).
+    const now = new Date();
+    const health =
+      usage && signals
+        ? schools
+            .filter((s) => s.active)
+            .map((s) =>
+              healthOf(
+                s,
+                usage.find((u) => u.schoolId === s.id),
+                signals.find((x) => x.schoolId === s.id),
+                billing?.schools.find((b) => b.schoolId === s.id)?.owedMonths ?? 0,
+                now,
+              ),
+            )
+        : null;
+    const atRisk = health?.filter((h) => h.level === "riesgo").length ?? 0;
+    const toReview = health?.filter((h) => h.level === "atencion").length ?? 0;
+    const healthTile: TileData[] = health
+      ? [
+          {
+            icon: "chart",
+            title: "Colegios en riesgo",
+            value: String(atRisk),
+            detail:
+              atRisk + toReview === 0
+                ? "Todos usan CONECTA y están al día"
+                : `${toReview} más para revisar: no entran, no toman asistencia o deben meses`,
+            tone: atRisk > 0 ? "bad" : toReview > 0 ? "warn" : "ok",
+            href: "/panel/colegios",
+            action: "Ver la salud de cada colegio",
+          },
+        ]
+      : [];
     const billingTile: TileData[] = billing
       ? [
           billing.totals.charges === 0
@@ -118,6 +155,7 @@ export default async function PanelHome() {
         {banner([{ text: `${active} ${active === 1 ? "centro activo" : "centros activos"}`, tone: "ok" }])}
         <TileGrid
           tiles={[
+            ...healthTile,
             ...billingTile,
             {
               icon: "building",
@@ -1080,6 +1118,7 @@ function quickActions(role: string): QuickAction[] {
   if (role === "superadmin") {
     actions.push({ href: "/panel/colegios", label: "Centros educativos", icon: "building" });
     actions.push({ href: "/panel/cobros", label: "Cobros a colegios", icon: "wallet" });
+    actions.push({ href: "/panel/avisos-colegios" as Route, label: "Avisos a colegios", icon: "megaphone" });
     actions.push({
       href: "/panel/colegios#modo-soporte" as Route,
       label: "Entrar como soporte",

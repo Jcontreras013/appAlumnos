@@ -21,7 +21,7 @@ import { bearerOf } from "../lib/identity-client";
 
 const idParams = z.object({ id: z.uuid() });
 
-function chargeDto(c: PlatformCharge): PlatformChargeDto {
+export function chargeDto(c: PlatformCharge): PlatformChargeDto {
   return {
     id: c.id,
     schoolId: c.schoolId,

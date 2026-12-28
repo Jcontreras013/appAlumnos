@@ -124,6 +124,11 @@ import type {
   PlatformChargePaymentInput,
   PlatformChargesInput,
   PlatformChargesResultDto,
+  PlatformSchoolContactDto,
+  PlatformSchoolContactInput,
+  PlatformSchoolDetailDto,
+  PlatformSchoolNoteDto,
+  PlatformSchoolSignalsDto,
   PortalAccessDto,
   PortalAccessInput,
   PromotionInput,
@@ -950,4 +955,16 @@ export const academic = {
     }),
   deletePlatformCharge: (token: string, id: string) =>
     call<void>(`/platform/billing/charges/${id}`, { method: "DELETE", token }),
+
+  // ── Ficha de cada colegio (solo el superadmin) ──
+  platformSchoolSignals: (token: string) =>
+    call<PlatformSchoolSignalsDto[]>("/platform/schools/signals", { token }),
+  platformSchool: (token: string, id: string) =>
+    call<PlatformSchoolDetailDto>(`/platform/schools/${id}`, { token }),
+  setPlatformSchoolContact: (token: string, id: string, input: PlatformSchoolContactInput) =>
+    call<PlatformSchoolContactDto>(`/platform/schools/${id}/contact`, { method: "PUT", token, body: input }),
+  addPlatformSchoolNote: (token: string, id: string, body: string) =>
+    call<PlatformSchoolNoteDto>(`/platform/schools/${id}/notes`, { method: "POST", token, body: { body } }),
+  deletePlatformSchoolNote: (token: string, id: string, noteId: string) =>
+    call<void>(`/platform/schools/${id}/notes/${noteId}`, { method: "DELETE", token }),
 };

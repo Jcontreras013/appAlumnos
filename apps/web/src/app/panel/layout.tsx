@@ -20,6 +20,7 @@ import { MobileMenu } from "@/components/mobile-menu";
 import { NativeAppBridge } from "@/components/native-app-bridge";
 import { Nav, type NavItem } from "@/components/nav";
 import { OfflineAgent } from "@/components/offline";
+import { PlatformNotices } from "@/components/platform-notices";
 import { RememberSchool } from "@/components/remember-school";
 import { SchoolLogo } from "@/components/school-logo";
 import { SidebarToggle } from "@/components/sidebar-toggle";
@@ -104,6 +105,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     unseenAnswers,
     pendingAcks,
     teachesToo,
+    platformNotices,
   ] = await Promise.all([
     messaging
       ? identity.unreadMessages(accessToken).then(
@@ -153,6 +155,8 @@ export default async function PanelLayout({ children }: { children: ReactNode })
           () => false,
         )
       : false,
+    // Avisos del equipo de CONECTA (Jc-System) a los colegios. No al equipo ni en modo soporte.
+    !gated && !support && !is("superadmin") ? identity.myPlatformNotices(accessToken).catch(() => []) : [],
   ]);
   const items: NavItem[] = [];
   if (isRegionalRole(user.role)) {
@@ -183,6 +187,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   if (is("superadmin")) {
     items.push({ href: "/panel/colegios", label: "Centros educativos" });
     items.push({ href: "/panel/cobros", label: "Cobros a colegios" });
+    items.push({ href: "/panel/avisos-colegios", label: "Avisos a colegios" });
     items.push({ href: "/panel/departamentos", label: "Departamentos" });
   }
   // El menú se arma por tareas, con el nombre de lo que cada quien hace (no por módulos). Cada grupo se
@@ -465,6 +470,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
             }`}
           >
             {!gated && <BiometricOffer />}
+            <PlatformNotices notices={platformNotices} />
             {unlicensed ? (
               <div className="max-w-2xl space-y-4" role="alert">
                 <h1 className="titulo-pagina">Esta instalación no tiene una licencia válida</h1>

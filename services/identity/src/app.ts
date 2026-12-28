@@ -19,6 +19,7 @@ import { logoRoutes } from "./routes/logo";
 import { messageRoutes } from "./routes/messages";
 import { oidcRoutes } from "./routes/oidc";
 import { onboardingRoutes } from "./routes/onboarding";
+import { platformRoutes } from "./routes/platform";
 import { regionRoutes, transferTargetRoutes } from "./routes/regions";
 import { schoolRoutes } from "./routes/schools";
 import { supportRoutes } from "./routes/support";
@@ -92,6 +93,7 @@ export async function buildApp({
     await auditLogRoutes(scope, deps);
     await messageRoutes(scope, deps);
     await supportRoutes(scope, deps);
+    await platformRoutes(scope, deps);
   });
 
   return app;
