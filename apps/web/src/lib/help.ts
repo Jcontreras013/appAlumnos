@@ -1043,6 +1043,35 @@ export const HELP_GUIDES: HelpGuide[] = [
         tip: "Si la matrícula cambia después de registrar el mes, el cobro registrado no cambia. Para corregirlo, en «Marcar pagado» toca «Anular el cobro» y vuelve a registrarlo. Los centros no ven su precio ni sus cobros.",
       },
       {
+        title: "Ver la ficha de un colegio",
+        steps: [
+          "En «Centros educativos», la columna «Salud» dice si cada centro usa CONECTA: «Lo usan bien», «Revisar» o «En riesgo». Pasa el mouse sobre ella para ver por qué. «Último uso» es la última vez que alguien del centro entró.",
+          "Toca el nombre del centro para abrir su ficha: matrícula activa, cuántos entraron esta semana, cuántas secciones tomaron asistencia y lo pendiente de pago.",
+          "En «Uso de CONECTA» ves las cuentas de cada cargo, cuántas ya se usan y quiénes entraron esta semana, además de la última asistencia, las actividades para notas y las tareas del aula virtual.",
+          "En «Contacto para cobros» guarda a quién le escribes por los pagos (nombre, WhatsApp, correo y ciudad). En «Notas del equipo» anota llamadas, acuerdos y pendientes.",
+        ],
+        tip: "Un centro sale «En riesgo» si nadie entra desde hace 14 días, si en época de clases ninguna sección tomó asistencia en la semana o si debe 3 meses o más. En vacaciones la asistencia no cuenta. El centro no ve su ficha, su salud ni las notas.",
+      },
+      {
+        title: "Mandar el estado de cuenta o un recibo",
+        steps: [
+          "En la ficha del centro toca «Estado de cuenta», o en «Cobros» toca «Recibo» (mes pagado) o «Aviso de cobro» (mes pendiente).",
+          "Toca «Guardar PDF» y en la ventana de impresión elige «Guardar como PDF». El documento lleva el logo, los colores y el contacto de Jc-System.",
+          "Toca «WhatsApp» o «Correo»: se abre con el mensaje ya escrito para el contacto del centro. Adjunta el PDF y envía.",
+        ],
+        tip: "Los botones de WhatsApp y Correo salen cuando la ficha tiene el contacto. El recibo es un comprobante interno: no sustituye la factura fiscal.",
+      },
+      {
+        title: "Publicar un aviso a los colegios",
+        steps: [
+          "En «Avisos a colegios» escribe el título y el mensaje, y elige el tipo: novedad, mantenimiento, importante o pago pendiente.",
+          "Elige a quién le sale (solo la dirección, todo el personal o todos, también familias y alumnos) y si es para todos los colegios o para uno.",
+          "Elige desde qué día y hasta qué día sale, y toca «Publicar aviso». Les aparece arriba del panel hasta que tocan «Entendido» o pasa el último día.",
+          "En la lista ves cuántas personas lo vieron. «Terminar» lo quita desde hoy y «Borrar» lo elimina.",
+        ],
+        tip: "Para recordar un pago, en la ficha del centro toca «Recordar el pago en CONECTA»: el aviso llega escrito con los meses y el monto, solo para su dirección. Los avisos no mandan notificación al teléfono.",
+      },
+      {
         title: "Restablecer la verificación en dos pasos",
         steps: [
           "Para quien perdió el teléfono y sus códigos de recuperación: en «Departamentos» → «Verificación en dos pasos», escribe su correo o identidad.",

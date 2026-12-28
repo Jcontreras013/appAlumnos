@@ -2285,6 +2285,31 @@ export const platformCharges = pgTable(
   ],
 );
 
+/** A quién se le cobra en cada colegio (lo llena el equipo de Jc-System; el colegio no lo ve). */
+export const platformSchoolContacts = pgTable("platform_school_contacts", {
+  schoolId: uuid("school_id").primaryKey(),
+  contactName: text("contact_name"),
+  contactPhone: text("contact_phone"),
+  contactEmail: text("contact_email"),
+  city: text("city"),
+  updatedByUserId: uuid("updated_by_user_id").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/** Notas internas del equipo de Jc-System sobre un colegio (llamadas, acuerdos, pendientes). */
+export const platformSchoolNotes = pgTable(
+  "platform_school_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    schoolId: schoolId(),
+    body: text("body").notNull(),
+    authorUserId: uuid("author_user_id").notNull(),
+    authorName: text("author_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("platform_school_notes_school_idx").on(t.schoolId, t.createdAt)],
+);
+
 export type Activity = typeof activities.$inferSelect;
 export type StudentFollowUp = typeof studentFollowUps.$inferSelect;
 export type Announcement = typeof announcements.$inferSelect;
@@ -2315,3 +2340,4 @@ export type NurseVisit = typeof nurseVisits.$inferSelect;
 export type CounselingNote = typeof counselingNotes.$inferSelect;
 export type CounselingReferral = typeof counselingReferrals.$inferSelect;
 export type PlatformCharge = typeof platformCharges.$inferSelect;
+export type PlatformSchoolNote = typeof platformSchoolNotes.$inferSelect;
