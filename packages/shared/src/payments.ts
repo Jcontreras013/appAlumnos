@@ -86,8 +86,14 @@ export const feeInputSchema = z
     amount: moneySchema,
     dueOn: z.iso.date({ error: "Elige la fecha de vencimiento" }),
     scope: z.enum(FEE_SCOPES, { error: "Elige a quiénes se cobra" }),
-    /** ISV del cobro en la factura: la colegiatura y la matrícula son exentas; un uniforme puede ser gravado. */
-    taxKind: z.enum(TAX_KINDS).default("exento"),
+    /**
+     * ISV del cobro en la factura: la colegiatura y la matrícula son exentas; un uniforme puede ser gravado.
+     * Sin facturación con CAI el formulario no pinta el selector y el campo llega vacío: cuenta como exento.
+     */
+    taxKind: z.preprocess(
+      (v) => (v === "" || v == null ? undefined : v),
+      z.enum(TAX_KINDS).default("exento"),
+    ),
     /** El grado, la sección o el alumno (vacío para todo el centro). */
     targetId: z.preprocess((v) => (v === "" ? undefined : v), z.uuid().optional()),
   })

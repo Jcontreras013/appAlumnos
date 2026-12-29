@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { canonicalBank, officePaymentInputSchema, paymentReportInputSchema } from "./payments";
+import {
+  canonicalBank,
+  feeInputSchema,
+  officePaymentInputSchema,
+  paymentReportInputSchema,
+} from "./payments";
 
 const id = "6f1c2b9e-1d1a-4a51-9c3e-2f6f3b0b8a11";
 
@@ -43,5 +48,22 @@ describe("depósitos y transferencias", () => {
       paymentReportInputSchema.parse({ ...base, bank: "banpais", method: "deposito", paidOn: "2026-12-01" })
         .bank,
     ).toBe("Banpaís");
+  });
+});
+
+describe("nuevo cobro", () => {
+  const base = { name: "Mensualidad de enero", amount: "1,500.00", dueOn: "2027-01-10", scope: "centro" };
+
+  it("sin facturación con CAI el formulario no manda el ISV (o lo manda vacío): queda exento", () => {
+    expect(feeInputSchema.parse(base).taxKind).toBe("exento");
+    // Así llega desde el formulario web: lo que no se pinta viene como texto vacío.
+    expect(feeInputSchema.parse({ ...base, taxKind: "", targetId: "" }).taxKind).toBe("exento");
+  });
+
+  it("con facturación se respeta el ISV elegido y uno inventado sigue fallando", () => {
+    expect(feeInputSchema.parse({ ...base, taxKind: "gravado15" }).taxKind).toBe("gravado15");
+    const bad = feeInputSchema.safeParse({ ...base, taxKind: "gravado99" });
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues.map((i) => i.path.join("."))).toEqual(["taxKind"]);
   });
 });
